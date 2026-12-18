@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Layout editor: an unofficial editor for Rocrail plan files.
+  Copyright (C) 2026 Tiago Matias and contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+  Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+  option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY
+  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU General Public License for more details: https://www.gnu.org/licenses/
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Layout editor</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1>Layout editor</h1><span id="file"></span>
+  <div class="actions">
+    <button type="button" id="show-about">About</button>
+    <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
+    <button type="button" id="show-changes" disabled>Changes (0)</button><button type="button" id="close">Close</button><button type="button" id="open">Open file</button>
+    <button type="button" id="download" class="primary" disabled>Download</button>
+  </div>
+</header>
+<div class="work">
+  <nav id="palette" aria-label="Pieces"><button type="button" id="tool-select" aria-pressed="true">Select and move</button></nav>
+  <main id="stage">
+    <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
+    <div id="marquee" hidden></div>
+    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><div id="colours" hidden></div></div>
+    <div class="bar">
+      <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
+      <div><button type="button" id="show-ids" aria-pressed="false" title="Show the ID of every element (I)">Show IDs</button><label id="track-ids-wrap" title="Straight track, curves and other track pieces" hidden><input type="checkbox" id="track-ids" checked>Track too</label></div>
+      <div id="level-wrap" hidden><label>Level <select id="level"></select></label></div>
+      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div><label>Other <input type="color" id="custom-bg"></label></div>
+    </div>
+    <div id="menu" role="menu" hidden></div>
+    <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
+  </main>
+  <aside aria-label="Find and checks">
+    <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
+    <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
+</div>
+<footer id="legend" aria-label="Controls"></footer>
+<dialog id="properties" aria-labelledby="p-title"><form id="p-form" novalidate>
+  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
+  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
+</form></dialog>
+<dialog id="changes" aria-labelledby="c-title"><div class="in">
+  <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><p id="c-empty">You have not changed anything yet.</p><table id="c-table"><thead><tr><th scope="col">Element</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="c-body"></tbody></table></div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<dialog id="about" aria-labelledby="a-title"><div class="in">
+  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version /*VERSION*/</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll">
+    <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
+    <h3>Support</h3>
+    <p>If it saves you time, you can buy me a coffee.</p>
+    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p>ETH / ERC20</p>
+    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth">Copy</button></div>
+    <h3>Licence</h3>
+    <p>Copyright (C) 2026 Tiago Matias and contributors. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a>, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.</p>
+    <p>The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.</p>
+    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
+  </div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<dialog id="unknown" aria-labelledby="u-title"><div class="in">
+  <div class="top"><div><h2 id="u-title">This plan was not opened</h2><p><span id="u-name"></span> has elements that this editor does not know. It stops here so that nothing is drawn wrong or damaged. Your file was not changed.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><table><thead><tr><th scope="col">Element</th><th scope="col">ID</th><th scope="col">Position</th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
+<div id="toast" role="status" hidden></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

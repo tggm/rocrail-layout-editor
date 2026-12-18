@@ -1,0 +1,115 @@
+# Drives the built page in Chrome. Run with: python test/browser_test.py [folder for screenshots]
+import os, pathlib, sys
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
+if SHOTS: os.makedirs(SHOTS, exist_ok=True)
+PLANS = os.path.join(os.path.dirname(ROOT), 'docs', 'samples'); EXAMPLE = os.path.join(ROOT, 'src', 'example-station.xml')
+def raw(f): return open(EXAMPLE if f == 'example-station.xml' else os.path.join(PLANS, f), 'rb').read()
+with sync_playwright() as p:
+    exe = next((e for e in ('/usr/bin/google-chrome', '/usr/bin/chromium') if os.path.exists(e)), None)
+    b = p.chromium.launch(executable_path=exe, args=['--no-sandbox']) if exe else p.chromium.launch(channel='chrome'); page = b.new_page(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
+    errors = []; page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
+    shot = lambda n: SHOTS and page.screenshot(path=os.path.join(SHOTS, n + '.png')); text = lambda s: page.inner_text(s)
+    def save():
+        with page.expect_download() as d: page.click('#download')
+        return open(d.value.path(), 'rb').read()
+    def mid(title, n=0):
+        r = page.locator('g.el', has=page.locator('title', has_text=title)).nth(n).locator('.hit').bounding_box(); return r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+    shot('1-welcome'); page.click('#about-first'); assert 'Version 0' in text('#about') and text('#eth') == '0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446'
+    page.click('#copy-eth'); page.wait_for_selector('#copy-eth:not(:text-is("Copy"))'); page.evaluate('getSelection().removeAllRanges()'); shot('1-about'); page.keyboard.press('Escape'); page.wait_for_selector('#about', state='hidden')
+    for f in [x for x in ('gbert-railroad.xml', 'microsrcp-raspberrypi.xml', 'all-elements.xml', 'all-types.xml', 'rocrail-2014-demo.xml') if os.path.exists(os.path.join(PLANS, x))]:
+        page.set_input_files('#picker', os.path.join(PLANS, f)); page.wait_for_selector(f'#file:text-is("{f}")'); assert save() == raw(f), f; shot('2-' + f[:5])
+    page.set_input_files('#picker', os.path.join(ROOT, 'README.md')); page.wait_for_selector('#toast.bad'); assert 'could not be opened' in text('#toast')
+    page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file:text-is("example-station.xml")')
+    x0, y0 = mid('Track tk', 0); z = page.locator('#layer').get_attribute('transform')
+    # marquee over the junction
+    ax, ay = mid('Turnout sw1'); bx, by = mid('Turnout sw4'); w = mid('Sensor fbSwitches')[0] - ax
+    page.mouse.move(ax - w * 1.2, ay - w * .3); page.mouse.down(); page.mouse.move(bx, by, steps=5); shot('3-marquee'); page.mouse.up(); assert '4 turnouts' in text('#sel-detail') and '1 sensor' in text('#sel-detail'), text('#sel-detail')
+    page.mouse.click(ax, ay, button='right'); page.wait_for_selector('#menu button'); shot('4-menu'); page.click('#menu button:first-child')
+    assert page.locator('#fields .field').count() == 3; page.fill('#f-blockid', 'bkSwitches'); assert page.is_disabled('#apply'); shot('5-error')
+    page.fill('#f-blockid', 'fbSwitches'); assert 'left out' in text('#f-blockid-note'); shot('6-mass'); page.keyboard.press('Enter'); page.wait_for_selector('#properties', state='hidden')
+    page.click('#sel-props'); page.click('#tabs button:has-text("Turnouts")'); page.fill('#f-addr1', '5'); assert 'from 5 to 8' in text('#f-addr1-note'); shot('7-count'); page.click('#apply')
+    assert 'without an address' not in text('#checks'); n = int(text('#show-changes').split('(')[1][:-1]); assert n == 4 + int(text('#sel-title').split()[0]) - 1, n
+    page.click('#show-changes'); assert page.locator('#c-body tr').count() == n; shot('8-changes'); page.keyboard.press('Escape'); assert 'not downloaded' in text('#file')
+    out = save(); assert out != raw('example-station.xml') and out.count(b'addr1="0"') == 1 and b'addr1="8"' in out and out.count(b'blockid="fbSwitches"') == n - 4 and 'not downloaded' not in text('#file')
+    page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); assert save() == raw('example-station.xml'); page.keyboard.press('Control+y'); assert '(0)' not in text('#show-changes'); page.keyboard.press('Control+z')
+    # clicks, shift, keys
+    page.mouse.click(*mid('Block bkStationWest1')); page.keyboard.down('Shift'); page.mouse.click(*mid('Block bkStationWest2')); page.keyboard.up('Shift'); assert text('#sel-title') == '2 selected'
+    page.keyboard.press('Enter'); page.select_option('#f-terminalstation', 'true'); page.click('#apply'); assert '4 dead-end' in text('#checks'); page.click('#checks button:has-text("these 4"):below(:text("dead-end"))'); page.keyboard.press('Control+a'); assert text('#sel-title').startswith('6'); page.keyboard.press('Escape'); assert page.is_hidden('#selection')
+    # wheel zoom keeps the point under the cursor, middle button and Space pan
+    page.keyboard.press('f'); q = mid('Sensor fbSwitches'); page.mouse.move(*q); page.mouse.wheel(0, -300); page.wait_for_timeout(50); r = mid('Sensor fbSwitches'); assert abs(q[0] - r[0]) < 1 and abs(q[1] - r[1]) < 1
+    page.mouse.down(button='middle'); page.mouse.move(q[0] + 60, q[1] + 30); page.mouse.up(button='middle'); s = mid('Sensor fbSwitches'); assert abs(s[0] - r[0] - 60) < 1
+    page.keyboard.down(' '); page.mouse.down(); page.mouse.move(q[0], q[1]); page.mouse.up(); page.keyboard.up(' '); s = mid('Sensor fbSwitches'); assert abs(s[0] - r[0]) < 1 and page.is_hidden('#selection')
+    page.keyboard.press('f'); page.click('#swatches button[aria-label=Slate]'); page.mouse.click(*mid('Block bkStationWest1')); shot('9-dark'); page.keyboard.press('Enter'); page.click('#raw summary'); shot('10-single'); page.keyboard.press('Escape')
+    page.click('#swatches button[aria-label=Grey]'); page.set_viewport_size({'width': 800, 'height': 900}); page.click('#fit'); shot('11-narrow')
+    # building
+    page.set_viewport_size({'width': 1440, 'height': 900}); page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file:text-is("example-station.xml")')
+    k = mid('Sensor fbWest1')[0] - mid('Sensor fbEast1')[0]; k /= 25; ex, ey = mid('Sensor fbEast1'); at = lambda c, r: (ex + (c - 1) * k, ey + (r - 3) * k); n0 = page.locator('#layer .el').count(); tool = lambda n: page.click(f'#palette .tools button:has(span:text-is("{n}"))')
+    tool('Straight'); assert 'lay a line' in text('#legend'); page.mouse.move(*at(3, 9)); page.mouse.down(); page.mouse.move(*at(9, 9.2), steps=4); shot('12-line'); page.mouse.up(); assert page.locator('#layer .el').count() == n0 + 7
+    page.click('#palette .tools >> nth=1 >> button >> nth=0'); page.mouse.move(*at(5, 9)); page.mouse.click(*at(5, 9)); assert page.locator('#layer .el').count() == n0 + 7, 'a turnout replaces plain track'
+    tool('Curve'); page.keyboard.press('Shift+r'); page.mouse.click(*at(5, 10)); tool('Block'); page.mouse.move(*at(4, 3)); assert page.locator('#ghost .bad').count() == 1; page.mouse.click(*at(4, 3)); assert 'no room' in text('#toast'); page.mouse.click(*at(10, 9)); shot('13-block'); m0 = page.locator('#layer .el').count(); assert m0 == n0 + 9, m0 - n0
+    page.mouse.click(*at(14, 7), button='right'); assert page.get_attribute('#tool-select', 'aria-pressed') == 'true' and page.is_hidden('#menu')
+    page.mouse.move(*at(2.6, 8.6)); page.mouse.down(); page.mouse.move(*at(13.2, 10.3), steps=4); page.mouse.up(); assert text('#sel-title') == '9 selected', text('#sel-title')
+    page.mouse.move(*at(3, 9)); page.mouse.down(); page.mouse.move(*at(3, 4), steps=4); assert 'bad' in page.get_attribute('#ghost', 'class'); page.mouse.up(); assert 'in the way' in text('#toast')
+    page.mouse.move(*at(3, 9)); page.mouse.down(); page.mouse.move(*at(6, 10), steps=4); shot('14-move'); page.mouse.up(); assert page.locator('g.el.on').count() == 9; page.keyboard.press('ArrowRight'); page.keyboard.press('r'); page.keyboard.press('f'); shot('15-turned'); page.keyboard.press('Shift+r'); page.keyboard.press('Delete'); assert page.locator('#layer .el').count() == n0
+    for _ in range(9): page.keyboard.press('Control+z')
+    assert save() == raw('example-station.xml'), 'undo brings the file back'
+    tool('Block'); page.mouse.move(*at(4, 8)); assert page.locator('#ghost .el').bounding_box()['width'] > 3 * k, 'a block does not inherit the turn of another piece'
+    tool('Text'); page.mouse.click(*at(12, 8)); page.keyboard.type('Depot'); page.keyboard.press('Enter'); assert page.locator('#layer text:text-is("Depot")').count() == 1; page.keyboard.press('Escape')
+    page.mouse.click(*mid('Sensor fbSwitches')); page.keyboard.press('Enter'); page.fill('#f-id', 'fbEast1'); assert page.is_disabled('#apply'); page.fill('#f-id', 'fbJunction'); shot('16-rename'); page.click('#apply'); out = save(); assert b'id="fbJunction"' in out and b'text="Depot"' in out
+    # the edge of the plan
+    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.keyboard.press('Control+a'); a = mid('Sensor fbEast1'); page.mouse.move(*a); page.mouse.down(); page.mouse.move(a[0] - 160, a[1] - 160, steps=4); shot('18-edge'); page.mouse.up(); c = mid('Sensor fbEast1'); assert abs(a[0] - c[0] - k) < 1 and abs(a[1] - c[1] - k) < 1, 'the move stops at the edge'
+    page.keyboard.press('ArrowLeft'); assert 'column 0' in text('#toast'); page.keyboard.press('Escape'); page.mouse.click(c[0] + 8 * k, c[1] + 4 * k, button='right'); page.click('#menu button:has-text("columns on the left")'); d = mid('Sensor fbEast1'); assert abs(d[0] - c[0] - 5 * k) < 1; page.mouse.click(*d); page.keyboard.press('ArrowLeft'); shot('19-space'); assert abs(mid('Sensor fbEast1')[0] - d[0] + k) < 1
+    page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); assert save() == raw('example-station.xml')
+    # tile colours
+    page.keyboard.press('f'); g = mid('Turnout sw1'); h = mid('Turnout sw4'); page.mouse.move(g[0] - k * .9, g[1] - k * .4); page.mouse.down(); page.mouse.move(*h, steps=4); page.mouse.up(); m = int(text('#sel-title').split()[0]); page.click('#sel-colour'); page.click('#colours [aria-label=Yellow]'); shot('20-colour'); assert page.locator('rect.tint').count() == m and text('#show-changes') == f'Changes ({m})', text('#show-changes')
+    page.keyboard.press('Escape'); page.keyboard.press('Escape'); page.mouse.click(*mid('Block bkStationWest2')); page.keyboard.press('Enter'); page.click('#fields [aria-label=Blue]'); page.click('#apply'); page.mouse.click(*mid('Sensor fbSwitches')); page.keyboard.press('Enter'); page.locator('#f-bg input').evaluate('e => { e.value = "#203040"; e.dispatchEvent(new Event("change")); }'); shot('21-colour-field'); page.click('#apply'); page.keyboard.press('Escape'); shot('22-colours'); page.click('#show-changes'); assert '#203040' in text('#c-body'); page.keyboard.press('Escape')
+    out = save(); assert out.count(b'bgred="255" bggreen="224" bgblue="102"') == m - 1 and b'bgred="32" bggreen="48" bgblue="64"' in out
+    page.reload(); page.click('#new-plan'); tool('Straight'); page.mouse.move(600, 300); page.mouse.down(); page.mouse.move(600, 560, steps=4); page.mouse.up(); out = save(); assert out.count(b'<tk ') > 3 and out.count(b'ori="north"') == out.count(b'<tk '), out; shot('17-new')
+    import tempfile; mix = os.path.join(tempfile.mkdtemp(), 'mix.xml'); open(mix, 'w').write('<plan><swlist><sw id="sw35" type="accessory" accnr="54" x="2" y="2"/><sw id="sw39" type="left" road="true" x="8" y="2"/></swlist><declist><dec id="dec1" x="12" y="6"/></declist></plan>')
+    # accessories, road and decoders: turning, facing, road, and the stop on unknown elements
+    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', mix); page.wait_for_selector('#file:text-is("mix.xml")'); assert save() == open(mix, 'rb').read()
+    size = lambda t: (lambda q: round(q['width'] / q['height'], 1))(page.locator('g.el', has=page.locator('title', has_text=t)).first.locator('.hit').bounding_box())
+    assert size('Accessory sw35') == 1.5; page.mouse.click(*mid('Accessory sw35')); page.click('#sel-rotate'); assert size('Accessory sw35') == 0.7, size('Accessory sw35'); page.keyboard.press('Shift+R'); assert size('Accessory sw35') == 1.5; shot('23-all')
+    page.mouse.click(*mid('Road turnout sw39')); page.keyboard.press('Enter'); page.select_option('#f-ori', 'south'); page.click('#apply'); assert b'id="sw39"' in save(); page.keyboard.press('Control+z')
+    page.mouse.click(*mid('Decoder dec1')); page.keyboard.press('r'); assert int(text('#show-changes').split('(')[1][:-1]) == 1; page.keyboard.press('Control+z')
+    bad = os.path.join(tempfile.mkdtemp(), 'future.xml'); open(bad, 'w').write('<plan><swlist><sw id="sw9" type="future" x="3" y="4"/></swlist></plan>'); page.once('dialog', lambda d: d.accept())
+    page.set_input_files('#picker', bad); page.wait_for_selector('#unknown[open]'); assert 'sw9' in text('#u-body') and 'column 3, row 4' in text('#u-body'); shot('24-unknown'); page.keyboard.press('Escape'); assert text('#file').startswith('mix.xml')
+    # the user's own symbols: size, drawing, memory, and files that are not symbols
+    own = tempfile.mkdtemp(); os.mkdir(os.path.join(own, 'mine')); put = lambda n, t: open(os.path.join(own, 'mine', n), 'w').write(t)
+    put('accessory-60-off.svg', '<svg width="100%" viewBox="0 0 160 64" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="64" fill="#c00"/></svg>'); put('accessory-60-on.svg', '<svg viewBox="0 0 32 32"/>'); put('button-9-off.svg', '<svg width="64" height="32"><circle cx="32" cy="16" r="14" fill="#080"/><script>document.title="bad"</script></svg>'); put('accessory-61-off.svg', 'not svg'); put('notes.txt', 'x')
+    plan9 = os.path.join(own, 'own.xml'); open(plan9, 'w').write('<plan><swlist><sw id="sw1" type="accessory" accnr="60" x="1" y="1"/><sw id="sw2" type="accessory" accnr="60" x="8" y="1" ori="south"/></swlist><colist><co id="co1" svgtype="9" x="1" y="5"/></colist></plan>')
+    page.set_input_files('#picker', plan9); page.wait_for_selector('#file:text-is("own.xml")'); assert '3 symbols from your own theme' in text('#checks') and size('Accessory sw1') == 1
+    page.click('#own summary'); page.set_input_files('#folder', os.path.join(own, 'mine')); page.wait_for_selector('#toast:has-text("2 symbols loaded, 1 could not be read")'); assert 'own theme' not in text('#checks') and size('Accessory sw1') == 2.5 and size('Accessory sw2') == 0.4; page.wait_for_timeout(200); shot('26-own')
+    assert page.locator('#own .tools button').count() == 2 and page.title() != 'bad'; page.reload(); page.set_input_files('#picker', plan9); page.wait_for_selector('#file:text-is("own.xml")'); assert size('Accessory sw1') == 2.5; assert save() == open(plan9, 'rb').read()
+    page.click('#own summary'); page.click('#own-remove'); assert size('Accessory sw1') == 1 and 'own theme' in text('#checks')
+    page.click('#palette summary:has-text("Road")'); page.click('#palette details:has(summary:text-is("Road")) button >> nth=0'); shot('25-road'); page.keyboard.press('Escape')
+    # Close empties the editor and returns to the welcome screen, where the start options still work
+    page.mouse.click(*mid('Accessory sw1')); page.keyboard.press('r'); assert int(text('#show-changes').split('(')[1][:-1]) >= 1; page.keyboard.press('Control+z')
+    page.click('#close'); page.wait_for_selector('#welcome', state='visible'); assert text('#file') == '' and page.is_disabled('#download') and page.is_disabled('#show-changes') and page.is_hidden('#close')
+    page.click('#new-plan'); page.wait_for_selector('#file:text-is("plan.xml")'); assert page.is_hidden('#welcome')
+    # a new page, because some dialog handlers above are still waiting
+    q = b.new_page(); q.on('pageerror', lambda e: errors.append(str(e))); q.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); q.click('#example')
+    # a crossing with an address is drawn as a double slip, and as a plain crossing again without it
+    x1 = q.locator('g.el', has=q.locator('title', has_text='Crossing x1')); links = lambda: (x1.locator('path.thin').get_attribute('d') or '').count('M'); assert links() == 0
+    def address(v): r = x1.locator('.hit').bounding_box(); q.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.keyboard.press('Enter'); assert 'one motor' in q.inner_text('#f-addr1-note'); q.fill('#f-addr1', v); q.click('#apply')
+    address('9'); assert links() == 2, links(); SHOTS and q.screenshot(path=os.path.join(SHOTS, '27-slip.png')); address('0'); assert links() == 0
+    # IDs on the plan: off at first, the key and the button turn them on and off, and the choice is remembered
+    tag = q.locator('#layer text.id').first; assert tag.is_hidden(); q.keyboard.press('i'); assert tag.is_visible() and q.get_attribute('#show-ids', 'aria-pressed') == 'true'; SHOTS and q.screenshot(path=os.path.join(SHOTS, '28-ids.png')); q.click('#show-ids'); assert tag.is_hidden(); q.click('#show-ids')
+    rail, other = q.locator('#layer text.id.track').first, q.locator('#layer text.id:not(.track)').first; q.uncheck('#track-ids'); assert rail.is_hidden() and other.is_visible(); SHOTS and q.screenshot(path=os.path.join(SHOTS, '30-ids-no-track.png'))
+    q.keyboard.press('i'); assert other.is_hidden() and q.is_hidden('#track-ids'); q.keyboard.press('i'); assert rail.is_hidden() and other.is_visible(), 'the choice for track stays'; q.check('#track-ids'); assert rail.is_visible()
+    # find: the keyboard, the list, other fields, and an edit while the list is open
+    q.keyboard.press('Control+f'); q.keyboard.type('fbSwitches'); assert q.locator('#find-list button').count() == 1 and q.inner_text('#find-note') == '1 found'; q.keyboard.press('Enter'); assert q.inner_text('#sel-title') == 'fbSwitches'
+    q.keyboard.press('Control+f'); q.keyboard.type('station'); n = q.locator('#find-list button').count(); assert n > 2; SHOTS and q.screenshot(path=os.path.join(SHOTS, '29-find.png')); q.click('#find-all'); assert q.inner_text('#sel-title') == f'{n} selected'
+    q.select_option('#find-in', 'addr'); assert q.inner_text('#find-note') == 'Nothing found'; q.select_option('#find-in', 'all'); q.fill('#find', 'rectcrossing'); assert q.inner_text('#find-note') == 'Nothing found'; q.focus('#find'); q.keyboard.press('Escape'); assert q.input_value('#find') == '' and q.is_hidden('#find-note')
+    # the list of Block IDs: shows the IDs, filters, works with the mouse and the keyboard, and Esc closes only the list
+    r = x1.locator('.hit').bounding_box(); q.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); q.keyboard.press('Enter'); li = q.locator('#f-blockid-list li'); assert q.is_hidden('#f-blockid-list')
+    q.click('#f-blockid'); assert li.count() > 10 and 'bkStationEast1' in li.first.inner_text() and abs(q.locator('#f-blockid-list').bounding_box()['width'] - q.locator('#f-blockid').bounding_box()['width']) < 1; SHOTS and q.screenshot(path=os.path.join(SHOTS, '31-block-id.png'))
+    q.keyboard.press('Escape'); assert q.is_hidden('#f-blockid-list') and q.is_visible('#properties'); q.keyboard.type('west'); n = li.count(); assert 0 < n < 10; li.nth(1).click(); assert q.input_value('#f-blockid') == 'bkStationWest2' and q.is_hidden('#f-blockid-list') and q.is_enabled('#apply')
+    q.fill('#f-blockid', 'fbsw'); q.keyboard.press('ArrowDown'); q.keyboard.press('Enter'); assert q.input_value('#f-blockid') == 'fbSwitches' and q.is_visible('#properties'); q.keyboard.press('Enter'); q.wait_for_selector('#properties', state='hidden')
+    # Close asks first when there are unsaved changes
+    q.keyboard.press('Control+a'); q.keyboard.press('Delete'); assert 'not downloaded' in q.inner_text('#file')
+    q.once('dialog', lambda d: d.dismiss()); q.click('#close'); assert q.is_hidden('#welcome') and 'not downloaded' in q.inner_text('#file'), 'Cancel keeps the plan'
+    q.once('dialog', lambda d: d.accept()); q.click('#close'); assert q.is_visible('#welcome') and q.inner_text('#file') == ''; q.close()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'); assert not errors, errors; print('browser test ok'); b.close()

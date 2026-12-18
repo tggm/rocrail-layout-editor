@@ -1,0 +1,74 @@
+# Runs when a version tag such as v0.1.0 is pushed: builds, tests, makes a release with the page,
+# and puts the same page on GitHub Pages. The website is skipped while the repository is private.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: The tag matches VERSION in build.js
+        run: |
+          version=$(sed -n "s/^const VERSION = '\(.*\)';$/\1/p" build.js)
+          echo "build.js: v$version, tag: $GITHUB_REF_NAME"
+          test "v$version" = "$GITHUB_REF_NAME"
+      - name: Build, and check that dist was up to date
+        run: |
+          node build.js
+          git diff --exit-code --stat -- dist
+      - run: node --test test/core.test.js
+      - run: pip install playwright
+      - run: python test/browser_test.py
+      - name: Prepare the website
+        run: |
+          mkdir site
+          cp dist/layout-editor.html site/index.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: dist/layout-editor.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+      # Remove --prerelease when the editor has been tried in Rocrail itself.
+      - run: gh release create "$GITHUB_REF_NAME" layout-editor.html --verify-tag --prerelease --generate-notes --title "Layout editor $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  website:
+    needs: [test, release]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

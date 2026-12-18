@@ -1,0 +1,3 @@
+# Same line endings everywhere. Plans keep their exact bytes.
+* text=auto eol=lf
+*.xml -text

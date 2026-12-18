@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plan title="Example station">
+  <zlevel title="Level 0"/>
+  <tklist>
+    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>
+    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>
+    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>
+    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>
+    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>
+    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>
+    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>
+    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>
+    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>
+    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>
+    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>
+    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>
+    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>
+    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>
+    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>
+    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>
+    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>
+    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>
+    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>
+    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>
+    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>
+    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>
+    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>
+    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>
+    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>
+    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>
+    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>
+    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>
+    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>
+    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>
+    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>
+    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>
+    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>
+    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>
+    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>
+    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>
+    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>
+    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>
+    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>
+    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>
+  </tklist>
+  <swlist>
+    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>
+    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>
+    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>
+    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>
+    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>
+  </swlist>
+  <fblist>
+    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>
+    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>
+  </fblist>
+  <bklist>
+    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>
+  </bklist>
+  <txlist>
+    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>
+    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>
+  </txlist>
+</plan>

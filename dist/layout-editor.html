@@ -1,0 +1,1212 @@
+<!doctype html>
+<!--
+  Layout editor: an unofficial editor for Rocrail plan files.
+  Copyright (C) 2026 Tiago Matias and contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+  Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+  option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY
+  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU General Public License for more details: https://www.gnu.org/licenses/
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Layout editor</title>
+<style>:root { --ink: #18201d; --muted: #46514c; --line: #cdd4cf; --accent: #0b57c2; --danger: #a32015; --warn: #9a3f00; color-scheme: light; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 17px/1.4 system-ui, 'Segoe UI', Roboto, Ubuntu, sans-serif; color: var(--ink); background: #f3f5f2; }
+h1, h2 { margin: 0; font-size: 20px; font-weight: 600; }
+button, input, select { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+button:hover:not(:disabled) { background: #edf1ee; }
+button:disabled { color: #6b7671; cursor: default; }
+button.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #083f8e; }
+button.primary:disabled { border-color: #6b7671; background: #6b7671; color: #fff; }
+:focus-visible { outline: 3px solid #f0a020; outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+#file { color: var(--muted); overflow-wrap: anywhere; }
+header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.work { flex: 1; min-height: 0; display: flex; }
+#stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--plan-bg); }
+#canvas { position: absolute; inset: 0; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#canvas svg.root { display: block; width: 100%; height: 100%; }
+#canvas.pan { cursor: grab; } #canvas.panning { cursor: grabbing; }
+.el { color: var(--plan-ink); } .el.on { color: var(--plan-sel); } .el.hidden { opacity: .4; }
+.el path, .el circle, .el rect { fill: none; }
+.el .body { stroke: currentColor; stroke-width: 11; }
+.el .core { stroke: var(--plan-bg); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.el .thin { stroke: currentColor; stroke-width: 3; }
+.el .box { stroke: currentColor; stroke-width: 2; fill: var(--plan-box); }
+.el .lamp { stroke: currentColor; stroke-width: 3; fill: var(--plan-bg); }
+.el circle.tag { fill: #e08a00; }
+.el text { fill: currentColor; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.el.on .hit { fill: var(--plan-sel-fill); stroke: var(--plan-sel); stroke-width: 1.5; }
+#marquee { position: absolute; border: 2px dashed var(--plan-sel); background: var(--plan-sel-fill); pointer-events: none; }
+#selection { position: absolute; left: 16px; top: 16px; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+#selection #sel-detail { color: #c3ccc7; margin-right: 6px; }
+#selection > button { border: 0; color: var(--ink); font-weight: 600; } #colours { flex-basis: 100%; margin: 4px 0; padding: 8px 12px; border-radius: 6px; background: #fff; color: var(--ink); }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .swatches button:not(.none) { width: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border: 0; background: none; } .swatches button:not(.none)::before { content: ''; width: 28px; height: 28px; border-radius: 4px; border: 1px solid #6b7671; background: var(--c); } .swatches button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); } .swatches .none[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--accent); }
+.swatches label { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; } .swatches input { width: 36px; height: 30px; padding: 0; border: 1px solid #6b7671; background: none; cursor: pointer; } .field.wide { grid-column: 1 / -1; } .field .title { font-weight: 600; }
+.el rect.tint { stroke: none; } .el.tinted rect.box { stroke-width: 3; } #selection #sel-clear { background: none; color: #fff; font-weight: 400; } #selection #sel-clear:hover:not(:disabled) { background: #36413c; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.bar > div { display: flex; align-items: center; pointer-events: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.bar button { border: 0; background: none; } #zoom { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; } .bar .sq { width: 44px; padding: 0; font-size: 22px; }
+.bar .pad { padding-left: 14px; gap: 2px; } .bar label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; } .bar select { min-height: 36px; }
+#swatches { display: flex; } #swatches button { width: 38px; padding: 0; display: grid; place-items: center; } #swatches button::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #6b7671; background: var(--c); } #swatches button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); }
+#custom-bg { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+#menu { position: absolute; width: 290px; padding: 6px; border: 1px solid #aeb8b2; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }
+#menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; text-align: left; } #menu .hint { color: var(--muted); } #menu button:first-child { font-weight: 600; } #menu button:first-child .hint { font-weight: 400; }
+aside { width: 320px; flex: none; padding: 20px; background: #fff; border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+#checks { list-style: none; margin: 0; padding: 0; } #checks li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 0 6px; border-top: 1px solid #e1e6e2; } #checks span, .muted { color: var(--muted); }
+.error strong { color: var(--danger); } .warning strong { color: var(--warn); } #checks strong { font-weight: 600; }
+button.link { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } button.link:hover { background: none !important; color: #083f8e; }
+aside p { margin: 0; } aside .last { margin-top: auto; font-size: 16px; }
+footer { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); color: var(--muted); } footer b { color: var(--ink); font-weight: 600; }
+#welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto; background: #f3f5f2; } #welcome > div { max-width: 560px; } #welcome h2 { font-size: 30px; line-height: 1.2; } #welcome p { margin: 12px 0 20px; } #welcome .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.loaded #welcome, body:not(.loaded) aside, body:not(.loaded) .bar, body:not(.loaded) #palette, body:not(.loaded) footer, body:not(.loaded) #close { display: none; }
+dialog { width: 660px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 10px; color: inherit; box-shadow: 0 16px 48px rgba(16,24,20,.35); } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: rgba(16,24,20,.45); }
+dialog form, dialog .in { display: flex; flex-direction: column; min-height: 0; } dialog .top { display: flex; justify-content: space-between; gap: 16px; padding: 22px 24px 12px; } dialog h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; } dialog .top p { margin: 4px 0 0; color: var(--muted); } dialog .x { flex: none; width: 44px; padding: 0; border: 0; font-size: 26px; line-height: 1; margin: -6px -8px 0 0; }
+dialog .scroll { overflow: auto; padding: 4px 24px 20px; display: flex; flex-direction: column; gap: 18px; } dialog .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid #e1e6e2; } dialog .end > div { display: flex; gap: 8px; margin-left: auto; }
+#tabs { display: flex; flex-wrap: wrap; gap: 6px; } #tabs [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px 20px; } #fields p { margin: 0; } .field { display: flex; flex-direction: column; gap: 5px; } .field > label:first-child { font-weight: 600; }
+.field input[type=text], .field select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #6b7671; border-radius: 6px; background: #fff; font-size: 18px; } .field [aria-invalid=true] { border: 2px solid var(--danger); } ::placeholder { color: #5d6863; opacity: 1; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 32px; } input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; } .note { color: var(--muted); font-size: 16px; } .note.error { color: var(--danger); }
+summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; } #raw dl { margin: 0; } #raw dl div { display: grid; grid-template-columns: 160px 1fr; gap: 12px; padding: 4px 0; border-top: 1px solid #e1e6e2; font-size: 16px; } dt { color: var(--muted); overflow-wrap: anywhere; } dd { margin: 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; } th, td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #e1e6e2; overflow-wrap: anywhere; } th { font-weight: 600; }
+#toast { position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: var(--ink); color: #fff; z-index: 5; } #toast.bad { background: var(--danger); }
+#palette { width: 222px; flex: none; padding: 12px; background: #fff; border-right: 1px solid var(--line); overflow: auto; }
+#palette h2 { margin: 16px 0 6px; font-size: 17px; } #tool-select { width: 100%; font-weight: 600; } .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tools button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 7px 3px 6px; font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; --plan-ink: var(--ink); --plan-bg: #fff; --plan-box: #fff; }
+.pic { height: 34px; display: grid; place-items: center; } .pic svg { display: block; height: 34px; max-width: 80px; } #palette button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; --plan-ink: #fff; --plan-bg: var(--accent); --plan-box: var(--accent); }
+#dots path { stroke: var(--plan-ink); stroke-width: 1; opacity: .35; } #canvas.building { cursor: crosshair; } #canvas.grab-sel { cursor: move; } #canvas.building.pan { cursor: grab; }
+#sheet .off { fill: var(--plan-ink); opacity: .13; } #sheet .edge { fill: none; stroke: var(--plan-ink); stroke-width: 2.5; opacity: .6; } #sheet text { fill: var(--plan-ink); font-size: 15px; text-anchor: middle; dominant-baseline: central; opacity: .8; } #sheet.far text { font-size: 34px; } .el.blocks { color: #d0261a; } .el.blocks .hit { stroke: #d0261a; stroke-width: 3; }
+#ghost { pointer-events: none; opacity: .85; } #ghost .el.bad, #ghost.bad .el { color: #d0261a; } #ghost .el.bad .hit, #ghost.bad .el .hit { stroke: #d0261a; fill: rgba(208,38,26,.22); } #layer.moving .el.on { opacity: .25; }
+.field input:disabled { background: #edf1ee; color: var(--muted); }
+@media (max-width: 1180px) { aside { width: 260px; } #palette { width: 216px; } }
+@media (max-width: 900px) { .work { flex-wrap: wrap; } #palette { width: 216px; max-height: 60vh; } #stage { min-height: 50vh; } aside { width: 100%; max-height: 34vh; border-left: 0; border-top: 1px solid var(--line); } }
+/* road, signals, symbols from other themes */
+.el .road-edge { stroke: currentColor; stroke-width: 27.5; } .el .road-edge.slant { stroke-width: 19.5; } .el .road-fill { stroke: var(--plan-road); stroke-width: 22; } .el .road-fill.slant { stroke-width: 15.5; } .el .road-box { stroke: var(--plan-box); stroke-width: 22; }
+.el.road .core { stroke: #fff; } .el.road .thin { stroke-width: 2.5; } .el .head { fill: currentColor; } .el .light { fill: var(--plan-bg); } .el .custom { stroke-dasharray: 5 4; }
+#palette summary { min-height: 0; margin: 14px 0 6px; padding: 4px 0; font-size: 17px; font-weight: 700; cursor: pointer; } #palette details:not([open]) summary { margin-bottom: 0; } #palette button[aria-pressed=true] { --plan-road: #5f93dd; }
+dialog .x { align-self: flex-start; height: 44px; flex: none; }
+.own { display: grid; gap: 8px; margin-bottom: 8px; } .own p { margin: 0; font-size: 16px; }
+#about { width: min(560px, calc(100vw - 32px)); } #about .scroll { gap: 0; } #about h3 { margin: 20px 0 6px; font-size: 18px; } #about .scroll p { margin: 0 0 10px; } #about a:not(.coffee) { color: var(--accent); }
+.coffee { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 8px; background: #ffdd00; color: #18201d; font-weight: 700; text-decoration: none; } .coffee:hover { background: #f2d000; }
+.eth { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .eth code { font-size: 16px; overflow-wrap: anywhere; user-select: all; }
+/* IDs on the plan, and find */
+.el .id { font-weight: 600; stroke: var(--plan-bg); stroke-width: 2.5; paint-order: stroke; } #canvas:not(.ids) .id, #canvas.no-track-ids .id.track { display: none; } #show-ids[aria-pressed=true] { background: var(--accent); color: #fff; }
+#finder { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 8px; } #finder input, #finder select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #6b7671; border-radius: 6px; background: #fff; } #finder label:not([for]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; } #find-all { align-self: flex-start; }
+#find-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; flex: none; } #find-list button { display: block; width: 100%; padding: 6px 8px; border-width: 1px 0 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; } #find-list strong, #find-list span { display: block; } #find-list span { color: var(--muted); font-size: 16px; }
+.choices { position: fixed; z-index: 3; margin: 0; padding: 4px; list-style: none; overflow: auto; border: 1px solid #6b7671; border-radius: 6px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }
+.choices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 10px; border-radius: 4px; cursor: pointer; } .choices strong { font-weight: 600; overflow-wrap: anywhere; } .choices span { flex: none; color: var(--muted); } .choices li:hover { background: #edf1ee; } .choices li[aria-selected=true] { background: var(--accent); color: #fff; } .choices li[aria-selected=true] span { color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Layout editor</h1><span id="file"></span>
+  <div class="actions">
+    <button type="button" id="show-about">About</button>
+    <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
+    <button type="button" id="show-changes" disabled>Changes (0)</button><button type="button" id="close">Close</button><button type="button" id="open">Open file</button>
+    <button type="button" id="download" class="primary" disabled>Download</button>
+  </div>
+</header>
+<div class="work">
+  <nav id="palette" aria-label="Pieces"><button type="button" id="tool-select" aria-pressed="true">Select and move</button></nav>
+  <main id="stage">
+    <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
+    <div id="marquee" hidden></div>
+    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><div id="colours" hidden></div></div>
+    <div class="bar">
+      <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
+      <div><button type="button" id="show-ids" aria-pressed="false" title="Show the ID of every element (I)">Show IDs</button><label id="track-ids-wrap" title="Straight track, curves and other track pieces" hidden><input type="checkbox" id="track-ids" checked>Track too</label></div>
+      <div id="level-wrap" hidden><label>Level <select id="level"></select></label></div>
+      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div><label>Other <input type="color" id="custom-bg"></label></div>
+    </div>
+    <div id="menu" role="menu" hidden></div>
+    <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
+  </main>
+  <aside aria-label="Find and checks">
+    <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
+    <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
+</div>
+<footer id="legend" aria-label="Controls"></footer>
+<dialog id="properties" aria-labelledby="p-title"><form id="p-form" novalidate>
+  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
+  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
+</form></dialog>
+<dialog id="changes" aria-labelledby="c-title"><div class="in">
+  <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><p id="c-empty">You have not changed anything yet.</p><table id="c-table"><thead><tr><th scope="col">Element</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="c-body"></tbody></table></div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<dialog id="about" aria-labelledby="a-title"><div class="in">
+  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.1.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll">
+    <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
+    <h3>Support</h3>
+    <p>If it saves you time, you can buy me a coffee.</p>
+    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p>ETH / ERC20</p>
+    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth">Copy</button></div>
+    <h3>Licence</h3>
+    <p>Copyright (C) 2026 Tiago Matias and contributors. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a>, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.</p>
+    <p>The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.</p>
+    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
+  </div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<dialog id="unknown" aria-labelledby="u-title"><div class="in">
+  <div class="top"><div><h2 id="u-title">This plan was not opened</h2><p><span id="u-name"></span> has elements that this editor does not know. It stops here so that nothing is drawn wrong or damaged. Your file was not changed.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><table><thead><tr><th scope="col">Element</th><th scope="col">ID</th><th scope="col">Position</th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
+<div id="toast" role="status" hidden></div>
+<script>// Layout editor: reads, checks and edits Rocrail plan files without rewriting them.
+// Copyright (C) 2026 Tiago Matias and contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+const Core = (() => {
+  // ---------- bytes <-> text. Text always maps back to the same bytes. ----------
+  function decode(bytes) {
+    try { return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), encoding: 'utf-8' }; } catch (_) { /* not UTF-8 */ }
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return { text, encoding: 'latin1' };
+  }
+  const encode = (text, encoding) => (encoding === 'latin1' ? Uint8Array.from(text, (c) => c.charCodeAt(0)) : new TextEncoder().encode(text));
+
+  const NAMED = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+  const unescapeXml = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => {
+    if (e[0] !== '#') return NAMED[e] ?? m;
+    const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return n <= 0x10ffff ? String.fromCodePoint(n) : m;
+  });
+  function escapeXml(s, quote, encoding) {
+    s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\n\r\t]/g, (c) => `&#${c.charCodeAt(0)};`);
+    s = quote === '"' ? s.replace(/"/g, '&quot;') : s.replace(/'/g, '&apos;');
+    return encoding === 'latin1' ? Array.from(s, (c) => (c.codePointAt(0) > 255 ? `&#${c.codePointAt(0)};` : c)).join('') : s;
+  }
+
+  // ---------- geometry. Orientation "west" is the base position. ----------
+  const CCW = { W: 'S', S: 'E', E: 'N', N: 'W' };
+  const OPP = { W: 'E', E: 'W', N: 'S', S: 'N' };
+  const STEP = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] };
+  const TURNS = { north: 1, east: 2, south: 3 };
+  // Which sides each cell connects, left to right.
+  const TRACKS = { straight: ['WE'], curve: ['WS'], curve90: ['WS'], dcurve: ['WS'], buffer: ['W'], connector: ['W'], concurveleft: ['W'], concurveright: ['W'], dir: ['WE'], dirall: ['WE'], tracknr: ['WE'], curvenr: ['WS'], accessory: [''] };
+  const SWITCHES = { left: ['WES'], right: ['WES'], threeway: ['WENS'], twoway: ['ENS'], decoupler: ['WE'], accessory: ['WE'], ccrossing: ['NS', 'NS'], crossing: ['WS', 'NE'], dcrossing: ['WS', 'NE'] };
+  const DRAWN = new Set(['tk', 'sw', 'fb', 'bk', 'sb', 'sg', 'co', 'tx', 'tt', 'seltab', 'dec', 'st']);
+  // Numbered symbols that come with Rocrail: width, height and the track on each cell, row by row.
+  // The plan holds only the number. Any other number is a symbol from somebody's own theme.
+  const ACCESSORIES = new Map();
+  const numbered = (w, h, sides, ...numbers) => numbers.forEach((n) => ACCESSORIES.set(n, { w, h, sides }));
+  numbered(1, 1, ['WE'], 2, 5, 6, 10, 11, 12, 20); numbered(1, 1, [''], 3, 4, 24, 55, 99); numbered(1, 2, ['WE', 'WE'], 1);
+  numbered(4, 2, ['W', '', '', '', 'W'], 40); numbered(4, 1, ['W'], 41); numbered(4, 2, [], 51); numbered(4, 1, [], 52); numbered(2, 2, [], 53, 56); numbered(3, 2, [], 54); numbered(6, 2, [], 61, 62);
+  for (let n = 100; n <= 141; n++) if (![105, 113].includes(n)) numbered(3, 2, [], n); numbered(6, 2, [], 105, 151); numbered(9, 2, [], 150);
+  // Symbols from the user's own SVG files: name -> { w, h }. They win over the list above.
+  let own = new Map();
+  const setSymbols = (map) => { own = map; };
+  const OUTPUTS = { 0: '', 1: '', 2: '', 3: '', 4: 'WE', 5: 'WE', 7: '', 8: '' };
+  const SIGNALS = ['main', 'distant', 'shunting', 'blockstate'];
+
+  const int = (v, d = 0) => { const n = parseInt(v, 10); return Number.isNaN(n) ? d : n; };
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+
+  // Size of a symbol from a file. The track sides of the standard symbol still hold if the size is the same.
+  const sized = (mine, standard) => (mine ? { w: mine.w, h: mine.h, ...(standard && standard.w === mine.w && standard.h === mine.h ? {} : { sides: [''] }) } : {});
+  // An element that shows a numbered accessory symbol. 0 means that no symbol was chosen.
+  function accessory(number) {
+    const n = int(number), a = ACCESSORIES.get(n), svg = `accessory-${n}`, mine = own.get(svg);
+    return { w: 1, h: 1, sides: [''], ...a, ...sized(mine, a), known: true, type: 'accessory', number: n, custom: !a && n !== 0 && !mine, svg: mine ? svg : '' };
+  }
+  // Shape of an element: { w, h } in base position, sides per cell row by row, and whether it is a known type.
+  function shape(tag, get) {
+    const road = get('road') === 'true';
+    if (tag === 'tk') {
+      const t = get('type') || 'straight'; if (t === 'accessory') return accessory(get('accnr'));
+      return { w: 1, h: 1, sides: road && t === 'curve90' ? ['WN'] : road && t === 'dcurve' ? ['WENS'] : TRACKS[t] || ['WE'], known: t in TRACKS, type: t, road };
+    }
+    if (tag === 'sw') {
+      const t = get('type') || 'right'; if (t === 'accessory') return accessory(get('accnr'));
+      if (t === 'crossing' && get('rectcrossing') === 'true') return { w: 1, h: 1, sides: ['WENS'], known: true, type: 'crossing90', road };
+      let sides = SWITCHES[t] || ['WE'];
+      const left = get('dir') === 'true';
+      // A crossing with an address is a double slip with one motor. A dcrossing has two motors.
+      const motor = t === 'crossing' && (int(get('addr1')) !== 0 || int(get('port1')) !== 0);
+      if (sides.length === 2 && t !== 'ccrossing') {
+        if (get('swtype') === 'raster') return { w: 1, h: 1, sides: ['WE'], known: true, type: t, left, raster: true, road, motor };
+        sides = left ? ['WN', 'SE'] : ['WS', 'NE'];
+      }
+      return { w: sides.length, h: 1, sides, known: t in SWITCHES, type: t, left, road, motor, slips: t === 'dcrossing' ? get('subtype') : '' };
+    }
+    // Rocrail no longer has symbol 1, and Rocview shows a sensor with that number as a plain sensor.
+    if (tag === 'fb' && (int(get('accnr')) > 1 || (int(get('accnr')) === 1 && own.has('accessory-1')))) return accessory(get('accnr'));
+    if (tag === 'fb') return { w: 1, h: 1, sides: [get('curve') === 'true' ? 'WS' : 'WE'], known: true, type: get('curve') === 'true' ? 'curve' : 'straight', road };
+    if (tag === 'bk' || tag === 'sb') { const n = get('smallsymbol') === 'true' ? 2 : 4; return { w: n, h: 1, sides: Array.from({ length: n }, (_, i) => (i === 0 ? 'W' : i === n - 1 ? 'E' : '')), known: true, box: true, type: 'block', road }; }
+    if (tag === 'tx') return { w: clamp(int(get('cx'), 3), 1, 200), h: clamp(int(get('cy'), 1), 1, 200), sides: [], known: true, box: true, type: /\.png$/i.test(get('text') || '') ? 'picture' : 'text' };
+    if (tag === 'tt') {
+      if (get('traverser') === 'true') return { w: 4, h: 8, sides: [], known: true, box: true, type: 'traverser' };
+      const n = clamp(int(get('symbolsize'), 5), 1, 13); return { w: n, h: n, sides: [], known: true, box: true, type: 'turntable' };
+    }
+    if (tag === 'seltab') return { w: clamp(int(get('nrtracks'), 12), 1, 32), h: 1, sides: [], known: true, box: true, type: 'selection table' };
+    if (tag === 'co') {
+      if (get('svgacctype') === 'true') return accessory(get('svgtype'));
+      const n = int(get('svgtype')), svg = `button-${n}`, mine = own.get(svg); return { w: 1, h: 1, sides: [OUTPUTS[n] || ''], ...sized(mine, { w: 1, h: 1 }), known: true, type: 'output', number: n, custom: !(n in OUTPUTS) && !mine, svg: mine ? svg : '' };
+    }
+    if (tag === 'sg') {
+      const t = get('type') || 'light', kind = get('signal') || 'main', prefix = get('usesymbolprefix') === 'true' && get('symbolprefix'), svg = `${prefix}signalaspect-0`, mine = prefix ? own.get(svg) : undefined, sides = [road && get('dwarf') !== 'true' ? '' : 'WE'];
+      if (mine) sides.splice(0, 1, ...Array.from({ length: mine.w }, (_, i) => `${i ? '' : 'W'}${i === mine.w - 1 ? 'E' : ''}`));
+      return { w: 1, h: 1, ...(mine || {}), sides, known: ['light', 'semaphore'].includes(t) && SIGNALS.includes(kind), type: SIGNALS.includes(kind) ? t : kind, signal: kind, road, custom: !!prefix && !mine, svg: mine ? svg : '' };
+    }
+    return { w: 1, h: 1, sides: [''], known: DRAWN.has(tag), type: tag === 'st' ? 'route' : tag === 'dec' ? 'decoder' : tag };
+  }
+
+  // Size in cells after rotation.
+  function footprint(s, ori) { const v = (TURNS[ori] || 0) % 2 === 1; return { w: v ? s.h : s.w, h: v ? s.w : s.h }; }
+  // Clockwise and anticlockwise order of the four positions.
+  const CLOCKWISE = { west: 'south', south: 'east', east: 'north', north: 'west' };
+  const ANTICLOCKWISE = { west: 'north', north: 'east', east: 'south', south: 'west' };
+  const PREFIX = { seltab: 'st' };
+  const BG = ['bgred', 'bggreen', 'bgblue'];
+
+  // ---------- plan ----------
+  const TAG = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>|<(\/?)([A-Za-z_][\w.:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  const ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+
+  // Thrown when a plan has elements that the editor cannot draw. Opening it anyway could damage it.
+  class UnknownElements extends Error { constructor(unknown) { super('This plan has elements that this editor does not know.'); this.unknown = unknown; } }
+
+  class Plan {
+    constructor(bytes, name = 'layout.xml') {
+      const { text, encoding } = decode(bytes);
+      this.name = name; this.text = text; this.encoding = encoding;
+      this.els = []; this.levels = []; this.edits = new Map(); this.past = []; this.future = []; this.savedAt = 0;
+      this.lists = new Map(); this.uses = []; this.rootEnd = null;
+      const stack = [], strange = []; let root = null, m;
+      TAG.lastIndex = 0;
+      while ((m = TAG.exec(text))) {
+        if (!m[2]) continue;
+        const after = m.index + m[0].length;
+        if (m[1]) {
+          const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error('This file is not well formed: a closing tag does not match.');
+          if (open.el) open.el.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
+          if (stack.length && stack[stack.length - 1].list) stack[stack.length - 1].list.last = after;
+          continue;
+        }
+        const depth = stack.length, tag = m[2], entry = { tag };
+        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; if (m[4]) this.rootEnd = null; }
+        const attrs = this._attrs(m);
+        if (depth === 1) {
+          if (tag === 'zlevel') this.levels.push(attrs);
+          if (!this.lists.has(tag)) { entry.list = { start: m.index, open: after, close: null, last: null, selfClosing: !!m[4] }; this.lists.set(tag, entry.list); }
+        }
+        // A route is only on the plan when it says so. Other elements are when they have a position.
+        const onPlan = tag === 'st' ? attrs.get('show')?.value === 'true' : DRAWN.has(tag), home = depth === 2 && stack[1].tag === `${tag}list`;
+        if (depth === 2 && tag !== 'st' && !(home && onPlan) && attrs.has('x') && attrs.has('y')) strange.push({ tag, type: attrs.get('type')?.value || '', id: attrs.get('id')?.value || '', x: int(attrs.get('x').value), y: int(attrs.get('y').value) });
+        if (home && onPlan) {
+          entry.el = { i: this.els.length, tag, attrs, start: m.index, end: after, insertAt: after - 1 - m[4].length, gone: false, added: false };
+          this.els.push(entry.el);
+        }
+        for (const [name, v] of attrs) if (v.value && !['x', 'y', 'z', 'prev_id', 'desc'].includes(name) && !(name === 'id' && depth === 2 && tag !== 'st')) this.uses.push({ tag, name, value: v.value, owner: (entry.el || stack[2]?.el)?.i });
+        if (!m[4]) stack.push(entry); else if (depth && stack[depth - 1].list) stack[depth - 1].list.last = after;
+      }
+      if (stack.length) throw new Error('This file is not well formed: it ends too early.');
+      if (root === 'plan' && this.rootEnd === null) throw new Error('This plan is empty.');
+      if (root !== 'plan') throw new Error(root ? `This is not a plan file: it starts with <${root}>, not <plan>.` : 'This file has no XML in it.');
+      for (const { i, tag } of this.els) { const s = this.shape(i), b = this.box(i); if (!s.known) strange.push({ tag, type: s.type, id: this.id(i), x: b.x, y: b.y }); }
+      if (strange.length) throw new UnknownElements(strange);
+    }
+    _attrs(m) {
+      const base = m.index + 1 + m[2].length, out = new Map(); let a;
+      ATTR.lastIndex = 0;
+      while ((a = ATTR.exec(m[3]))) { const start = base + a.index + a[0].length - a[2].length + 1; out.set(a[1], { start, end: start + a[2].length - 2, quote: a[2][0], value: unescapeXml(a[3] ?? a[4]) }); }
+      return out;
+    }
+    original(i, attr) { return this.els[i].attrs.get(attr)?.value; }
+    get(i, attr) { const e = this.edits.get(i); return e && attr in e ? e[attr] : this.original(i, attr); }
+    id(i) { return this.get(i, 'id') || ''; }
+    shape(i) { return shape(this.els[i].tag, (a) => this.get(i, a)); }
+    kind(i) { const { tag } = this.els[i]; return tag === 'sw' && /^c?crossing$/.test(this.get(i, 'type') || '') ? 'x' : tag; }
+    ori(i) { const o = this.get(i, 'ori'); return o in TURNS ? o : 'west'; }
+    level(i) { return int(this.get(i, 'z')); }
+    // Tile colour as #rrggbb. Rocview reads black, its default, as transparent.
+    colour(i) { const v = BG.map((a) => clamp(int(this.get(i, a)), 0, 255)); return v.some(Boolean) ? `#${v.map((n) => n.toString(16).padStart(2, '0')).join('')}` : ''; }
+    colourChanges(els, hex) {
+      const v = hex === '#000000' ? [1, 1, 1] : hex ? [1, 3, 5].map((p) => parseInt(hex.slice(p, p + 2), 16)) : [0, 0, 0];
+      return els.filter((i) => hex || this.colour(i)).flatMap((i) => BG.map((attr, n) => ({ i, attr, value: String(v[n]) })));
+    }
+    hidden(i) { return this.get(i, 'show') === 'false'; }
+    // Footprint in cells, after rotation. x and y are always the top left corner.
+    box(i) { const s = this.shape(i), v = TURNS[this.ori(i)] % 2 === 1; return { x: int(this.get(i, 'x')), y: int(this.get(i, 'y')), w: v ? s.h : s.w, h: v ? s.w : s.h }; }
+    // Connected sides for each track cell, after rotation.
+    cells(i) {
+      const s = this.shape(i), b = this.box(i), o = this.ori(i);
+      return s.sides.map((sides, k) => {
+        const c = k % s.w, r = Math.floor(k / s.w), [dx, dy] = o === 'north' ? [r, s.w - 1 - c] : o === 'east' ? [s.w - 1 - c, s.h - 1 - r] : o === 'south' ? [s.h - 1 - r, c] : [c, r];
+        let out = [...sides]; for (let t = TURNS[o] || 0; t; t--) out = out.map((d) => CCW[d]);
+        return { x: b.x + dx, y: b.y + dy, sides: out };
+      });
+    }
+
+    live() { return this.els.filter((e) => !e.gone); }
+    // Finds elements by text. where: '' for the usual fields, 'id', 'blockid', 'addr', 'desc', or 'all' for every attribute.
+    // Addresses and track numbers must match exactly, the rest may match in part. Returns [{ i, attr, value }], best first.
+    search(text, where = '') {
+      const q = text.trim().toLowerCase(), out = []; if (!q) return out;
+      const part = { '': ['id', 'blockid', 'desc', 'text', 'iid'], id: ['id'], blockid: ['blockid'], desc: ['desc', 'text'] }[where] || [], exact = where === 'addr' ? ['addr', 'addr1', 'addr2'] : where === '' && q !== '0' ? ['addr', 'addr1', 'addr2', 'tknr'] : [];
+      for (const { i, attrs } of this.live()) {
+        const names = where === 'all' ? [...new Set(['id', ...attrs.keys(), ...Object.keys(this.edits.get(i) || {})])] : part, has = (a) => (this.get(i, a) || '').toLowerCase();
+        const attr = names.find((a) => has(a).includes(q)) || exact.find((a) => has(a) === q); if (!attr) continue;
+        const v = has(attr); out.push({ i, attr, value: this.get(i, attr), rank: attr !== 'id' ? 3 : v === q ? 0 : v.startsWith(q) ? 1 : 2 });
+      }
+      return out.sort((a, b) => a.rank - b.rank).map(({ i, attr, value }) => ({ i, attr, value }));
+    }
+
+    // ---------- editing ----------
+    // changes: [{ i, attr, value }]. Each call below is one undo step.
+    apply(changes) { return this.transact({ changes }); }
+    // add: [{ tag, attrs: { type, x, y, ... } }], remove: [i]. New elements get an ID. Returns the number of elements touched.
+    transact({ changes = [], add = [], remove = [] }) {
+      const step = [];
+      for (const i of remove) if (!this.els[i].gone) { this.els[i].gone = true; step.push({ i, gone: true }); }
+      for (const { tag, attrs } of add) {
+        const i = this.els.length, all = { id: attrs.id || this.freeId(tag), ...attrs };
+        this.els.push({ i, tag, attrs: new Map(Object.entries(all).map(([k, v]) => [k, { value: String(v) }])), gone: false, added: true }); step.push({ i, gone: false });
+      }
+      for (const { i, attr, value } of changes) {
+        const before = this.get(i, attr);
+        if (before === value || (before === undefined && value === '')) continue;
+        step.push({ i, attr, before, after: value }); this._set(i, attr, value);
+      }
+      this.lastAdded = step.filter((s) => s.gone === false).map((s) => s.i);
+      if (!step.length) return 0;
+      if (this.savedAt > this.past.length) this.savedAt = -1;
+      this.past.push(step); this.future = [];
+      return new Set(step.map((s) => s.i)).size;
+    }
+    _set(i, attr, value) {
+      const e = { ...(this.edits.get(i) || {}) }, was = this.original(i, attr);
+      // Turned back to the normal position: the file needs no facing at all.
+      if (value === was || (attr === 'ori' && value === 'west' && was === undefined)) delete e[attr]; else e[attr] = value;
+      if (Object.keys(e).length) this.edits.set(i, e); else this.edits.delete(i);
+    }
+    _run(step, back) { for (const c of back ? [...step].reverse() : step) if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone; else this._set(c.i, c.attr, back ? c.before : c.after); }
+    undo() { const s = this.past.pop(); if (!s) return false; this._run(s, true); this.future.push(s); return true; }
+    redo() { const s = this.future.pop(); if (!s) return false; this._run(s, false); this.past.push(s); return true; }
+    freeId(tag) {
+      const p = PREFIX[tag] || tag, used = new Set(this.els.map((e) => this.id(e.i))); let n = (this.counters ||= {})[tag] || 1;
+      while (used.has(p + n)) n++; this.counters[tag] = n; return p + n;
+    }
+
+    // ---------- building ----------
+    // Cells in use on a level: "x:y" -> element. Texts and hidden elements do not count.
+    occupied(z, except = new Set()) {
+      const map = new Map();
+      for (const { i, tag } of this.live()) { if (except.has(i) || tag === 'tx' || this.hidden(i) || this.level(i) !== z) continue; const b = this.box(i); for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) map.set(`${x}:${y}`, i); }
+      return map;
+    }
+    // What happens when a new element lands on x, y. Plain track gives way; anything else is in the way.
+    landing(tag, attrs, map) {
+      const f = footprint(shape(tag, (a) => attrs[a]), attrs.ori), replaced = new Set();
+      if (attrs.x < 0 || attrs.y < 0) return { ok: false, outside: true, replaced: [] };
+      if (tag !== 'tx') for (let x = attrs.x; x < attrs.x + f.w; x++) for (let y = attrs.y; y < attrs.y + f.h; y++) { const i = map.get(`${x}:${y}`); if (i === undefined) continue; if (this.els[i]?.tag !== 'tk') return { ok: false, replaced: [] }; replaced.add(i); }
+      return { ok: true, replaced: [...replaced] };
+    }
+    // items: [{ tag, attrs }] with x, y and z set. Skips the ones that do not fit. A Block ID on replaced track is kept.
+    place(items) {
+      const add = [], remove = new Set(), map = this.occupied(int(items[0]?.attrs.z));
+      for (const { tag, attrs } of items) {
+        const l = this.landing(tag, attrs, map); if (!l.ok) continue;
+        const block = l.replaced.map((i) => this.get(i, 'blockid')).find(Boolean), keep = block && ['tk', 'sw', 'fb', 'sg'].includes(tag) ? { blockid: block } : {}, tinted = l.replaced.find((i) => this.colour(i));
+        if (tinted !== undefined) BG.forEach((a) => { keep[a] = this.get(tinted, a) || '0'; });
+        l.replaced.forEach((i) => remove.add(i)); add.push({ tag, attrs: { ...attrs, ...keep } });
+        if (tag !== 'tx') { const f = footprint(shape(tag, (a) => attrs[a]), attrs.ori); for (let x = attrs.x; x < attrs.x + f.w; x++) for (let y = attrs.y; y < attrs.y + f.h; y++) map.set(`${x}:${y}`, -1); }
+      }
+      return add.length ? this.transact({ add, remove: [...remove] }) : 0;
+    }
+    _bounds(els) { const b = els.map((i) => this.box(i)); const x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y)); return { x, y, w: Math.max(...b.map((q) => q.x + q.w)) - x, h: Math.max(...b.map((q) => q.y + q.h)) - y }; }
+    // targets: [{ i, x, y, w, h }]. Says what stops them: the edge of the plan (column 0, row 0), or other elements.
+    obstacles(targets) {
+      const ids = new Set(targets.map((t) => t.i)), maps = new Map(), blockers = new Set(); let outside = false;
+      for (const t of targets) {
+        if (t.x < 0 || t.y < 0) outside = true; if (this.els[t.i].tag === 'tx' || this.hidden(t.i)) continue;
+        const z = this.level(t.i); if (!maps.has(z)) maps.set(z, this.occupied(z, ids)); const map = maps.get(z);
+        for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) if (map.has(`${x}:${y}`)) blockers.add(map.get(`${x}:${y}`));
+      }
+      return { outside, blockers: [...blockers] };
+    }
+    fits(targets) { const o = this.obstacles(targets); return !o.outside && !o.blockers.length; }
+    // Hidden elements often sit at 0,0. They follow the move but never hold it back.
+    moved(els, dx, dy) { return els.map((i) => { const b = this.box(i), h = this.hidden(i); return { i, x: h ? Math.max(0, b.x + dx) : b.x + dx, y: h ? Math.max(0, b.y + dy) : b.y + dy, w: b.w, h: b.h }; }); }
+    // Cuts a move short at the edge of the plan.
+    withinPlan(els, dx, dy) { const s = els.filter((i) => !this.hidden(i)); if (!s.length) return { dx, dy }; const g = this._bounds(s); return { dx: Math.max(dx, -g.x), dy: Math.max(dy, -g.y) }; }
+    move(els, dx, dy) {
+      const t = this.moved(els, dx, dy); if (!this.fits(t)) return false;
+      this.apply(t.flatMap(({ i, x, y }) => [{ i, attr: 'x', value: String(x) }, { i, attr: 'y', value: String(y) }])); return true;
+    }
+    // Turns the selection as one piece, around its top left corner.
+    rotate(els, clockwise = true) {
+      const g = this._bounds(els), t = els.map((i) => { const b = this.box(i), rx = b.x - g.x, ry = b.y - g.y; return { i, w: b.h, h: b.w, x: g.x + (clockwise ? g.h - ry - b.h : ry), y: g.y + (clockwise ? rx : g.w - rx - b.w) }; });
+      if (!this.fits(t)) return false;
+      this.apply(t.flatMap(({ i, x, y }) => [{ i, attr: 'x', value: String(x) }, { i, attr: 'y', value: String(y) }, { i, attr: 'ori', value: (clockwise ? CLOCKWISE : ANTICLOCKWISE)[this.ori(i)] }])); return true;
+    }
+    // Routes only leave the plan. The route itself stays in the file.
+    remove(els) { const st = els.filter((i) => this.els[i].tag === 'st'); return this.transact({ remove: els.filter((i) => !st.includes(i)), changes: st.map((i) => ({ i, attr: 'show', value: 'false' })) }); }
+    // Places outside the tiles that mention an element by name: routes, block events, locomotives and so on.
+    mentions(i) {
+      const id = this.id(i); if (!id) return 0;
+      const numeric = /^\d+$/.test(id), quoted = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), token = new RegExp(`(^|[\\[,;\\s])${quoted}($|[\\],;\\s]|[+-]\\])`);
+      return this.uses.filter((u) => u.owner !== i && !(u.owner !== undefined && this.els[u.owner].gone) && !(u.name === 'blockid' && DRAWN.has(u.tag)) && u.name !== 'routeids' && !(numeric && !/(^id|ids?|^bk[abc]|signal|block)$/.test(u.name)) && token.test(u.value)).length;
+    }
+    blockIdUsers(i) { const id = this.id(i); return id ? this.live().filter((e) => e.i !== i && this.get(e.i, 'blockid') === id).map((e) => e.i) : []; }
+    // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
+    renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
+    idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
+
+    get dirty() { return this.savedAt !== this.past.length && this.diff().length > 0; }
+    markSaved() { this.savedAt = this.past.length; }
+    // Net changes against the file: edited values, plus whole elements added or removed.
+    diff() {
+      const out = [];
+      for (const e of this.els) {
+        if (e.added || e.gone) { if (e.added !== e.gone) out.push({ i: e.i, whole: e.added ? 'added' : 'removed' }); continue; }
+        const ed = this.edits.get(e.i); if (ed) for (const attr of Object.keys(ed)) out.push({ i: e.i, attr, before: this.original(e.i, attr), after: ed[attr] });
+      }
+      return out;
+    }
+
+    // Only the changes are written. Everything else keeps its exact bytes.
+    serialize() {
+      const t = this.text, patches = [], fresh = new Map(), nl = t.includes('\r\n') ? '\r\n' : '\n', attr = (k, v) => ` ${k}="${escapeXml(v, '"', this.encoding)}"`;
+      const indent = (at) => { const m = /\r?\n[ \t]*$/.exec(t.slice(Math.max(0, at - 200), at)); return m ? m[0] : null; };
+      for (const { i, attr: k, after, whole } of this.diff()) {
+        const el = this.els[i];
+        if (whole === 'removed') { patches.push([el.start - (indent(el.start) || '').length, el.end, '']); continue; }
+        if (whole === 'added') { const e = this.edits.get(i) || {}, all = { ...Object.fromEntries([...el.attrs].map(([n, v]) => [n, v.value])), ...e }; fresh.set(el.tag, [...(fresh.get(el.tag) || []), `<${el.tag}${Object.entries(all).filter(([, v]) => v !== undefined).map(([n, v]) => attr(n, v)).join('')}/>`]); continue; }
+        const a = el.attrs.get(k);
+        if (a) patches.push([a.start, a.end, escapeXml(after ?? '', a.quote, this.encoding)]);
+        else if (after !== undefined) { let at = el.insertAt; while (/\s/.test(t[at - 1])) at--; patches.push([at, at, attr(k, after)]); }
+      }
+      const fileIndent = [...this.lists.values()].map((l) => indent(l.start)).find(Boolean) || `${nl}  `, missing = [];
+      for (const [tag, rows] of fresh) {
+        const l = this.lists.get(`${tag}list`), sep = (l && l.last && indent(this.els.find((e) => e.tag === tag && !e.added)?.start ?? 0)) || `${(l && indent(l.start)) || fileIndent}  `, body = rows.map((x) => sep + x).join('');
+        if (!l) missing.push(`${fileIndent}<${tag}list>${body}${fileIndent}</${tag}list>`);
+        else if (l.selfClosing) { let at = l.open - 2; while (/\s/.test(t[at - 1])) at--; patches.push([at, l.open, `>${body}${indent(l.start) || fileIndent}</${tag}list>`]); }
+        else if (l.last) patches.push([l.last, l.last, body]);
+        else patches.push([l.open, l.close, `${body}${indent(l.start) || fileIndent}`]);
+      }
+      if (missing.length) { const at = this.rootEnd - (indent(this.rootEnd) || '').length; patches.push([at, at, missing.join('') + (indent(this.rootEnd) ? '' : nl)]); }
+      patches.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let out = '', pos = 0;
+      for (const [s, e, v] of patches) { out += t.slice(pos, s) + v; pos = e; }
+      return encode(out + t.slice(pos), this.encoding);
+    }
+
+    // ---------- checks ----------
+    // Elements whose ID a Block ID may point to.
+    references() { return this.live().filter((e) => ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'].includes(e.tag)).map((e) => ({ id: this.id(e.i), tag: e.tag })).filter((r) => r.id); }
+    cellMap() {
+      const map = new Map();
+      for (const { i, tag } of this.live()) { if (this.hidden(i) || tag === 'tx') continue; const z = this.level(i); for (const c of this.cells(i)) map.set(`${z}:${c.x}:${c.y}`, { i, sides: c.sides }); }
+      return map;
+    }
+    // True when following the track from one end of a block reaches a buffer or a loose end.
+    deadEnd(i, map) {
+      const z = this.level(i);
+      return this.cells(i).some((c) => c.sides.some((side) => {
+        let { x, y } = c, d = side;
+        for (let guard = 0; guard < 5000; guard++) {
+          x += STEP[d][0]; y += STEP[d][1];
+          const n = map.get(`${z}:${x}:${y}`);
+          if (!n || !n.sides.includes(OPP[d])) return !n || n.sides.length > 0;
+          const { tag } = this.els[n.i];
+          if (tag === 'tk') { const t = this.shape(n.i).type; if (t === 'buffer') return true; if (n.sides.length !== 2) return false; } else if (!['fb', 'co', 'sg'].includes(tag)) return false;
+          d = n.sides.find((s) => s !== OPP[d]);
+        }
+        return false;
+      }));
+    }
+    check() {
+      const out = [], add = (level, title, text, els) => { if (els.length) out.push({ level, title: title(els.length), text, els }); };
+      const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+      const of = (tag) => this.live().filter((e) => e.tag === tag).map((e) => e.i);
+      const zero = (i, ...a) => a.every((k) => int(this.get(i, k)) === 0);
+      const groups = (els, key) => { const m = new Map(); els.forEach((i) => { const k = key(i); if (k !== null) m.set(k, [...(m.get(k) || []), i]); }); return [...m.values()].filter((g) => g.length > 1).flat(); };
+      const wire = (i) => [this.get(i, 'iid') || '', this.get(i, 'uidname') || '', int(this.get(i, 'bus'))].join('|');
+      const motor = this.live().filter((e) => this.kind(e.i) === 'sw').map((e) => e.i);
+
+      add('error', (n) => `${n} elements share an ID`, 'IDs must be unique within each type.', groups(this.live().filter((e) => this.id(e.i)).map((e) => e.i), (i) => `${this.els[i].tag}|${this.id(i)}`));
+      const fb = of('fb');
+      add('error', (n) => `${n} sensors share an address`, 'They switch on and off together.', groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)));
+      const refs = new Set(this.references().map((r) => r.id));
+      add('error', (n) => `${s(n, 'element')} with a Block ID that does not exist`, 'The name matches no block, sensor or output.', this.live().filter((e) => { const b = this.get(e.i, 'blockid'); return b && !refs.has(b); }).map((e) => e.i));
+      const occ = new Map(), over = new Set();
+      for (const { i, tag } of this.live()) {
+        if (this.hidden(i) || tag === 'tx') continue;
+        const b = this.box(i), z = this.level(i);
+        for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) { const k = `${z}:${x}:${y}`; if (occ.has(k)) { over.add(i); over.add(occ.get(k)); } else occ.set(k, i); }
+      }
+      add('error', (n) => `${n} elements overlap`, 'Two elements sit on the same tile.', [...over].sort((a, b) => a - b));
+      add('warning', (n) => `${s(n, 'turnout')} without an address`, 'Address and port are both 0, so no command is sent.', motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
+      add('warning', (n) => `${s(n, 'slip')} without a second address`, 'This kind of slip has two motors. Address 2 and port 2 are both 0, so the second motor gets no command. For a slip with one motor, use a crossing with an address.', motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
+      add('warning', (n) => `${s(n, 'sensor')} without an address`, 'Address 0 means not used.', fb.filter((i) => zero(i, 'addr')));
+      const map = this.cellMap();
+      add('warning', (n) => `${s(n, 'dead-end block')} without Terminal station`, 'The track ends there, so trains have to leave in reverse.', of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
+      add('note', (n) => `${n} turnouts share an address`, 'Fine if they are wired to move together.', groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
+      add('note', (n) => `${s(n, 'symbol')} from your own theme`, 'The plan only has the number or name of the symbol, not its drawing. It shows here as one tile, so a larger symbol needs room. To see it, choose your SVG folder under Your symbols.', this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
+      return out;
+    }
+  }
+
+  // ---------- properties ----------
+  const FIELDS = {
+    blockid: { label: 'Block ID', type: 'ref', help: 'The sensor or block this element copies its colour from' },
+    desc: { label: 'Description', type: 'text' },
+    text: { label: 'Text', type: 'text' },
+    iid: { label: 'Interface ID', type: 'text', help: 'The command station. Leave empty for the first one' },
+    bus: { label: 'Bus', type: 'int', help: 'For BiDiB, the node' },
+    addr: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
+    addr1: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
+    port: { label: 'Port', type: 'int' },
+    port1: { label: 'Port', type: 'int' },
+    addr2: { label: 'Address 2', type: 'int', help: 'Second motor' },
+    port2: { label: 'Port 2', type: 'int', help: 'Second motor' },
+    inv: { label: 'Invert', type: 'bool' },
+    activelow: { label: 'Active low', type: 'bool' },
+    len: { label: 'Length', type: 'int' },
+    terminalstation: { label: 'Terminal station', type: 'bool', help: 'Dead-end track: trains leave in reverse' },
+    allowchgdir: { label: 'Allow change of direction', type: 'bool' },
+    electrified: { label: 'Electrified', type: 'bool' },
+    show: { label: 'Show on the plan', type: 'bool' },
+    bg: { label: 'Tile colour', type: 'colour' },
+    tknr: { label: 'Track number', type: 'int', count: true },
+    cx: { label: 'Width in tiles', type: 'int', min: 1 },
+    cy: { label: 'Height in tiles', type: 'int', min: 1 },
+    ori: { label: 'Facing', type: 'facing', options: { west: 'West', north: 'North', east: 'East', south: 'South' }, help: 'West is the normal position. Each element rotates on its own tile' },
+    accnr: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 10 is accessory-10' },
+    svgtype: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 4 is button-4' },
+    type: { label: 'Signal type', type: 'choice', options: { light: 'Light', semaphore: 'Semaphore' } },
+    signal: { label: 'Signal kind', type: 'choice', options: { main: 'Main', distant: 'Distant', shunting: 'Shunting', blockstate: 'Block state' } },
+    symbolsize: { label: 'Size in tiles', type: 'int', min: 1 },
+  };
+  const BY_KIND = {
+    tk: ['blockid'],
+    sw: ['blockid', 'desc', 'iid', 'bus', 'addr1', 'port1', 'inv', 'show'],
+    x: ['blockid', 'desc', 'show'],
+    fb: ['blockid', 'desc', 'iid', 'bus', 'addr', 'activelow', 'show'],
+    bk: ['desc', 'len', 'terminalstation', 'allowchgdir', 'electrified', 'show'],
+    sb: ['desc', 'show'],
+    sg: ['type', 'signal', 'blockid', 'desc', 'iid', 'bus', 'addr', 'port1', 'show'],
+    co: ['svgtype', 'blockid', 'desc', 'iid', 'bus', 'addr', 'port', 'show'],
+    tt: ['symbolsize', 'desc', 'iid', 'bus', 'addr', 'show'],
+    seltab: ['desc', 'iid', 'bus', 'show'],
+    tx: ['text', 'cx', 'cy'],
+    dec: ['show'],
+    st: ['show'],
+  };
+  function commonFields(plan, els) {
+    if (!els.length) return [];
+    // Together with other elements, a crossing without a motor offers no address, so that numbering turnouts cannot turn it into a slip.
+    const alone = els.every((i) => plan.kind(i) === 'x'), slip = (i) => plan.get(i, 'type') === 'crossing' && plan.get(i, 'rectcrossing') !== 'true' && (alone || plan.shape(i).motor);
+    const lists = els.map((i) => { const k = plan.kind(i), f = BY_KIND[k]; return k === 'x' && slip(i) ? BY_KIND.sw : k === 'tk' && /nr$/.test(plan.get(i, 'type') || '') ? [...f, 'tknr'] : k === 'sw' && ['threeway', 'dcrossing'].includes(plan.get(i, 'type')) ? [...f.slice(0, 6), 'addr2', 'port2', ...f.slice(6)] : k === 'sw' && plan.get(i, 'type') === 'accessory' ? ['accnr', ...f] : f; });
+    return [...lists[0].filter((f) => lists.every((l) => l.includes(f))), 'ori', 'bg'];
+  }
+  // Turns form input into changes. form: { attr: { value, count } }, only for fields the user touched.
+  function plannedChanges(plan, els, form) {
+    const refs = new Set(plan.references().map((r) => r.id)), changes = [], errors = {}, skipped = [];
+    const order = [...els].sort((a, b) => { const p = plan.box(a), q = plan.box(b); return plan.level(a) - plan.level(b) || p.y - q.y || p.x - q.x; });
+    for (const [attr, { value, count }] of Object.entries(form)) {
+      const { type, min = 0 } = FIELDS[attr], v = value.trim();
+      if (type === 'colour') { changes.push(...plan.colourChanges(order, v).filter((c) => (plan.get(c.i, c.attr) ?? '0') !== c.value)); continue; }
+      if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) { errors[attr] = `Enter a whole number, ${min} or more.`; continue; }
+      if (type === 'ref' && v && !refs.has(v)) { errors[attr] = 'No block, sensor or output has this ID.'; continue; }
+      if (type === 'facing') {
+        const turned = order.filter((i) => plan.ori(i) !== v), t = order.map((i) => { const { x, y } = plan.box(i); return { i, x, y, ...footprint(plan.shape(i), v) }; }), used = new Set(); let total = 0;
+        for (const q of t) if (!plan.hidden(q.i) && plan.els[q.i].tag !== 'tx') for (let n = 0; n < q.w * q.h; n++) { used.add(`${plan.level(q.i)}:${q.x + (n % q.w)}:${q.y + Math.floor(n / q.w)}`); total++; }
+        if (turned.length && (plan.obstacles(t).blockers.length || used.size < total)) errors[attr] = 'There is no room to face this way. Move them apart first.';
+        else turned.forEach((i) => changes.push({ i, attr, value: v }));
+        continue;
+      }
+      order.forEach((i, n) => {
+        if (type === 'ref' && v && v === plan.id(i)) { skipped.push(i); return; }
+        const next = type === 'int' ? String(int(v) + (count ? n : 0)) : type === 'text' ? value : v;
+        if ((plan.get(i, attr) ?? '') !== next) changes.push({ i, attr, value: next });
+      });
+    }
+    return { changes, errors, skipped };
+  }
+  return { Plan, setSymbols, UnknownElements, ACCESSORIES, FIELDS, BY_KIND, commonFields, plannedChanges, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+
+const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan title=\"Example station\">\n  \u003czlevel title=\"Level 0\"/>\n  \u003ctklist>\n    \u003ctk id=\"tk1\" type=\"straight\" x=\"16\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk2\" type=\"straight\" x=\"17\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk3\" type=\"straight\" x=\"18\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk4\" type=\"straight\" x=\"19\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk5\" type=\"straight\" x=\"24\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk6\" type=\"straight\" x=\"25\" y=\"1\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk7\" type=\"straight\" x=\"17\" y=\"2\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk8\" type=\"straight\" x=\"18\" y=\"2\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk9\" type=\"straight\" x=\"19\" y=\"2\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk10\" type=\"straight\" x=\"24\" y=\"2\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk11\" type=\"straight\" x=\"25\" y=\"2\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk12\" type=\"straight\" x=\"17\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk13\" type=\"straight\" x=\"18\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk14\" type=\"straight\" x=\"19\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk15\" type=\"straight\" x=\"24\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk16\" type=\"straight\" x=\"25\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk17\" type=\"straight\" x=\"16\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk18\" type=\"straight\" x=\"17\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk19\" type=\"straight\" x=\"18\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk20\" type=\"straight\" x=\"19\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk21\" type=\"straight\" x=\"24\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk22\" type=\"straight\" x=\"25\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk23\" type=\"straight\" x=\"2\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk24\" type=\"straight\" x=\"3\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk25\" type=\"straight\" x=\"8\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk26\" type=\"straight\" x=\"9\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk27\" type=\"straight\" x=\"10\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk28\" type=\"straight\" x=\"11\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk29\" type=\"straight\" x=\"2\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk30\" type=\"straight\" x=\"3\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk31\" type=\"straight\" x=\"8\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk32\" type=\"straight\" x=\"9\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk33\" type=\"straight\" x=\"10\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk34\" type=\"straight\" x=\"11\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk35\" type=\"straight\" x=\"13\" y=\"3\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk36\" type=\"straight\" x=\"14\" y=\"4\" z=\"0\" blockid=\"\"/>\n    \u003ctk id=\"tk37\" type=\"curve\" x=\"14\" y=\"2\" z=\"0\" ori=\"north\" blockid=\"\"/>\n    \u003ctk id=\"tk38\" type=\"curve\" x=\"15\" y=\"2\" z=\"0\" ori=\"south\" blockid=\"\"/>\n    \u003ctk id=\"tk39\" type=\"curve\" x=\"15\" y=\"1\" z=\"0\" ori=\"north\" blockid=\"\"/>\n    \u003ctk id=\"tk40\" type=\"curve\" x=\"16\" y=\"2\" z=\"0\" ori=\"north\" blockid=\"\"/>\n  \u003c/tklist>\n  \u003cswlist>\n    \u003csw id=\"sw1\" type=\"left\" x=\"12\" y=\"3\" z=\"0\" desc=\"\" dir=\"false\" swtype=\"default\" rectcrossing=\"false\" iid=\"\" bus=\"0\" addr1=\"0\" port1=\"0\" inv=\"false\" blockid=\"\" show=\"true\"/>\n    \u003csw id=\"sw2\" type=\"left\" x=\"14\" y=\"3\" z=\"0\" ori=\"east\" desc=\"\" dir=\"false\" swtype=\"default\" rectcrossing=\"false\" iid=\"\" bus=\"0\" addr1=\"0\" port1=\"0\" inv=\"false\" blockid=\"\" show=\"true\"/>\n    \u003csw id=\"sw3\" type=\"left\" x=\"12\" y=\"4\" z=\"0\" ori=\"east\" desc=\"\" dir=\"false\" swtype=\"default\" rectcrossing=\"false\" iid=\"\" bus=\"0\" addr1=\"0\" port1=\"0\" inv=\"false\" blockid=\"\" show=\"true\"/>\n    \u003csw id=\"sw4\" type=\"left\" x=\"15\" y=\"4\" z=\"0\" ori=\"east\" desc=\"\" dir=\"false\" swtype=\"default\" rectcrossing=\"false\" iid=\"\" bus=\"0\" addr1=\"0\" port1=\"0\" inv=\"false\" blockid=\"\" show=\"true\"/>\n    \u003csw id=\"x1\" type=\"crossing\" x=\"15\" y=\"3\" z=\"0\" desc=\"\" dir=\"false\" swtype=\"default\" rectcrossing=\"false\" iid=\"\" bus=\"0\" addr1=\"0\" port1=\"0\" inv=\"false\" blockid=\"\" show=\"true\"/>\n  \u003c/swlist>\n  \u003cfblist>\n    \u003cfb id=\"fbWest1\" x=\"26\" y=\"1\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"3\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbWest2\" x=\"26\" y=\"2\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"4\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbWest3\" x=\"26\" y=\"3\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"5\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbWest4\" x=\"26\" y=\"4\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"6\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbEast1\" x=\"1\" y=\"3\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"1\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbEast2\" x=\"1\" y=\"4\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"2\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n    \u003cfb id=\"fbSwitches\" x=\"13\" y=\"4\" z=\"0\" desc=\"\" iid=\"\" bus=\"0\" addr=\"7\" blockid=\"\" curve=\"false\" activelow=\"false\" show=\"true\"/>\n  \u003c/fblist>\n  \u003cbklist>\n    \u003cbk id=\"bkStationWest1\" x=\"20\" y=\"1\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n    \u003cbk id=\"bkStationWest2\" x=\"20\" y=\"2\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n    \u003cbk id=\"bkStationWest3\" x=\"20\" y=\"3\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n    \u003cbk id=\"bkStationWest4\" x=\"20\" y=\"4\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n    \u003cbk id=\"bkStationEast1\" x=\"4\" y=\"3\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n    \u003cbk id=\"bkStationEast2\" x=\"4\" y=\"4\" z=\"0\" desc=\"\" len=\"0\" terminalstation=\"false\" allowchgdir=\"true\" electrified=\"false\" smallsymbol=\"false\" show=\"true\"/>\n  \u003c/bklist>\n  \u003ctxlist>\n    \u003ctx id=\"tx1\" text=\"East Station\" x=\"4\" y=\"6\" z=\"0\" cx=\"4\" cy=\"1\"/>\n    \u003ctx id=\"tx2\" text=\"West Station\" x=\"20\" y=\"6\" z=\"0\" cx=\"4\" cy=\"1\"/>\n  \u003c/txlist>\n\u003c/plan>\n";
+// Copyright (C) 2026 Tiago Matias and contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
+// Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, GPL-2.0-or-later
+/* global Core, EXAMPLE */
+'use strict';
+(() => {
+  const { Plan, FIELDS, commonFields, plannedChanges, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } = Core;
+  const $ = (id) => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const T = 42, MARGIN = 40;
+  const NAMES = { tk: ['track', 'tracks'], sw: ['turnout', 'turnouts'], x: ['crossing', 'crossings'], fb: ['sensor', 'sensors'], bk: ['block', 'blocks'], sb: ['staging block', 'staging blocks'], sg: ['signal', 'signals'], co: ['output', 'outputs'], tx: ['text', 'texts'], tt: ['turntable', 'turntables'], seltab: ['selection table', 'selection tables'], dec: ['decoder', 'decoders'], st: ['route', 'routes'] };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const count = (k, n) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
+
+  // ---------- symbols, drawn in base position on 42-unit tiles: [body, core line, thin line] ----------
+  const LEG = {
+    WE: ['M0 21H42', 'M13 21H29'], NS: ['M21 0V42', 'M21 13V29'], ES: ['M49 14L14 49', 'M35 28L28 35'], WS: ['M-7 14L28 49', 'M7 28L14 35'], NE: ['M14 -7L49 28', 'M28 7L35 14'],
+    WE2: ['M0 21H84', 'M11 21H25M59 21H73'], UP2: ['M14 49L70 -7', 'M26 37L33 30M51 12L58 5'], DN2: ['M14 -7L70 49', 'M26 5L33 12M51 30L58 37'],
+    BUF: ['M0 21H34', 'M9 21H24', 'M34 9V33'], CON: ['M0 21H24', 'M7 21H17', 'M33 8L25 34M39 8L31 34'], CL: ['M-7 28L12 9', 'M4 17L9 12', 'M8 8.500H38M8 2.500H38'], CR: ['M-7 14L12 33', 'M4 25L9 30', 'M8 33.500H38M8 39.500H38'],
+    DIR: ['M0 21H42', 'M24 16L17 21L24 26'], DIRALL: ['M0 21H42', 'M17 17L12 21L17 25M25 17L30 21L25 25'], NUM: ['M0 21H8M34 21H42', '', 'M10 11H32V31H10Z'], CNUM: ['M-7 14L28 49', '', 'M18 5H38V23H18Z'],
+    DEC: ['M0 21H42', 'M13 21H29', 'M9 11H33M9 31H33'], SLIPR: ['', '', 'M26 10H37L45 2', 'M39 40L47 32H58'], SLIPL: ['', '', 'M39 2L47 10H58', 'M26 32H37L45 40'], C90: ['M0 21H21V0', 'M21 13V21H13'], DCV: ['M-7 14L28 49M14 -7L49 28', 'M7 28L14 35M28 7L35 14'],
+    R1: ['M0 21H42M-5 47L47 -5', 'M6 21H14M28 21H36'], L1: ['M0 21H42M-5 -5L47 47', 'M6 21H14M28 21H36'],
+  };
+  const LEGS = {
+    tk: { straight: ['WE'], curve: ['WS'], curve90: ['WS'], dcurve: ['WS'], buffer: ['BUF'], connector: ['CON'], concurveleft: ['CL'], concurveright: ['CR'], dir: ['DIR'], dirall: ['DIRALL'], tracknr: ['NUM'], curvenr: ['CNUM'] },
+    sw: { left: ['WE', 'ES'], right: ['WE', 'WS'], threeway: ['WE', 'ES', 'NE'], twoway: ['ES', 'NE'], decoupler: ['DEC'], ccrossing: ['UP2', 'DN2'], crossing90: ['WE', 'NS'] },
+  };
+  function legs(tag, s) {
+    if (s.road && s.type === 'curve90') return ['C90']; if (s.road && s.type === 'dcurve') return ['DCV'];
+    if (tag === 'fb') return [s.type === 'curve' ? 'WS' : 'WE'];
+    if (s.type === 'crossing' || s.type === 'dcrossing') return s.raster ? [s.left ? 'L1' : 'R1'] : ['WE2', s.left ? 'DN2' : 'UP2'];
+    return (LEGS[tag] || {})[s.type];
+  }
+  // Single slips keep one of the two links: subleft the lower one, subright the upper one. Rocrail has no road crossing with slips.
+  const slips = (s) => { if ((s.type !== 'dcrossing' && !(s.motor && !s.road)) || s.raster) return ''; const l = LEG[s.left ? 'SLIPL' : 'SLIPR']; return (s.slips === 'subleft' ? '' : l[2]) + (s.slips === 'subright' ? '' : l[3]); };
+
+  // ---------- numbered symbols, signals and outputs. Drawn for this editor, in the sizes that Rocrail uses. ----------
+  const rail = (y = 21, w = 42) => [svg('path', { class: 'body', d: `M0 ${y}H${w}` }), svg('path', { class: 'core', d: `M13 ${y}H29` })];
+  const thin = (d) => svg('path', { class: 'thin', d }), boxed = (d) => svg('path', { class: 'box', d }), dot = (x, y, r, c = 'lamp') => svg('circle', { class: c, cx: x, cy: y, r });
+  const frame = (w, h, label, dashed) => [svg('rect', { class: dashed ? 'box custom' : 'box', x: 3, y: 3, width: w - 6, height: h - 6, rx: 2 }), boxText(label, w, h, false, 18)];
+  const roof = (w, h) => { const e = Math.min(w, h) / 2 - 4; return [boxed(`M4 4H${w - 4}V${h - 4}H4Z`), thin(w > h ? `M4 4L${4 + e} ${h / 2}L4 ${h - 4}M${w - 4} 4L${w - 4 - e} ${h / 2}L${w - 4} ${h - 4}M${4 + e} ${h / 2}H${w - 4 - e}` : `M4 4L${w - 4} ${h - 4}M${w - 4} 4L4 ${h - 4}`)]; };
+  function drawAccessory(s) {
+    const n = s.number, w = s.w * T, h = s.h * T;
+    if (n === 1) return [...rail(21), ...rail(63), thin('M10 0V84M32 0V84M4 8L12 32M38 76L30 52')];
+    if ([2, 10, 11, 12].includes(n)) return [...rail(), thin(`M10 0V42M32 0V42${n === 10 ? '' : 'M3 3L11 30'}${n === 2 || n === 12 ? 'M39 39L31 12' : ''}`)];
+    if (n === 3) return [boxed('M5 5H37V37H5Z'), boxed('M13 13H29V29H13Z')];
+    if (n === 4) return [dot(21, 21, 9)];
+    if (n === 5) return [...rail(), boxed('M10 10H32V32H10Z'), boxed('M16 16H26V26H16Z')];
+    if (n === 6) return [...rail(), thin('M4 4H38V11H4ZM15 4V11M27 4V11M4 31H38V38H4ZM15 31V38M27 31V38')];
+    if (n === 20) return [...rail(), boxed('M17 10H25V32H17Z')];
+    if (n === 24) return [svg('rect', { class: 'box', x: 12, y: 12, width: 18, height: 18, rx: 6 })];
+    if (n === 40) return [svg('path', { class: 'body', d: 'M0 21H20M0 63H20' }), thin(`M2 7H${w - 4}V${h - 7}H2Z`)];
+    if (n === 41) return [svg('path', { class: 'body', d: 'M0 21H20' }), thin(`M2 5H${w - 4}V${h - 5}H2Z`)];
+    if ([51, 52, 53, 55, 56].includes(n)) return roof(w, h);
+    if (n === 54) return [boxed(`M4 4H${w - 4}V${h - 4}H4Z`), dot(24, 24, 14, 'box'), dot(58, 24, 14, 'box'), boxed('M76 24H116V72H76Z')];
+    return n ? frame(w, h, `#${n}`, s.custom) : frame(w, h, '?', true);
+  }
+  function drawSignal(s, get) {
+    const lights = parseInt(get('aspects'), 10) === 2 ? 2 : 3, track = !s.sides[0] ? [] : s.road ? ['road-edge', 'road-fill'].map((c) => svg('path', { class: c, d: 'M0 21H42' })) : rail();
+    if (s.custom) return [...track, ...frame(T, T, get('symbolprefix'), true)];
+    if (s.signal === 'blockstate') return [...track, boxed('M6 6H36V36H6Z')];
+    const head = s.type === 'semaphore'
+      ? { main: [thin('M36 1V14'), boxed('M12 3H36V10H12Z'), dot(10, 6.5, 5, 'box')], distant: [thin('M36 1V14'), boxed('M5 3H36V10H5L10 6.500Z')], shunting: [thin('M36 1V14'), boxed('M20 3H36V10H20Z')] }
+      : { main: [svg('rect', { class: 'head', x: 4, y: 1, width: lights === 2 ? 24 : 34, height: 13, rx: 6 }), ...[10, 21, 32].slice(0, lights).map((x) => dot(x, 7.5, 3.5, 'light'))], distant: [svg('path', { class: 'head', d: 'M4 1H21L29 8V14H12L4 7Z' }), dot(11, 5, 3, 'light'), dot(22, 10, 3, 'light')], shunting: [boxed('M8 1H22V14H8Z'), thin('M10 12L20 3')] };
+    const g = svg('g', track.length && !s.road ? {} : { transform: 'translate(0 13.500)' }); g.append(...head[s.signal]); return [...track, g];
+  }
+  function drawOutput(s) {
+    const n = s.number; if (s.custom) return frame(T, T, `#${n}`, true);
+    if (n === 1) return [dot(21, 21, 15, 'box'), dot(21, 21, 9, 'box')];
+    if (n === 4) return [...rail(), dot(8, 21, 6)];
+    if (n === 5) return [...rail(), boxed('M9 11H33V31H9Z'), thin('M0 21H42')];
+    if (n === 7) return [boxed('M9 7V35L30 21Z')];
+    if (n === 8) return [svg('rect', { class: 'box', x: 6, y: 10, width: 30, height: 22, rx: 3 }), dot(21, 21, 7, 'box')];
+    return [boxed('M6 6H36V36H6Z'), boxed('M13 13H29V29H13Z')];
+  }
+  const path = (ls, n) => ls.map((l) => LEG[l][n] || '').join('');
+
+  // ---------- state ----------
+  let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [];
+  const canvas = $('canvas'), layer = $('layer');
+  const visible = () => plan.live().filter((e) => plan.level(e.i) === level).map((e) => e.i);
+
+  // ---------- drawing ----------
+  const isDark = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 < 120; };
+  function setBackground(hex) {
+    bg = hex; const dark = isDark(hex), set = (k, v) => document.documentElement.style.setProperty(k, v);
+    set('--plan-bg', hex); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-box', dark ? '#3a4541' : '#ffffff'); set('--plan-road', dark ? '#6f7a76' : '#b4bbb7'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); set('--plan-sel-fill', dark ? 'rgba(141,187,255,.24)' : 'rgba(11,87,194,.15)');
+    document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === hex)));
+    $('custom-bg').value = hex;
+    try { localStorage.setItem('layout-editor-bg', hex); } catch (_) { /* not available */ }
+  }
+  function showIds(on) { canvas.classList.toggle('ids', on); $('show-ids').setAttribute('aria-pressed', String(on)); $('track-ids-wrap').hidden = !on; try { localStorage.setItem('layout-editor-ids', on ? '1' : ''); } catch (_) { /* not available */ } }
+  function showTrackIds(on) { canvas.classList.toggle('no-track-ids', !on); $('track-ids').checked = on; try { localStorage.setItem('layout-editor-track-ids', on ? '1' : '0'); } catch (_) { /* not available */ } }
+  const toggleIds = () => showIds(!canvas.classList.contains('ids'));
+  // What an element is, in words: "level crossing" reads better than "turnout" for accessories.
+  const nameOf = (i) => { const k = plan.kind(i), s = plan.shape(i); return (s.road ? 'road ' : '') + (s.type === 'accessory' ? 'accessory' : s.type === 'traverser' ? s.type : NAMES[k][0]); };
+  function boxText(label, w, h, vertical, big) {
+    const long = vertical ? h : w, size = Math.min(big || 16, (long - 12) / (Math.max(label.length, 1) * 0.52));
+    return svg('text', { x: w / 2, y: h / 2, 'font-size': Math.max(size, 4), ...(vertical ? { transform: `rotate(-90 ${w / 2} ${h / 2})` } : {}) }, label);
+  }
+  // The ID in small letters at the bottom of the tile. A long one gets two lines, split near the middle where a new word starts.
+  function idLabel(id, w, h, track) {
+    const mid = Math.ceil(id.length / 2), cuts = [...id.matchAll(/[a-z\d](?=[A-Z])|[-_. ]/g)].map((m) => m.index + 1).filter((n) => Math.abs(n - mid) < 4).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid)), cut = cuts[0] || mid;
+    const lines = id.length > 9 && w <= T ? [id.slice(0, cut), id.slice(cut)] : [id], size = Math.min(lines.length > 1 ? 7.5 : 10, (w - 2) / (Math.max(...lines.map((l) => l.length)) * 0.6));
+    return lines.map((l, n) => svg('text', { class: track ? 'id track' : 'id', x: w / 2, y: h - 1 - size * (lines.length - n - 0.5), 'font-size': size }, l));
+  }
+  function drawElement(i) {
+    const { tag } = plan.els[i], b = plan.box(i), g = drawSymbol(tag, (a) => plan.get(i, a), plan.ori(i), b, plan.id(i)), tint = plan.colour(i);
+    if (tint) { const dark = isDark(tint), set = (k, v) => g.style.setProperty(k, v); g.classList.add('tinted'); g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` })); set('--plan-bg', tint); set('--plan-box', tint); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); }
+    if (plan.hidden(i)) g.classList.add('hidden');
+    if (plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
+    if (plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag)) g.append(...idLabel(plan.id(i), b.w * T, b.h * T, tag === 'tk'));
+    g.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: b.w * T - 1.5, height: b.h * T - 1.5, rx: 3 }));
+    g.prepend(svg('title', {}, `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, 'blockid') ? `\nBlock ID: ${plan.get(i, 'blockid')}` : ''}${plan.hidden(i) ? '\nHidden in Rocview' : ''}`));
+    return g;
+  }
+  function drawSymbol(tag, get, o, b, name) {
+    const s = shape(tag, get), w = b.w * T, h = b.h * T, vertical = TURNS[o] % 2 === 1, W = s.w * T, H = s.h * T;
+    const g = svg('g', { transform: `translate(${b.x * T} ${b.y * T})`, class: s.road ? 'el road' : 'el' }), ls = legs(tag, s);
+    const turn = { north: `translate(0 ${W}) rotate(-90)`, east: `translate(${W} ${H}) rotate(180)`, south: `translate(${H} 0) rotate(90)` }[o], t = svg('g', turn ? { transform: turn } : {});
+    const clipped = () => { const c = svg('svg', { x: 1, y: 1, width: w - 2, height: h - 2, viewBox: `1 1 ${w - 2} ${h - 2}` }); c.append(t); g.append(c); };
+    const own = s.svg ? [svg('image', { href: files.get(s.svg).href, width: W, height: H, preserveAspectRatio: 'none' })] : s.type === 'accessory' ? drawAccessory(s) : tag === 'sg' ? drawSignal(s, get) : tag === 'co' ? drawOutput(s) : null;
+    if (own) { t.append(...own); clipped(); if (s.signal === 'blockstate' && !s.custom && !s.svg) g.append(boxText('B', T, T, false, 18)); return g; }
+    if (tag === 'dec') g.append(svg('rect', { class: 'box', x: 4, y: 13, width: 34, height: 16 }), svg('path', { class: 'thin', d: 'M10 13V6M18 13V6M26 13V6M10 29V36M18 29V36M26 29V36' }));
+    else if (tag === 'st') g.append(svg('rect', { class: 'box', x: 3, y: 6, width: 36, height: 30, rx: 8 }), svg('path', { class: 'thin', d: 'M10 21H30M23 14L30 21L23 28' }));
+    else if (s.type === 'traverser') { t.append(svg('rect', { class: 'box', x: 3, y: 3, width: W - 6, height: H - 6 }), thin(`M16 6V${H - 6}M${W - 16} 6V${H - 6}`), boxed(`M4 ${H / 2 - 11}H${W - 4}V${H / 2 + 11}H4Z`), thin(`M4 ${H / 2 - 4}H${W - 4}M4 ${H / 2 + 4}H${W - 4}`)); clipped(); g.append(vertical ? boxText(name, w / 2, h, false) : boxText(name, w, h / 2, false)); }
+    else if (s.box || !ls) {
+      if (tag === 'tt') g.append(svg('circle', { class: 'box', cx: w / 2, cy: h / 2, r: w / 2 - 2 }), svg('path', { class: 'thin', d: `M4 ${h / 2 - 5}H${w - 4}M4 ${h / 2 + 5}H${w - 4}` }));
+      else if (tag === 'sb') g.append(svg('path', { class: 'box', d: vertical ? `M3 2H${w - 3}V${h - 16}L${w / 2} ${h - 2}L3 ${h - 16}Z` : `M2 3H${w - 16}L${w - 2} ${h / 2}L${w - 16} ${h - 3}H2Z` }));
+      else if (s.road) { t.append(svg('path', { class: 'road-edge', d: `M0 21H${W}` }), svg('path', { class: 'road-box', d: `M0 21H${W}` })); clipped(); }
+      else if (s.type === 'picture') g.append(svg('rect', { class: 'box custom', x: 2, y: 3, width: w - 4, height: h - 6, rx: 2 }));
+      else if (tag !== 'tx') g.append(svg('rect', { class: 'box', x: 2, y: 3, width: w - 4, height: h - 6, rx: 2 }));
+      g.append(tag === 'tt' && h > T ? boxText(name, w, h / 2, false) : tag === 'tx' ? boxText(get('text') || name, w, h, vertical, 18) : boxText(name, w, h, vertical));
+    } else {
+      if (s.road) {
+        // Straight and diagonal road have different widths, so that their edges meet at the side of a tile.
+        const parts = ls.map((l) => [LEG[l][0], /^(ES|WS|NE|UP2|DN2|DCV|CNUM|CL|CR)$/.test(l) ? ' slant' : '']);
+        for (const c of ['road-edge', 'road-fill']) for (const [d, slant] of parts) t.append(svg('path', { class: c + slant, d }));
+      } else t.append(svg('path', { class: 'body', d: path(ls, 0) }));
+      t.append(svg('path', { class: 'thin', d: path(ls, 2) + slips(s) }), svg('path', { class: 'core', d: path(ls, 1) }));
+      if (tag === 'fb') t.append(dot(s.type === 'curve' ? 12 : 21, s.type === 'curve' ? 30 : 21, 9));
+      clipped();
+      if (s.type === 'tracknr' || s.type === 'curvenr') { const n = boxText(get('tknr') || '', w, h, false, 13), [dx, dy] = { west: [7, -7], north: [-7, -7], east: [-7, 7], south: [7, 7] }[o]; if (s.type === 'curvenr') n.setAttribute('transform', `translate(${dx} ${dy})`); g.append(n); }
+    }
+    return g;
+  }
+  const rank = (i) => ({ bk: 1, sb: 1, tt: 1, seltab: 1, tx: 2 }[plan.els[i].tag] || 0);
+  function draw() {
+    layer.replaceChildren(); nodes = new Map();
+    for (const i of visible().sort((a, b) => rank(a) - rank(b))) { const n = drawElement(i); nodes.set(i, n); layer.append(n); }
+    paintSelection(); drawEdge();
+  }
+  // The plan starts at column 0, row 0. Shade what lies before it and number the columns and rows.
+  function drawEdge() {
+    const b = bounds(visible()), far = 1e5, n = (v) => Math.max(40, Math.ceil(v / T) + 20), cols = n(b ? b.x + b.w : 0), rows = n(b ? b.y + b.h : 0), s = $('sheet');
+    s.replaceChildren(svg('path', { class: 'off', d: `M${-far} ${-far}H${far}V0H0V${far}H${-far}Z` }), svg('path', { class: 'edge', d: `M0 ${far}V0H${far}` }));
+    for (let c = 0; c <= cols; c += 5) s.append(svg('text', { x: (c + 0.5) * T, y: -13 }, String(c))); for (let r = 0; r <= rows; r += 5) s.append(svg('text', { x: -17, y: (r + 0.5) * T }, String(r)));
+  }
+  const paintView = () => { const t = `translate(${view.x} ${view.y}) scale(${view.k})`; layer.setAttribute('transform', t); $('sheet').setAttribute('transform', t); $('sheet').classList.toggle('far', view.k < 0.45); $('ghost').setAttribute('transform', t); $('dots').setAttribute('patternTransform', t); $('zoom').textContent = `${Math.round(view.k * 100)}%`; };
+  function paintSelection() {
+    nodes.forEach((n, i) => n.classList.toggle('on', sel.has(i)));
+    const n = sel.size, kinds = byKind([...sel]);
+    $('selection').hidden = !n;
+    if (n) { const [f] = sel; $('sel-title').textContent = n === 1 ? plan.id(f) || 'No ID' : `${n} selected`; $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', '); }
+  }
+  const byKind = (els) => Object.keys(NAMES).map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
+  function select(els) { sel = new Set(els); $('colours').hidden = true; paintSelection(); }
+
+  // ---------- view ----------
+  const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
+  function bounds(els) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const i of els) { const q = plan.box(i); a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x + q.w); d = Math.max(d, q.y + q.h); } return a === Infinity ? null : { x: a * T, y: b * T, w: (c - a) * T, h: (d - b) * T }; }
+  function fit(els = visible(), max = 2) {
+    const b = bounds(els), { w, h } = size(); if (!b) { view = { x: MARGIN, y: MARGIN, k: 1 }; paintView(); return; }
+    const k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - 170) / b.h)));
+    view = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k }; paintView();
+  }
+  function zoomAt(k, x, y) { k = Math.min(6, Math.max(0.05, k)); view = { k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k }; paintView(); }
+  const zoomBy = (f) => { const { w, h } = size(); zoomAt(view.k * f, w / 2, h / 2); };
+  const point = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const toTiles = (p) => ({ x: (p.x - view.x) / view.k / T, y: (p.y - view.y) / view.k / T });
+  function hit(p) { const t = toTiles(p); return visible().sort((a, b) => rank(a) - rank(b)).reverse().find((i) => { const b = plan.box(i); return t.x >= b.x && t.x < b.x + b.w && t.y >= b.y && t.y < b.y + b.h; }); }
+
+  // ---------- mouse ----------
+  canvas.addEventListener('pointerdown', (e) => {
+    closeMenu(); $('colours').hidden = true; if (!plan || e.button === 2) return; hover = null;
+    if (e.button === 1) e.preventDefault();
+    const p = point(e), on = hit(p), pan = e.button === 1 || space, plain = !e.shiftKey && !e.ctrlKey && !e.metaKey; drag = { pan, build: !pan && !!tool, move: !pan && !tool && plain && on !== undefined && sel.has(on), id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, vx: view.x, vy: view.y };
+    canvas.setPointerCapture(e.pointerId); canvas.classList.toggle('panning', drag.pan); canvas.focus({ preventScroll: true }); if (drag.build) paintGhost();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!plan) return;
+    if (!drag) { const p = point(e); hover = p; if (tool) paintGhost(); else { const i = hit(p); canvas.classList.toggle('grab-sel', i !== undefined && sel.has(i)); } return; }
+    if (e.pointerId !== drag.id) return; const p = point(e); drag.x1 = p.x; drag.y1 = p.y;
+    if (drag.pan) { view.x = drag.vx + p.x - drag.x0; view.y = drag.vy + p.y - drag.y0; paintView(); return; }
+    if (drag.build || drag.move) { paintGhost(); return; }
+    const m = $('marquee'); m.hidden = Math.hypot(p.x - drag.x0, p.y - drag.y0) < 5;
+    Object.assign(m.style, { left: `${Math.min(drag.x0, p.x)}px`, top: `${Math.min(drag.y0, p.y)}px`, width: `${Math.abs(p.x - drag.x0)}px`, height: `${Math.abs(p.y - drag.y0)}px` });
+  });
+  const endDrag = () => { drag = null; $('marquee').hidden = true; canvas.classList.remove('panning'); $('ghost').replaceChildren(); layer.classList.remove('moving'); markBlockers([]); if (!tool) $('grid').style.display = 'none'; };
+  canvas.addEventListener('pointerleave', () => { if (!drag) { hover = null; $('ghost').replaceChildren(); } });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return; const d = drag, add = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (d.build) { const items = buildItems(); endDrag(); hover = point(e); build(items); return; }
+    const by = d.move ? moveBy() : null; endDrag(); if (d.pan) return;
+    if (by && (by.dx || by.dy)) { moveSelection(by.dx, by.dy); return; }
+    if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) < 5) {
+      const i = hit({ x: d.x0, y: d.y0 }); if (i === undefined) { if (!add) select([]); return; }
+      if (!add) select([i]); else { const n = new Set(sel); if (!n.delete(i)) n.add(i); select(n); } return;
+    }
+    const a = toTiles({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1) }), b = toTiles({ x: Math.max(d.x0, d.x1), y: Math.max(d.y0, d.y1) });
+    const inside = visible().filter((i) => { const q = plan.box(i); return q.x < b.x && q.x + q.w > a.x && q.y < b.y && q.y + q.h > a.y; });
+    select(add ? [...sel, ...inside] : inside);
+  });
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('dblclick', (e) => { if (plan && !tool && hit(point(e)) !== undefined && sel.size) openProperties(); });
+  canvas.addEventListener('wheel', (e) => { if (!plan) return; e.preventDefault(); closeMenu(); const p = point(e); zoomAt(view.k * Math.exp(-Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0015), p.x, p.y); }, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => {
+    if (!plan) return; e.preventDefault(); endDrag(); if (tool) { setTool(null); return; } const p = e.clientX || e.clientY ? point(e) : { x: size().w / 2, y: size().h / 2 }, i = hit(p);
+    if (i !== undefined && !sel.has(i)) select([i]); openMenu(p, i !== undefined);
+  });
+
+  // ---------- context menu ----------
+  function openMenu(p, onElement) {
+    const kinds = byKind([...sel]), items = onElement ? [
+      ['Properties…', 'Enter', () => openProperties()],
+      ...(kinds.length > 1 ? kinds.map(([k, e]) => [`Only the ${NAMES[k][1]}`, String(e.length), () => select(e)]) : [[`Select all ${NAMES[kinds[0][0]][1]}`, '', () => select(visible().filter((i) => plan.kind(i) === kinds[0][0]))]]),
+      ['Rotate', 'R', () => turn(true)], ['Rotate the other way', 'Shift R', () => turn(false)], ['Tile colour…', '', () => openColours()], ['Delete', 'Del', () => removeSelection()],
+      ['Invert selection', '', () => select(visible().filter((i) => !sel.has(i)))], ['Clear selection', 'Esc', () => select([])],
+    ] : [['Add 5 columns on the left', '', () => addSpace(5, 0)], ['Add 5 rows at the top', '', () => addSpace(0, 5)], ['Select all', 'Ctrl A', () => select(visible())], ['Fit to window', 'F', () => fit()], [isDark(bg) ? 'Light background' : 'Dark background', '', () => setBackground(isDark(bg) ? '#dfe4e0' : '#2b3431')]];
+    const m = $('menu'); m.replaceChildren(...items.map(([t, hint, go]) => { const b = el('button', { type: 'button' }, el('span', { textContent: t }), el('span', { className: 'hint', textContent: hint })); b.setAttribute('role', 'menuitem'); b.onclick = () => { closeMenu(); canvas.focus({ preventScroll: true }); go(); }; return b; }));
+    m.hidden = false; const { w, h } = size(); m.style.left = `${Math.max(8, Math.min(p.x, w - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, Math.min(p.y, h - m.offsetHeight - 8))}px`; m.firstChild.focus({ preventScroll: true });
+  }
+  const closeMenu = () => { $('menu').hidden = true; };
+  $('menu').addEventListener('keydown', (e) => { const b = [...$('menu').children], n = b.indexOf(document.activeElement), s = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (s) { e.preventDefault(); b[(n + s + b.length) % b.length].focus(); } });
+  document.addEventListener('pointerdown', (e) => { if (!$('menu').contains(e.target) && e.target !== canvas) closeMenu(); });
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', (e) => {
+    if (!plan || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, onButton = e.target.tagName === 'BUTTON';
+    if (ctrl && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } else if (ctrl && k === 'y') { e.preventDefault(); redo(); } else if (ctrl && k === 'a') { e.preventDefault(); select(visible()); } else if (ctrl && k === 'f') { e.preventDefault(); $('find').focus(); $('find').select(); } else if (ctrl || e.altKey) return;
+    else if (k === 'r') { e.preventDefault(); if (tool) { tool.ori = (e.shiftKey ? ANTICLOCKWISE : CLOCKWISE)[tool.ori]; tool.button.dataset.ori = tool.ori; paintGhost(); } else turn(!e.shiftKey); } else if ((k === 'delete' || k === 'backspace') && sel.size) { e.preventDefault(); removeSelection(); } else if (/^arrow/.test(k) && sel.size && e.target === canvas) { e.preventDefault(); const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]; moveSelection(dx, dy); }
+    else if (k === ' ' && !onButton) { e.preventDefault(); space = true; canvas.classList.add('pan'); } else if (k === 'escape') { if (!$('menu').hidden) { closeMenu(); canvas.focus({ preventScroll: true }); } else if (drag) endDrag(); else if (tool) setTool(null); else select([]); } else if (k === 'enter' && !onButton && sel.size) { e.preventDefault(); openProperties(); } else if (k === 'f') fit(); else if (k === 'i') toggleIds(); else if (k === '+' || k === '=') zoomBy(1.2); else if (k === '-') zoomBy(1 / 1.2);
+  });
+  const stopPan = () => { space = false; canvas.classList.remove('pan'); };
+  document.addEventListener('keyup', (e) => { if (e.key === ' ') stopPan(); }); window.addEventListener('blur', stopPan);
+
+  // ---------- building ----------
+  const BLANK = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
+  const PALETTE = [
+    ['Track', [['Straight', 'tk', { type: 'straight' }], ['Curve', 'tk', { type: 'curve' }], ['Buffer stop', 'tk', { type: 'buffer' }], ['One way', 'tk', { type: 'dir' }], ['Connector', 'tk', { type: 'connector' }], ['Track number', 'tk', { type: 'tracknr', tknr: '1' }], ['Curved link left', 'tk', { type: 'concurveleft' }], ['Curved link right', 'tk', { type: 'concurveright' }]]],
+    ['Turnouts', [['Left', 'sw', { type: 'left' }], ['Right', 'sw', { type: 'right' }], ['Three-way', 'sw', { type: 'threeway' }], ['Y', 'sw', { type: 'twoway' }], ['Decoupler', 'sw', { type: 'decoupler' }]]],
+    ['Crossings', [['Left', 'sw', { type: 'crossing', dir: 'true', rectcrossing: 'false' }], ['Right', 'sw', { type: 'crossing', dir: 'false', rectcrossing: 'false' }], ['Double slip left', 'sw', { type: 'dcrossing', dir: 'true' }], ['Double slip right', 'sw', { type: 'dcrossing', dir: 'false' }], ['Single slip left, upper', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subright' }], ['Single slip left, lower', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subleft' }], ['Single slip right, upper', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subright' }], ['Single slip right, lower', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subleft' }], ['Centre', 'sw', { type: 'ccrossing' }], ['90 degrees', 'sw', { type: 'crossing', rectcrossing: 'true' }]]],
+    ['Blocks and sensors', [['Block', 'bk', {}], ['Small block', 'bk', { smallsymbol: 'true' }], ['Sensor', 'fb', {}], ['Curved sensor', 'fb', { curve: 'true' }], ['Sensor, no track', 'fb', { accnr: '4' }], ['Sensor, symbol 6', 'fb', { accnr: '6' }], ['Staging block', 'sb', {}], ['Small staging block', 'sb', { smallsymbol: 'true' }], ['Text', 'tx', { text: 'Text', cx: '3', cy: '1' }]]],
+    ['Signals', [['Main', 'sg', { type: 'light', signal: 'main' }], ['Main, two lights', 'sg', { type: 'light', signal: 'main', aspects: '2' }], ['Distant', 'sg', { type: 'light', signal: 'distant' }], ['Shunting', 'sg', { type: 'light', signal: 'shunting' }], ['Block state', 'sg', { type: 'light', signal: 'blockstate' }], ['Semaphore', 'sg', { type: 'semaphore', signal: 'main' }], ['Semaphore, two positions', 'sg', { type: 'semaphore', signal: 'main', aspects: '2' }], ['Semaphore, distant', 'sg', { type: 'semaphore', signal: 'distant' }], ['Semaphore, shunting', 'sg', { type: 'semaphore', signal: 'shunting' }]], true],
+    ['Road', [['Straight', 'tk', { type: 'straight', road: 'true' }], ['Curve', 'tk', { type: 'curve', road: 'true' }], ['One way', 'tk', { type: 'dir', road: 'true' }], ['Left', 'sw', { type: 'left', road: 'true' }], ['Right', 'sw', { type: 'right', road: 'true' }], ['Three-way', 'sw', { type: 'threeway', road: 'true' }], ['Y', 'sw', { type: 'twoway', road: 'true' }], ['Crossroads', 'sw', { type: 'crossing', rectcrossing: 'true', road: 'true' }], ['Diagonal', 'sw', { type: 'ccrossing', road: 'true' }], ['Sensor', 'fb', { road: 'true' }], ['Curved sensor', 'fb', { curve: 'true', road: 'true' }], ['Signal', 'sg', { type: 'light', signal: 'main', road: 'true' }], ['Dwarf signal', 'sg', { type: 'light', signal: 'main', road: 'true', dwarf: 'true' }], ['Block', 'bk', { road: 'true' }], ['Small block', 'bk', { smallsymbol: 'true', road: 'true' }]], true],
+    ['Level crossings', [['Plain', 'sw', { type: 'accessory', accnr: '10' }], ['One barrier', 'sw', { type: 'accessory', accnr: '11' }], ['Two barriers', 'sw', { type: 'accessory', accnr: '12' }]], true],
+    ['Buildings', [['4 by 2', 'sw', { type: 'accessory', accnr: '51' }], ['4 by 1', 'sw', { type: 'accessory', accnr: '52' }], ['2 by 2', 'sw', { type: 'accessory', accnr: '53' }], ['1 by 1', 'sw', { type: 'accessory', accnr: '55' }], ['Factory', 'sw', { type: 'accessory', accnr: '54' }], ['Shed, one track', 'sw', { type: 'accessory', accnr: '41' }], ['Shed, two tracks', 'sw', { type: 'accessory', accnr: '40' }]], true],
+    ['Outputs', [['Button', 'co', { svgtype: '0' }], ['Round button', 'co', { svgtype: '1' }], ['On track', 'co', { svgtype: '4' }], ['Track light', 'co', { svgtype: '5' }], ['Play', 'co', { svgtype: '7' }], ['Camera', 'co', { svgtype: '8' }]], true],
+    ['Yards', [['Turntable', 'tt', {}], ['Traverser', 'tt', { traverser: 'true' }], ['Selection table', 'seltab', {}], ['Decoder', 'dec', { show: 'true' }]], true],
+  ];
+  const LEGENDS = {
+    select: [['Drag', 'select'], ['Drag a selection', 'move it'], ['Shift + click', 'add or remove'], ['R', 'rotate'], ['Middle button or Space + drag', 'move the view'], ['Wheel', 'zoom'], ['Right click', 'menu'], ['I', 'show IDs'], ['Ctrl + F', 'find']],
+    build: [['Click', 'place'], ['R', 'rotate'], ['Middle button or Space + drag', 'move the view'], ['Wheel', 'zoom'], ['Right click or Esc', 'back to select']],
+  };
+  function setTool(t) {
+    tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || 'west' } : null;
+    document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === (tool ? tool.button : $('tool-select')))));
+    canvas.classList.toggle('building', !!tool); canvas.classList.remove('grab-sel'); $('ghost').replaceChildren(); if (tool) select([]); $('grid').style.display = tool ? '' : 'none';
+    const rows = [...LEGENDS[tool ? 'build' : 'select']]; if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, ['Drag', 'lay a line']);
+    $('legend').replaceChildren(...rows.map(([a, b]) => el('span', {}, el('b', { textContent: a }), `: ${b}`)));
+  }
+  function pieces(items) {
+    const box = el('div', { className: 'tools' });
+    for (const [name, tag, attrs] of items) {
+      const f = footprint(shape(tag, (a) => attrs[a]), 'west'), b = el('button', { type: 'button', title: `${name}: click it, then click the plan` }), pic = svg('svg', { viewBox: `0 0 ${f.w * T} ${f.h * T}`, 'aria-hidden': 'true', style: `aspect-ratio: ${f.w} / ${f.h}` });
+      pic.append(drawSymbol(tag, (a) => attrs[a], 'west', { x: 0, y: 0, ...f }, tag === 'tx' ? '' : tag === 'bk' || tag === 'sb' ? 'bk' : '')); b.append(el('span', { className: 'pic' }, pic), el('span', { textContent: name }));
+      b.onclick = () => { setTool(tool?.button === b ? null : { tag, attrs, button: b }); canvas.focus({ preventScroll: true }); }; box.append(b);
+    }
+    return box;
+  }
+  for (const [title, items, closed] of PALETTE) {
+    const group = el('details', { open: !closed }, el('summary', { textContent: title }), pieces(items)); $('palette').append(group);
+  }
+
+  // ---------- the user's own SVG symbols ----------
+  // Shown as images, so nothing inside them can run. Kept in this browser only.
+  const SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i, STORE = 'layout-editor-symbols';
+  function readSymbol(text) {
+    const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement; if (root.localName !== 'svg' || root.querySelector('parsererror')) return null;
+    const view = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number), px = (a, n) => { const v = root.getAttribute(a) || ''; return /^[\d.]+(px)?$/.test(v) ? parseFloat(v) : view[n]; }, pw = px('width', 2), ph = px('height', 3);
+    const w = Math.ceil(pw / 32 - 0.05), h = Math.ceil(ph / 32 - 0.05); if (!(w >= 1 && h >= 1 && w <= 32 && h <= 32)) return null;
+    // Without a namespace a browser does not draw the file. Without a viewBox it would not scale.
+    if (!root.namespaceURI) text = text.replace(/<svg\b/i, `<svg xmlns="${NS}"`); if (!(view.length === 4)) text = text.replace(/<svg\b/i, `<svg viewBox="0 0 ${w * 32} ${h * 32}"`);
+    return { w, h, href: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` };
+  }
+  function useSymbols(map) {
+    files = map; Core.setSymbols(new Map([...map].map(([k, { w, h }]) => [k, { w, h }]))); if (tool) setTool(null);
+    const box = $('own'), open = el('button', { type: 'button', id: 'own-open', textContent: map.size ? 'Choose another folder' : 'Choose folder' }), row = el('div', { className: 'own' }, el('p', { textContent: map.size ? `${map.size} symbols from your files.` : 'If you made your own SVG symbols, choose the folder they are in. Nothing is uploaded.' }), open);
+    open.onclick = () => $('folder').click();
+    if (map.size) { const x = el('button', { type: 'button', id: 'own-remove', textContent: 'Stop using them' }); x.onclick = () => { try { localStorage.removeItem(STORE); } catch (_) { /* not available */ } useSymbols(new Map()); }; row.append(x); }
+    const nr = (k) => parseInt(k.split('-')[1], 10), usable = [...map.keys()].filter((k) => /^(accessory|button)-/.test(k)).sort((a, b) => a.split('-')[0].localeCompare(b.split('-')[0]) || nr(a) - nr(b));
+    box.replaceChildren(el('summary', { textContent: 'Your symbols' }), row, pieces(usable.map((k) => (k[0] === 'a' ? [`Accessory ${nr(k)}`, 'sw', { type: 'accessory', accnr: String(nr(k)) }] : [`Output ${nr(k)}`, 'co', { svgtype: String(nr(k)) }]))));
+    if (plan) refresh();
+  }
+  async function loadSymbols(list) {
+    // When a name appears twice the first folder wins. The plain themes come before the dynamic ones.
+    const found = [...list].filter((f) => SYMBOL.test(f.name) && f.size < 200000), place = (f) => f.webkitRelativePath || f.name, state = (f) => (/-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1), map = new Map(); let bad = 0;
+    found.sort((a, b) => state(a) - state(b) || /dynthemes/i.test(place(a)) - /dynthemes/i.test(place(b)) || place(a).localeCompare(place(b)));
+    for (const f of found) { const name = f.name.replace(/(-off|-on)?\.svg$/i, ''), key = /signalaspect/i.test(name) ? name : name.toLowerCase(); if (map.has(key)) continue; const s = readSymbol(await f.text()); if (s) map.set(key, s); else bad++; }
+    if (!map.size) { say('No symbols found there. The names must look like accessory-60-off.svg or button-9-off.svg.', true); return; }
+    let kept = true; try { localStorage.setItem(STORE, JSON.stringify([...map])); } catch (_) { kept = false; }
+    useSymbols(map); $('own').open = true; say(`${map.size} symbols loaded${bad ? `, ${bad} could not be read` : ''}${kept ? '' : '. They are too large to remember for next time'}`);
+  }
+  $('folder').onchange = (e) => { loadSymbols(e.target.files); e.target.value = ''; };
+  $('palette').append(el('details', { id: 'own' })); let remembered = []; try { remembered = JSON.parse(localStorage.getItem(STORE) || '[]').filter(([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href)); } catch (_) { /* nothing usable */ }
+  useSymbols(new Map(remembered));
+  $('tool-select').onclick = () => { setTool(null); canvas.focus({ preventScroll: true }); };
+
+  const cell = (p) => { const t = toTiles(p); return { x: Math.floor(t.x), y: Math.floor(t.y) }; };
+  // What the current tool would place: one element, or a line of straight track while dragging.
+  function buildItems() {
+    if (!tool) return []; const p = drag?.build ? { x: drag.x1, y: drag.y1 } : hover; if (!p) return [];
+    const c = cell(p), one = (x, y, ori = tool.ori) => ({ tag: tool.tag, attrs: { ...tool.attrs, x, y, z: level, ...(ori === 'west' ? {} : { ori }) } });
+    if (!drag?.build || tool.tag !== 'tk' || tool.attrs.type !== 'straight') return [one(c.x, c.y)];
+    const a = cell({ x: drag.x0, y: drag.y0 }), dx = c.x - a.x, dy = c.y - a.y, n = Math.min(500, Math.max(Math.abs(dx), Math.abs(dy))); if (!n) return [one(a.x, a.y)];
+    const across = Math.abs(dx) >= Math.abs(dy); return Array.from({ length: n + 1 }, (_, i) => (across ? one(a.x + i * Math.sign(dx), a.y, 'west') : one(a.x, a.y + i * Math.sign(dy), 'north')));
+  }
+  function moveBy() { const k = T * view.k; return plan.withinPlan([...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k)); }
+  function paintGhost() {
+    const g = $('ghost'); g.replaceChildren(); layer.classList.toggle('moving', !!drag?.move);
+    if (drag?.move) {
+      const { dx, dy } = moveBy(), els = [...sel], { blockers } = plan.obstacles(plan.moved(els, dx, dy)); g.setAttribute('class', blockers.length ? 'bad' : ''); $('grid').style.display = ''; markBlockers(blockers);
+      const m = svg('g', { transform: `translate(${dx * T} ${dy * T})` }); for (const i of els) if (nodes.has(i)) m.append(nodes.get(i).cloneNode(true)); g.append(m); return;
+    }
+    const map = plan.occupied(level); g.setAttribute('class', '');
+    for (const { tag, attrs } of buildItems()) {
+      const get = (a) => attrs[a], o = attrs.ori || 'west', f = footprint(shape(tag, get), o), n = drawSymbol(tag, get, o, { x: attrs.x, y: attrs.y, ...f }, tag === 'bk' || tag === 'sb' ? 'New' : '');
+      n.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 })); n.classList.add('on'); if (!plan.landing(tag, attrs, map).ok) n.classList.add('bad'); g.append(n);
+    }
+  }
+  function build(items) {
+    if (!items.length) return; const n = plan.place(items);
+    if (!n) { say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? EDGE : 'There is no room there. New pieces can only replace plain track.', true); paintGhost(); return; }
+    const added = plan.lastAdded; refresh(); if (tool.tag === 'tx') { setTool(null); select(added); openProperties('f-text'); } else paintGhost();
+  }
+  const EDGE = 'The plan starts at column 0, row 0. To build further left or up, right click an empty spot and add space.';
+  const markBlockers = (els) => { const s = new Set(els); nodes.forEach((n, i) => n.classList.toggle('blocks', s.has(i))); };
+  const nameList = (els) => `${els.slice(0, 3).map((i) => plan.id(i)).join(', ')}${els.length > 3 ? ` and ${els.length - 3} more` : ''} ${els.length === 1 ? 'is' : 'are'} in the way.`;
+  function moveSelection(wx, wy) {
+    const els = [...sel], { dx, dy } = plan.withinPlan(els, wx, wy); if (!dx && !dy) { say(EDGE, true); return; }
+    if (plan.move(els, dx, dy)) refresh(); else say(nameList(plan.obstacles(plan.moved(els, dx, dy)).blockers), true);
+  }
+  function turn(clockwise) { if (!sel.size) return; if (plan.rotate([...sel], clockwise)) refresh(); else say('There is no room to rotate it here. Move it to a free spot first.', true); }
+  function addSpace(dx, dy) { const els = visible(); if (els.length) { plan.move(els, dx, dy); refresh(); say(`Everything on this level moved ${dx ? `${dx} columns right` : `${dy} rows down`}`); } }
+  function removeSelection() {
+    const els = [...sel], used = els.filter((i) => plan.els[i].tag !== 'st' && plan.mentions(i) || plan.blockIdUsers(i).some((u) => !sel.has(u)));
+    if (used.length && !confirm(`${used.length === 1 ? `${plan.id(used[0])} is` : `${used.length} of these are`} still used by routes, blocks or Block IDs. Delete anyway? You can undo it.`)) return;
+    const n = plan.remove(els), routes = els.some((i) => plan.els[i].tag === 'st'); refresh(); say(`${n} element${n === 1 ? '' : 's'} deleted${routes ? '. Routes only left the plan and are still in the file' : ''}`);
+  }
+
+  // ---------- properties ----------
+  let tab = 'all', form = {}, newId = null;
+  const targets = () => [...sel].filter((i) => tab === 'all' || plan.kind(i) === tab);
+  function openProperties(focus) { tab = 'all'; form = {}; renderProperties(); if (!$('properties').open) $('properties').showModal(); const f = (focus && $(focus)) || $('fields').querySelector('input:enabled, select') || $('apply'); f.focus(); if (focus) f.select(); }
+  function renderProperties() {
+    const kinds = byKind([...sel]), els = targets(), one = els.length === 1 && sel.size === 1, i0 = els[0]; newId = null;
+    $('p-title').textContent = one ? plan.id(i0) || 'No ID' : `Properties of ${els.length} elements`;
+    const b = plan.box(i0); $('p-sub').textContent = one ? `${cap(nameOf(i0))}${['tk', 'sw', 'x'].includes(plan.kind(i0)) && plan.shape(i0).type !== 'accessory' ? ` (${plan.shape(i0).type})` : ''}, column ${b.x}, row ${b.y}, facing ${plan.ori(i0)}` : 'Only shared properties are shown. IDs and positions stay as they are.';
+    $('tabs').hidden = kinds.length < 2;
+    $('tabs').replaceChildren(...[['all', `All (${sel.size})`], ...kinds.map(([k, e]) => [k, `${cap(NAMES[k][1])} (${e.length})`])].map(([k, t]) => { const x = el('button', { type: 'button', textContent: t }); x.setAttribute('aria-pressed', String(k === tab)); x.onclick = () => { tab = k; form = {}; renderProperties(); [...$('tabs').children].find((c) => c.textContent === t).focus(); }; return x; }));
+    const fields = commonFields(plan, els); $('fields').replaceChildren(...(one ? [idField(i0)] : []), ...fields.map((a) => field(a, els)));
+    if (!fields.length) $('fields').append(el('p', { textContent: 'These elements share no editable properties. Pick one type above.' }));
+    $('raw').hidden = !one;
+    if (one) $('raw-list').replaceChildren(...[...plan.els[i0].attrs.keys()].map((a) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: plan.get(i0, a) || '(empty)' }))));
+    updatePlanned();
+  }
+  // The IDs to choose from, under the input. Browsers draw their own list too differently: Firefox leaves out the IDs.
+  function refList(input) {
+    const list = el('ul', { className: 'choices', id: `${input.id}-list`, hidden: true }), all = plan.references().sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })); let at = -1;
+    for (const [k, v] of Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': list.id })) input.setAttribute(k, v); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Blocks, sensors and outputs');
+    const close = () => { list.hidden = true; at = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    const pick = (id) => { input.value = id; close(); input.dispatchEvent(new Event('input')); close(); };
+    const mark = (n) => { at = n; [...list.children].forEach((o, i) => o.setAttribute('aria-selected', String(i === n))); const o = list.children[n]; if (o) { o.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', o.id); } };
+    const open = (filter) => {
+      const q = filter ? input.value.trim().toLowerCase() : '', found = all.filter((r) => r.id.toLowerCase().includes(q)); if (!found.length || (filter && found.some((r) => r.id === input.value.trim()) && found.length === 1)) { close(); return; }
+      list.replaceChildren(...found.map((r, n) => { const o = el('li', { id: `${list.id}-${n}` }, el('strong', { textContent: r.id }), el('span', { textContent: NAMES[r.tag][0] })); o.setAttribute('role', 'option'); o.onclick = () => pick(r.id); return o; }));
+      const b = input.getBoundingClientRect(), below = innerHeight - b.bottom - 12, up = below < 200 && b.top > below; list.hidden = false; input.setAttribute('aria-expanded', 'true');
+      Object.assign(list.style, { left: `${b.left}px`, width: `${b.width}px`, maxHeight: `${Math.min(300, up ? b.top - 12 : below)}px`, top: up ? '' : `${b.bottom + 4}px`, bottom: up ? `${innerHeight - b.top + 4}px` : '' });
+      mark(found.findIndex((r) => !filter && r.id === input.value));
+    };
+    // Keeps the focus in the input while the mouse uses the list or its scroll bar.
+    list.addEventListener('pointerdown', (e) => e.preventDefault()); list.addEventListener('mousedown', (e) => e.preventDefault());
+    input.addEventListener('click', () => { if (list.hidden) open(false); else close(); }); input.addEventListener('input', () => open(true)); input.addEventListener('blur', close); $('properties').querySelector('.scroll').onscroll = close;
+    input.addEventListener('keydown', (e) => {
+      const n = list.children.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) open(false); else mark(e.key === 'ArrowDown' ? (at + 1) % n : (Math.max(at, 0) + n - 1) % n); } else if (e.key === 'Enter' && !list.hidden && at >= 0) { e.preventDefault(); pick(list.children[at].firstChild.textContent); } else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+    });
+    return list;
+  }
+  function field(attr, els) {
+    const f = FIELDS[attr], values = [...new Set(els.map((i) => plan.get(i, attr) ?? ''))], mixed = values.length > 1, id = `f-${attr}`, n = els.length;
+    const wrap = el('div', { className: 'field' }), label = el('label', { htmlFor: id, textContent: f.label }); let input;
+    const counting = f.count && n > 1, read = () => { form[attr] = { value: input.value, count: counting && $(`${id}-count`).checked }; if (!mixed && input.value === values[0] && !form[attr].count) delete form[attr]; if (f.type === 'bool' && !input.value) delete form[attr]; updatePlanned(); };
+    if (f.type === 'colour') {
+      const now = [...new Set(els.map((i) => plan.colour(i)))], note = el('p', { className: 'note', id: `${id}-note` }); note.dataset.help = now.length > 1 ? 'Several colours' : now[0] ? `Now ${now[0]}` : 'No colour'; input = swatches(now.length > 1 ? null : now[0], (hex) => { form.bg = { value: hex }; note.dataset.help = hex ? `Will be ${hex}` : 'Will have no colour'; updatePlanned(); }); input.id = id; input.setAttribute('role', 'group'); input.setAttribute('aria-label', f.label);
+      wrap.classList.add('wide'); wrap.append(el('span', { className: 'title', textContent: f.label }), input, note); return wrap;
+    }
+    if (f.options) {
+      const at = (i) => (attr === 'ori' ? plan.ori(i) : plan.get(i, attr) || Object.keys(f.options)[0]), now = [...new Set(els.map(at))]; input = el('select', { id });
+      if (now.length > 1) input.append(el('option', { value: '', textContent: 'Mixed, leave as is' })); for (const [v, t] of Object.entries(f.options)) input.append(el('option', { value: v, textContent: t }));
+      input.value = now.length > 1 ? '' : now[0]; input.onchange = () => { if (!input.value || (now.length === 1 && input.value === now[0])) delete form[attr]; else form[attr] = { value: input.value }; updatePlanned(); };
+    } else if (f.type === 'bool') {
+      input = el('select', { id }); const v = values[0];
+      if (mixed || (v !== 'true' && v !== 'false')) input.append(el('option', { value: '', textContent: mixed ? 'Mixed, leave as is' : 'Not set' }));
+      input.append(el('option', { value: 'true', textContent: 'On' }), el('option', { value: 'false', textContent: 'Off' })); input.value = mixed ? '' : v === 'true' || v === 'false' ? v : ''; input.onchange = read;
+    } else {
+      input = el('input', { id, type: 'text', value: mixed ? '' : values[0], placeholder: mixed ? 'Several values' : 'Empty', autocomplete: 'off', spellcheck: false });
+      if (f.type === 'int') input.inputMode = 'numeric'; input.oninput = read;
+    }
+    const help = attr === 'addr1' && els.every((i) => plan.kind(i) === 'x') ? 'With an address or port this is a double slip with one motor. Both 0 is a plain crossing' : f.help || '', note = el('p', { className: 'note', id: `${id}-note`, textContent: help }); note.dataset.help = help; input.setAttribute('aria-describedby', note.id);
+    wrap.append(label, input); if (f.type === 'ref') wrap.append(refList(input));
+    if (counting) { const c = el('input', { type: 'checkbox', id: `${id}-count`, checked: true }); c.onchange = () => { if (form[attr]) read(); }; wrap.append(el('label', { className: 'check' }, c, 'Count up from this number, row by row')); }
+    wrap.append(note); return wrap;
+  }
+  function idField(i) {
+    const used = plan.mentions(i), input = el('input', { id: 'f-id', type: 'text', value: plan.id(i), autocomplete: 'off', spellcheck: false, disabled: used > 0 }), note = el('p', { className: 'note', id: 'f-id-note' });
+    note.dataset.help = used ? 'Routes or other parts of the file use this ID. Rename it in Rocview.' : 'Block IDs that point here follow the new name'; input.setAttribute('aria-describedby', note.id);
+    input.oninput = () => { newId = input.value === plan.id(i) ? null : input.value; updatePlanned(); }; return el('div', { className: 'field' }, el('label', { htmlFor: 'f-id', textContent: 'ID' }), input, note);
+  }
+  function updatePlanned() {
+    const els = targets(), { changes, errors, skipped } = plannedChanges(plan, els, form);
+    if ($('f-id')) { const name = newId?.trim() ?? null, err = name === null ? '' : plan.idProblem(els[0], name), note = $('f-id-note'); note.textContent = err || note.dataset.help; note.classList.toggle('error', !!err); $('f-id').setAttribute('aria-invalid', String(!!err)); if (err) errors.id = err; else if (name !== null && name !== plan.id(els[0])) changes.push(...plan.renameChanges(els[0], name)); }
+    const n = new Set(changes.map((c) => c.i)).size;
+    for (const attr of commonFields(plan, els)) {
+      const note = $(`f-${attr}-note`), err = errors[attr]; let t = err || note.dataset.help;
+      if (!err && attr === 'blockid' && skipped.length) t = `${form.blockid.value.trim()} itself is left out: a sensor cannot point to itself.`;
+      if (!err && form[attr]?.count) t = `Goes from ${parseInt(form[attr].value, 10)} to ${parseInt(form[attr].value, 10) + els.length - 1}`;
+      note.textContent = t; note.classList.toggle('error', !!err); $(`f-${attr}`).setAttribute('aria-invalid', String(!!err));
+    }
+    $('planned').textContent = Object.keys(errors).length ? 'Fix the fields marked in red' : n ? `${n} element${n === 1 ? '' : 's'} will change` : 'Nothing will change';
+    $('apply').disabled = !n || Object.keys(errors).length > 0; return changes;
+  }
+  $('p-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('apply').disabled) return; const n = plan.apply(updatePlanned()); $('properties').close(); refresh(); say(`${n} element${n === 1 ? '' : 's'} changed`); });
+
+  // ---------- changes ----------
+  // The three colour numbers of a tile count as one change.
+  function changeList() {
+    const out = [], seen = new Map(), hex = (v) => (v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, '0')).join('')}` : '');
+    for (const c of plan.diff()) { if (!/^bg(red|green|blue)$/.test(c.attr || '')) { out.push(c); continue; } if (seen.has(c.i)) continue; seen.set(c.i, 1); out.push({ i: c.i, attr: 'bg', before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => plan.original(c.i, a))), after: plan.colour(c.i) }); }
+    return out;
+  }
+  function openChanges() {
+    const d = changeList(), label = { x: 'Column', y: 'Row', ori: 'Facing', id: 'ID', prev_id: 'Previous ID' }; $('c-empty').hidden = d.length > 0; $('c-table').hidden = !d.length;
+    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })]))));
+    $('changes').showModal();
+  }
+  // ---------- about ----------
+  for (const id of ['show-about', 'about-first']) $(id).onclick = () => $('about').showModal();
+  $('copy-eth').onclick = async () => {
+    const b = $('copy-eth'); let t = 'Copied';
+    try { await navigator.clipboard.writeText($('eth').textContent); } catch (_) { getSelection().selectAllChildren($('eth')); t = 'Press Ctrl+C'; }
+    b.textContent = t; setTimeout(() => { b.textContent = 'Copy'; }, 2500);
+  };
+  document.querySelectorAll('dialog').forEach((d) => { d.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => d.close(); }); d.addEventListener('close', () => { if (plan) canvas.focus({ preventScroll: true }); }); });
+
+  // ---------- checks panel ----------
+  function renderChecks() {
+    checks = plan.check(); $('checks').replaceChildren(...checks.map((c) => { const b = el('button', { type: 'button', className: 'link', textContent: c.els.length === 1 ? 'Select it' : `Select these ${c.els.length}` }); b.onclick = () => showElements(c.els); return el('li', { className: c.level }, el('strong', { textContent: c.title }), el('span', { textContent: c.text }), b); }));
+    $('no-checks').hidden = checks.length > 0;
+  }
+  function showElements(els) {
+    const z = plan.level(els[0]); if (z !== level && !els.some((i) => plan.level(i) === level)) setLevel(z);
+    select(els.filter((i) => plan.level(i) === level)); const b = bounds(sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
+    if (x < 0 || y < 70 || x + b.w * view.k > w || y + b.h * view.k > h - 70) fit([...sel], view.k > 1 ? view.k : 1); canvas.focus({ preventScroll: true });
+  }
+
+  // ---------- find ----------
+  function renderFind() {
+    const found = plan ? plan.search($('find').value, $('find-in').value) : [], max = 50, note = $('find-note'), here = found.filter((f) => plan.level(f.i) === level), group = here.length ? here : found.filter((f) => plan.level(f.i) === plan.level(found[0].i));
+    note.hidden = !$('find').value.trim(); note.textContent = found.length ? `${found.length} found${found.length > max ? `, the first ${max} are listed` : ''}` : 'Nothing found';
+    $('find-all').hidden = found.length < 2; $('find-all').textContent = `Select ${group.length < found.length ? `the ${group.length} on one level` : `all ${found.length}`}`; $('find-all').onclick = () => goTo(group.map((f) => f.i));
+    $('find-list').replaceChildren(...found.slice(0, max).map(({ i, attr, value }) => {
+      const b = el('button', { type: 'button' }, el('strong', { textContent: plan.id(i) || 'No ID' }), el('span', { textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}` })); b.onclick = () => goTo([i]); return el('li', {}, b);
+    }));
+  }
+  function goTo(els) { if (els.length) { setTool(null); showElements(els); } }
+  $('find').oninput = renderFind; $('find-in').onchange = renderFind;
+  $('find').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('find-list').querySelector('button')?.click(); } else if (e.key === 'Escape') { e.preventDefault(); $('find').value = ''; renderFind(); canvas.focus({ preventScroll: true }); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $('find').select(); }
+  });
+
+  // ---------- levels, undo, files ----------
+  function setLevel(z) { setTool(null); level = z; sel = new Set(); $('level').value = String(z); draw(); fit(); renderFind(); }
+  function refresh() {
+    if ($('toast').classList.contains('bad')) $('toast').hidden = true;
+    sel = new Set([...sel].filter((i) => !plan.els[i].gone)); draw(); renderChecks(); renderFind(); const n = changeList().length; $('undo').disabled = !plan.past.length; $('redo').disabled = !plan.future.length;
+    $('show-changes').textContent = `Changes (${n})`; $('file').textContent = plan.name + (plan.dirty ? ', not downloaded yet' : ''); document.title = `${plan.dirty ? '• ' : ''}${plan.name} - Layout editor`;
+  }
+  const undo = () => { if (plan.undo()) refresh(); }, redo = () => { if (plan.redo()) refresh(); };
+  let timer; function say(t, bad) { const s = $('toast'); s.textContent = t; s.classList.toggle('bad', !!bad); s.hidden = false; clearTimeout(timer); timer = setTimeout(() => { s.hidden = true; }, bad ? 9000 : 3500); }
+  // Stops: the plan in use stays as it is, and the new one is not opened.
+  function openUnknown(list, name) {
+    const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ''}>`, shown = list.slice(0, 200);
+    $('u-name').textContent = name; $('u-body').replaceChildren(...shown.map((u) => el('tr', {}, el('td', { textContent: what(u) }), el('td', { textContent: u.id || '(no ID)' }), el('td', { textContent: `column ${u.x}, row ${u.y}` }))));
+    $('u-more').hidden = list.length <= shown.length; $('u-more').textContent = `And ${list.length - shown.length} more.`; $('unknown').showModal();
+  }
+  function load(bytes, name) {
+    let next; try { next = new Plan(bytes, name); } catch (e) { if (e.unknown) { openUnknown(e.unknown, name); return; } say(`${name} could not be opened. ${e.message}`, true); return; }
+    setTool(null);
+    plan = next; sel = new Set(); $('find').value = ''; $('toast').hidden = true; document.body.classList.add('loaded');
+    const zs = [...new Set([...plan.els.map((e) => plan.level(e.i)), ...plan.levels.map((l, n) => parseInt(l.get('z')?.value ?? n, 10) || 0), ...(plan.els.length || plan.levels.length ? [] : [0])])].sort((a, b) => a - b), titles = new Map(plan.levels.map((l, n) => [parseInt(l.get('z')?.value ?? n, 10), l.get('title')?.value]));
+    level = zs.find((z) => plan.els.some((e) => plan.level(e.i) === z)) ?? zs[0]; $('level').replaceChildren(...zs.map((z) => el('option', { value: String(z), textContent: titles.get(z) || `Level ${z}` }))); $('level').value = String(level); $('level-wrap').hidden = zs.length < 2;
+    ['download', 'show-changes'].forEach((id) => { $(id).disabled = false; }); refresh(); fit(); canvas.focus({ preventScroll: true });
+  }
+  // ---------- tile colours ----------
+  const COLOURS = [['Yellow', '#ffe066'], ['Orange', '#ffb35c'], ['Red', '#ff8577'], ['Pink', '#ff9fc6'], ['Purple', '#cdb4f5'], ['Blue', '#9cc4ff'], ['Teal', '#8fd8d2'], ['Green', '#a4dc97'], ['Grey', '#c0c6c2'], ['White', '#ffffff']];
+  function swatches(current, pickColour) {
+    const box = el('div', { className: 'swatches' }), other = el('input', { type: 'color', value: current || '#ffe066' }), none = el('button', { type: 'button', className: 'none', textContent: 'None' }), mark = (hex) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hex ?? '') === hex)));
+    for (const [name, hex] of COLOURS) { const b = el('button', { type: 'button', title: name }); b.setAttribute('aria-label', name); b.dataset.hex = hex; b.style.setProperty('--c', hex); b.onclick = () => { mark(hex); pickColour(hex); }; box.append(b); }
+    none.onclick = () => { mark(''); pickColour(''); }; other.onchange = () => { mark(other.value); pickColour(other.value); };
+    box.append(el('label', {}, 'Other ', other), none); if (current !== null) mark(current); return box;
+  }
+  function openColours() {
+    const p = $('colours'); if (!p.hidden) { p.hidden = true; return; } const now = [...new Set([...sel].map((i) => plan.colour(i)))];
+    p.replaceChildren(swatches(now.length > 1 ? null : now[0], (hex) => { plan.apply(plan.colourChanges([...sel], hex)); refresh(); })); p.hidden = false; p.querySelector('button').focus();
+  }
+  $('sel-colour').onclick = openColours; $('colours').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('colours').hidden = true; canvas.focus({ preventScroll: true }); } });
+
+  const mayReplace = (what = 'Open another file') => !plan?.dirty || confirm(`You have changes you have not downloaded. ${what} and lose them?`);
+  async function openFile(file) { if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name); }
+  function closePlan() {
+    if (!mayReplace('Close this plan')) return;
+    setTool(null); select([]); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    plan = null; sel = new Set(); document.body.classList.remove('loaded');
+    ['download', 'show-changes', 'undo', 'redo'].forEach((id) => { $(id).disabled = true; });
+    $('show-changes').textContent = 'Changes (0)'; $('file').textContent = ''; document.title = 'Layout editor'; $('toast').hidden = true;
+  }
+  function download() {
+    const a = el('a', { href: URL.createObjectURL(new Blob([plan.serialize()], { type: 'application/xml' })), download: plan.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    plan.markSaved(); refresh(); say(`${plan.name} downloaded. Stop the Rocrail server before you replace the file.`);
+  }
+  const pick = () => $('picker').click();
+  $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
+  $('open').onclick = pick; $('open-first').onclick = pick; $('close').onclick = closePlan; $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml'); $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
+  $('download').onclick = download; $('undo').onclick = undo; $('redo').onclick = redo; $('show-changes').onclick = openChanges; $('sel-props').onclick = () => openProperties(); $('sel-rotate').onclick = () => turn(true); $('sel-clear').onclick = () => select([]);
+  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); }; $('level').onchange = (e) => setLevel(parseInt(e.target.value, 10));
+  document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); }); $('custom-bg').oninput = (e) => setBackground(e.target.value);
+  for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
+  window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });
+  setTool(null);
+  let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); showTrackIds(trackIds !== '0');
+  let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground(/^#[0-9a-f]{6}$/i.test(saved || '') ? saved : bg);
+})();
+</script>
+</body>
+</html>

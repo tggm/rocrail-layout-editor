@@ -1,0 +1,185 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const { Plan, UnknownElements, setSymbols, shape, commonFields, plannedChanges } = require('../src/core.js');
+// Only the example is in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.
+const extra = path.join(__dirname, '../../docs/samples'), plans = fs.existsSync(extra) ? fs.readdirSync(extra).filter((f) => f.endsWith('.xml')) : [];
+const files = ['example-station.xml', ...plans], file = (f) => (f === files[0] ? path.join(__dirname, '../src', f) : path.join(extra, f));
+const has = (f) => files.includes(f);
+const open = (f) => new Plan(new Uint8Array(fs.readFileSync(file(f))), f);
+const xml = (s) => new Plan(new TextEncoder().encode(s));
+const str = (p) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(p.serialize());
+const at = (p, id) => p.els.findIndex((e, i) => p.id(i) === id);
+const find = (p, re) => p.check().find((c) => re.test(c.title));
+
+for (const f of files) {
+  test(`${f}: saving without edits gives the same bytes`, () => assert.deepEqual(Buffer.from(open(f).serialize()), fs.readFileSync(file(f))));
+  test(`${f}: one edit changes one value, and undo restores the bytes`, () => {
+    const p = open(f), i = p.els.findIndex((e) => e.tag === 'fb'), before = p.text;
+    assert.equal(p.apply([{ i, attr: 'addr', value: '4321' }]), 1);
+    const a = p.els[i].attrs.get('addr');
+    assert.equal(str(p), before.slice(0, a.start) + '4321' + before.slice(a.end));
+    assert.ok(p.dirty); p.undo(); assert.ok(!p.dirty); assert.equal(str(p), before); p.redo(); assert.notEqual(str(p), before);
+  });
+  test(`${f}: no overlaps`, () => assert.equal(find(open(f), /overlap/), undefined));
+}
+test('every track joins its neighbours in the example and the demo plan', () => {
+  const step = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] }, opp = { W: 'E', E: 'W', N: 'S', S: 'N' };
+  for (const [f, loose] of [['example-station.xml', 6], ['rocrail-2014-demo.xml', 0], ['gbert-railroad.xml', 0]].filter(([f]) => has(f))) {
+    const p = open(f), m = p.cellMap(), bad = [];
+    for (const [k, c] of m) { const [z, x, y] = k.split(':').map(Number); for (const d of c.sides) { const n = m.get(`${z}:${x + step[d][0]}:${y + step[d][1]}`); if (!n || !n.sides.includes(opp[d])) bad.push(`${p.id(c.i)} ${d}`); } }
+    const inner = bad.filter((b) => !/^x\d/.test(b)); assert.equal(inner.length, loose, f + ': ' + bad.join(', '));
+  }
+});
+test('odd XML survives: comments, entities, single quotes, BOM, CRLF, > in values', () => {
+  const s = '\ufeff<?xml version="1.0"?>\r\n<!-- <tk id="no"/> -->\r\n<plan>\r\n<tklist><tk id=\'a"b\' x="1" y="1" note="1 > 0 &amp; &#233;" /></tklist>\r\n<fblist><fb id="é&amp;1" x="2" y="1"/></fblist></plan>\r\n';
+  const p = xml(s); assert.equal(p.els.length, 2); assert.equal(p.id(0), 'a"b'); assert.equal(p.get(0, 'note'), '1 > 0 & é'); assert.equal(str(p), s);
+  p.apply([{ i: 0, attr: 'blockid', value: 'é&1' }, { i: 0, attr: 'id', value: 'it\'s "x"' }]);
+  assert.equal(str(p), s.replace('&#233;" />', '&#233;" blockid="é&amp;1" />').replace("'a\"b'", '\'it&apos;s "x"\''));
+});
+test('a Latin-1 file keeps its bytes', () => {
+  const b = Buffer.from('<plan><fblist><fb id="Süd" addr="1"/></fblist></plan>', 'latin1'), p = new Plan(new Uint8Array(b));
+  assert.equal(p.id(0), 'Süd'); assert.deepEqual(Buffer.from(p.serialize()), b);
+  p.apply([{ i: 0, attr: 'desc', value: 'ü€' }]); assert.equal(Buffer.from(p.serialize()).toString('latin1'), '<plan><fblist><fb id="Süd" addr="1" desc="ü&#8364;"/></fblist></plan>');
+});
+test('files that are not plans are refused', () => { for (const s of ['', 'hello', '<rocrail/>', '<plan><tklist></plan>', '<plan><tklist>']) assert.throws(() => xml(s)); });
+test('checks on the example', () => {
+  const p = open('example-station.xml');
+  assert.equal(find(p, /turnouts without/).els.length, 4); assert.equal(find(p, /dead-end/).els.length, 6); assert.equal(find(p, /sensor/), undefined);
+  const s = p.els.filter((e) => e.tag === 'fb').map((e) => e.i);
+  p.apply(s.map((i) => ({ i, attr: 'addr', value: '1' }))); assert.equal(find(p, /sensors share/).els.length, 7);
+  p.apply([{ i: 0, attr: 'blockid', value: 'bkSwitches' }]); assert.equal(find(p, /does not exist/).els.length, 1);
+  p.apply([{ i: 0, attr: 'x', value: p.get(1, 'x') }, { i: 0, attr: 'y', value: p.get(1, 'y') }]); assert.equal(find(p, /overlap/).els.length, 2);
+});
+test('mass edit: shared fields, counting, self reference, validation', () => {
+  const p = open('example-station.xml'), ids = ['sw4', 'sw1', 'sw3', 'sw2'].map((x) => at(p, x)), s = at(p, 'fbSwitches');
+  assert.deepEqual(commonFields(p, [0, ids[0], s]), ['blockid', 'ori', 'bg']); assert.ok(commonFields(p, ids).includes('addr1')); assert.deepEqual(commonFields(p, [0, at(p, 'bkStationWest1')]), ['ori', 'bg']);
+  p.apply(plannedChanges(p, ids, { addr1: { value: '5', count: true } }).changes); assert.deepEqual(['sw1', 'sw2', 'sw3', 'sw4'].map((x) => p.get(at(p, x), 'addr1')), ['5', '6', '7', '8']);
+  const r = plannedChanges(p, [0, s], { blockid: { value: 'fbSwitches' } }); assert.equal(r.changes.length, 1); assert.deepEqual(r.skipped, [s]);
+  assert.ok(plannedChanges(p, [0], { blockid: { value: 'nope' } }).errors.blockid); assert.ok(plannedChanges(p, ids, { addr1: { value: '-1' } }).errors.addr1);
+});
+test('a later edit after saving and undoing counts as unsaved', () => {
+  const p = open('example-station.xml'), e = (v) => p.apply([{ i: 0, attr: 'blockid', value: v }]);
+  e('fbEast1'); p.markSaved(); assert.ok(!p.dirty); p.undo(); e('fbEast2'); assert.ok(p.dirty);
+});
+test('crossings and slips: motors, properties and checks', () => {
+  const sw = (id, x, more) => `<sw id="${id}" x="${x}" y="1" ${more}/>`, p = xml(`<plan><swlist>${[sw('plain', 1, 'type="crossing"'), sw('one', 4, 'type="crossing" addr1="7" subtype="subleft"'), sw('port', 7, 'type="crossing" port1="3"'), sw('rect', 10, 'type="crossing" rectcrossing="true" addr1="7"'), sw('centre', 12, 'type="ccrossing" addr1="7"'), sw('two', 15, 'type="dcrossing" addr1="8" addr2="9"'), sw('half', 18, 'type="dcrossing" subtype="subleft" addr1="10"'), sw('turnout', 21, 'type="left" addr1="7"')].join('')}</swlist></plan>`);
+  const i = (id) => at(p, id), fields = (...ids) => commonFields(p, ids.map(i)), ids = (c) => (c ? c.els.map((n) => p.id(n)) : []);
+  assert.deepEqual(['plain', 'one', 'port', 'rect', 'centre'].map((id) => !!p.shape(i(id)).motor), [false, true, true, false, false]); assert.ok(!p.shape(i('one')).slips, 'subtype is only for a dcrossing');
+  for (const id of ['plain', 'one', 'port']) { assert.ok(fields(id).includes('addr1') && fields(id).includes('port1') && !fields(id).includes('addr2'), id); assert.equal(`${p.box(i(id)).w}x${p.box(i(id)).h}`, '2x1'); }
+  for (const id of ['rect', 'centre']) assert.ok(!fields(id).includes('addr1') && !fields(id).includes('port1'), id);
+  for (const id of ['two', 'half']) assert.ok(['addr1', 'port1', 'addr2', 'port2'].every((f) => fields(id).includes(f)), id);
+  assert.ok(!fields('turnout', 'plain').includes('addr1'), 'numbering turnouts leaves a plain crossing alone'); assert.ok(fields('turnout', 'one').includes('addr1'));
+  assert.deepEqual(ids(find(p, /turnouts? without an address/)), []); assert.deepEqual(ids(find(p, /turnouts share an address/)), ['one', 'turnout']); assert.deepEqual(ids(find(p, /without a second address/)), ['half']);
+  p.apply([{ i: i('half'), attr: 'port2', value: '1' }, { i: i('one'), attr: 'addr1', value: '0' }]); assert.equal(find(p, /second address/), undefined); assert.equal(find(p, /share an address/), undefined); assert.ok(!p.shape(i('one')).motor);
+});
+test('a plan with unknown elements is not opened, and every one is listed', () => {
+  const bad = (s) => { try { xml(s); } catch (e) { assert.ok(e instanceof UnknownElements, e.message); return e.unknown.map((u) => `${u.tag}:${u.type}:${u.id}:${u.x}:${u.y}`); } return []; };
+  assert.deepEqual(bad('<plan><swlist><sw id="s" type="future" x="3" y="4"/></swlist><gizmolist><gizmo id="g" x="7" y="2"/></gizmolist><sglist><sg id="q" signal="laser" x="1" y="1"/></sglist></plan>').sort(), ['gizmo::g:7:2', 'sg:laser:q:1:1', 'sw:future:s:3:4']);
+  assert.deepEqual(bad('<plan><newlist><tk id="t" x="1" y="1"/></newlist></plan>'), ['tk::t:1:1']);
+  // Things without a place on the plan are kept and ignored, and hidden routes are not on the plan.
+  assert.deepEqual(bad('<plan><wio/><newlist><thing id="a"/></newlist><lclist><lc id="l"/></lclist><stlist><st id="r" x="0" y="0" show="false"/></stlist></plan>'), []);
+});
+test('the plan with all elements: sizes and symbols', { skip: !has('all-elements.xml') }, () => {
+  const p = open('all-elements.xml'), size = (id) => { const b = p.box(at(p, id)); return `${b.w}x${b.h}`; };
+  assert.deepEqual(['sw29', 'sw32', 'sw33', 'sw34', 'sw35', 'sw36', 'sw37', 'tt1', 'tt2', 'dec1', 'seltab1', 'bk11'].map(size), ['1x1', '4x2', '4x1', '2x2', '3x2', '1x1', '4x2', '5x5', '4x8', '1x1', '12x1', '2x1']);
+  assert.equal(find(p, /own theme/), undefined); const i = at(p, 'sw36'); p.apply([{ i, attr: 'accnr', value: '777' }]); assert.deepEqual(find(p, /own theme/).els, [i]);
+});
+test('sizes of the numbered symbols', () => {
+  const p = xml(`<plan><swlist>${[1, 10, 41, 51, 53, 54, 55, 105].map((n) => `<sw id="${n}" type="accessory" accnr="${n}" x="1" y="1"/>`).join('')}</swlist></plan>`); assert.equal(p.els.map(({ i }) => `${p.box(i).w}x${p.box(i).h}`).join(' '), '1x2 1x1 4x1 4x2 2x2 3x2 1x1 6x2');
+});
+test('a sensor with symbol 1 is a plain sensor, unless the user has that symbol', () => {
+  const p = xml('<plan><fblist><fb id="a" accnr="1" x="1" y="1"/><fb id="b" accnr="0" x="1" y="2"/><fb id="c" accnr="4" x="3" y="1"/></fblist></plan>'), look = () => [0, 1, 2].map((i) => `${p.shape(i).type} ${p.box(i).w}x${p.box(i).h}`).join(', ');
+  assert.equal(look(), 'straight 1x1, straight 1x1, accessory 1x1');
+  setSymbols(new Map([['accessory-1', { w: 2, h: 1 }]])); try { assert.equal(look(), 'accessory 2x1, straight 1x1, accessory 1x1'); } finally { setSymbols(new Map()); }
+});
+test('symbols from files give their size, also when rotated', () => {
+  const p = xml('<plan><swlist><sw id="a" type="accessory" accnr="60" x="5" y="5" ori="north"/></swlist><colist><co id="b" svgtype="9" x="9" y="9"/></colist><sglist><sg id="s" usesymbolprefix="true" symbolprefix="nl" x="1" y="1"/></sglist></plan>'), size = () => [0, 1, 2].map((i) => `${p.box(i).w}x${p.box(i).h}`).join(' ');
+  assert.equal(size(), '1x1 1x1 1x1'); assert.equal(find(p, /own theme/).els.length, 3);
+  setSymbols(new Map([['accessory-60', { w: 5, h: 2 }], ['button-9', { w: 2, h: 1 }], ['nlsignalaspect-0', { w: 2, h: 1 }]])); assert.equal(size(), '2x5 2x1 2x1'); assert.equal(find(p, /own theme/), undefined); assert.equal(p.cells(2).map((c) => c.sides.join('')).join(), 'W,E');
+  setSymbols(new Map()); assert.equal(size(), '1x1 1x1 1x1');
+});
+test('tall symbols turn with their tracks', () => {
+  const p = xml('<plan><swlist><sw id="a" type="accessory" accnr="40" x="5" y="5"/></swlist></plan>'), ends = () => p.cells(0).filter((c) => c.sides.length).map((c) => `${c.x}:${c.y}${c.sides}`).join(' ');
+  const seen = [ends()]; for (let n = 0; n < 4; n++) { assert.ok(p.rotate([0], true)); seen.push(ends()); } assert.deepEqual(seen, ['5:5W 5:6W', '6:5N 5:5N', '8:6E 8:5E', '5:8S 6:8S', '5:5W 5:6W']);
+});
+test('every type turns four times and comes back', () => {
+  for (const f of ['all-types.xml', 'all-elements.xml'].filter(has)) {
+    const p = open(f), all = p.live().map((e) => e.i), look = (i) => JSON.stringify([p.box(i), p.ori(i)]); p.els.forEach((e) => { e.gone = true; });
+    for (const i of all) { p.els[i].gone = false; const s = look(i), b = p.box(i); for (let n = 1; n <= 4; n++) { assert.ok(p.rotate([i], true)); const q = p.box(i); assert.deepEqual([q.w, q.h], n % 2 ? [b.h, b.w] : [b.w, b.h], p.id(i)); } assert.equal(look(i), s, p.id(i)); p.els[i].gone = true; }
+  }
+});
+test('facing: one value for many elements, refused when there is no room', () => {
+  const p = xml('<plan><bklist><bk id="a" x="1" y="1"/><bk id="b" x="1" y="3"/></bklist><fblist><fb id="c" x="9" y="1"/><fb id="d" x="10" y="1"/></fblist></plan>'), face = (els, v) => plannedChanges(p, els, { ori: { value: v } });
+  assert.equal(p.apply(face([2, 3], 'north').changes), 2); assert.ok(face([0], 'north').errors.ori, 'runs into b'); assert.ok(face([0, 1], 'south').errors.ori, 'run into each other'); assert.deepEqual(face([0, 1], 'east').errors, {}); assert.equal(face([2], 'north').changes.length, 0);
+});
+test('turned there and back leaves the file as it was', () => { const p = xml('<plan><tklist><tk id="t" x="3" y="3"/></tklist></plan>'), b = str(p); p.rotate([0], true); assert.notEqual(str(p), b); p.rotate([0], false); assert.equal(str(p), b); assert.ok(!p.dirty); p.undo(); assert.equal(p.ori(0), 'south'); });
+test('a route shown on the plan can leave it without being deleted', () => {
+  const p = xml('<plan><stlist><st id="r" x="2" y="2" show="true" bka="a"/></stlist></plan>'); assert.equal(p.els.length, 1); p.remove([0]); assert.equal(str(p), '<plan><stlist><st id="r" x="2" y="2" show="false" bka="a"/></stlist></plan>'); p.undo(); assert.ok(!p.dirty);
+});
+
+// ---------- building ----------
+const tag = (p, t) => p.live().filter((e) => e.tag === t).length;
+test('a new element is written on its own line and nothing else changes', () => {
+  const p = open('example-station.xml'), before = p.text;
+  p.place([{ tag: 'tk', attrs: { type: 'curve', x: 40, y: 2, z: 0, ori: 'north' } }]);
+  const out = str(p), line = out.split('\n').find((l) => l.includes('x="40"'));
+  assert.match(line, /^    <tk id="tk\d+" type="curve" x="40" y="2" z="0" ori="north"\/>$/); assert.equal(out.replace('\n' + line, ''), before);
+  const q = new Plan(p.serialize()); assert.equal(q.els.length, p.els.length); p.undo(); assert.equal(str(p), before); assert.ok(!p.dirty);
+});
+test('missing, empty and self-closing lists are filled in', () => {
+  for (const s of ['<plan>\r\n  <tklist/>\r\n</plan>\r\n', '<plan>\n  <tklist>\n  </tklist>\n</plan>', '<plan></plan>', '<plan>\n  <bklist/>\n</plan>\n']) {
+    const p = xml(s); p.place([{ tag: 'tk', attrs: { type: 'straight', x: 1, y: 1, z: 0 } }, { tag: 'tk', attrs: { type: 'straight', x: 2, y: 1, z: 0 } }, { tag: 'fb', attrs: { x: 3, y: 1, z: 0 } }]);
+    const out = str(p), q = xml(out); assert.equal(tag(q, 'tk'), 2, out); assert.equal(tag(q, 'fb'), 1, out); assert.equal(out.includes('\r\n'), s.includes('\r\n')); if (s.includes('\r\n')) assert.ok(!/[^\r]\n/.test(out));
+    p.undo(); assert.equal(str(p), s);
+  }
+});
+test('removing takes the whole line, children included, and undo puts it back', () => {
+  const s = '<plan>\n  <bklist>\n    <bk id="a" x="1" y="1">\n      <fbevent id="f1" action="in"/>\n    </bk>\n    <bk id="b" x="9" y="1"/>\n  </bklist>\n</plan>\n', p = xml(s);
+  p.remove([0]); assert.equal(str(p), '<plan>\n  <bklist>\n    <bk id="b" x="9" y="1"/>\n  </bklist>\n</plan>\n'); p.undo(); assert.equal(str(p), s);
+  p.remove([0, 1]); p.place([{ tag: 'bk', attrs: { x: 1, y: 1, z: 0 } }]); assert.equal(tag(xml(str(p)), 'bk'), 1);
+});
+test('added then removed leaves the file as it was', () => { const p = open('example-station.xml'), b = p.text; p.place([{ tag: 'fb', attrs: { x: 0, y: 9, z: 0 } }]); p.remove(p.lastAdded); assert.equal(str(p), b); assert.ok(!p.dirty); });
+test('placing on plain track replaces it and keeps its Block ID, anything else blocks', () => {
+  const p = open('example-station.xml'), t = p.occupied(0).get('10:3'); p.apply([{ i: t, attr: 'blockid', value: 'fbEast1' }]);
+  assert.equal(p.place([{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]), 2); assert.ok(p.els[t].gone); assert.equal(p.get(p.lastAdded[0], 'blockid'), 'fbEast1');
+  assert.equal(p.place([{ tag: 'tk', attrs: { type: 'straight', x: 5, y: 3, z: 0 } }]), 0); assert.equal(p.place([{ tag: 'bk', attrs: { x: -1, y: 9, z: 0 } }]), 0); p.undo(); assert.ok(!p.els[t].gone);
+});
+test('moving and turning a group: four turns bring it back, blocked moves do nothing', () => {
+  const p = open('example-station.xml'), all = p.live().map((e) => e.i), b = p.text, box = (i) => JSON.stringify(p.box(i)) + p.ori(i), start = all.map(box);
+  const joins = () => { let n = 0; const m = p.cellMap(), st = { W: [-1, 0, 'E'], E: [1, 0, 'W'], N: [0, -1, 'S'], S: [0, 1, 'N'] }; for (const [k, c] of m) { const [z, x, y] = k.split(':').map(Number); for (const d of c.sides) if (m.get(`${z}:${x + st[d][0]}:${y + st[d][1]}`)?.sides.includes(st[d][2])) n++; } return n; }, n = joins();
+  for (let k = 0; k < 4; k++) { assert.ok(p.rotate(all, true)); assert.equal(joins(), n, 'tracks still join after turn ' + (k + 1)); } assert.deepEqual(all.map(box), start);
+  assert.ok(p.rotate(all, false)); assert.ok(p.rotate(all, true)); assert.deepEqual(all.map(box), start);
+  for (let k = 0; k < 6; k++) p.undo(); assert.equal(str(p), b);
+  const sw = at(p, 'sw1'); assert.ok(!p.move([sw], 1, 0)); assert.ok(!p.move([sw], 0, -9)); assert.ok(p.move([sw], 0, 5)); assert.equal(p.get(sw, 'y'), '8');
+});
+test('mentions and renaming', () => {
+  const s = '<plan><tklist><tk id="t" x="9" y="9" blockid="b1"/></tklist><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="1" y="3"/><bk id="3" x="1" y="5" len="3"/></bklist><stlist><st id="[b2+]-[b9-]" bka="b2" bkb="b9"/></stlist><lclist><lc id="x" addr="3" blockid="b2"/></lclist></plan>', p = xml(s);
+  assert.equal(p.mentions(at(p, 'b1')), 0); assert.equal(p.mentions(at(p, 'b2')), 3); assert.equal(p.mentions(at(p, '3')), 0);
+  p.apply(p.renameChanges(at(p, 'b1'), 'main')); assert.ok(str(p).includes('blockid="main"') && str(p).includes('<bk id="main"')); assert.ok(p.idProblem(at(p, 'main'), 'b2')); assert.ok(!p.idProblem(at(p, 'main'), 't'));
+});
+test('moves stop at column 0, row 0, hidden elements do not hold them back, and blockers are named', () => {
+  const p = open('example-station.xml'), all = p.live().map((e) => e.i); assert.deepEqual(p.withinPlan(all, -9, -9), { dx: -1, dy: -1 }); assert.ok(p.move(all, -1, -1)); assert.deepEqual(p.withinPlan(all, -1, 3), { dx: 0, dy: 3 });
+  assert.equal(p.landing('tk', { type: 'straight', x: -1, y: 0 }, new Map()).outside, true);
+  const q = xml('<plan><fblist><fb id="h" show="false"/><fb id="a" x="5" y="5"/><fb id="b" x="4" y="5"/></fblist></plan>'); assert.deepEqual(q.withinPlan([0, 1], -3, 0), { dx: -3, dy: 0 }); assert.ok(q.move([0, 1], -3, 0)); assert.equal(q.box(0).x, 0); assert.equal(q.box(1).x, 2);
+  assert.deepEqual(q.obstacles(q.moved([1], 2, 0)), { outside: false, blockers: [2] });
+});
+test('tile colours: three numbers, black means none, clearing and undo', () => {
+  const p = open('example-station.xml'), b = p.text, els = [0, at(p, 'bkStationWest1')]; p.apply(p.colourChanges(els, '#ff0080')); assert.equal(p.colour(0), '#ff0080'); assert.ok(str(p).includes('bgred="255" bggreen="0" bgblue="128"'));
+  assert.equal(p.apply(p.colourChanges([1], '')), 0); p.apply(p.colourChanges(els, '')); assert.equal(p.colour(0), ''); p.undo(); p.undo(); assert.equal(str(p), b); p.apply(p.colourChanges([0], '#000000')); assert.equal(p.colour(0), '#010101');
+  const t = p.occupied(0).get('10:3'); p.apply(p.colourChanges([t], '#ffe066')); p.place([{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]); assert.equal(p.colour(p.lastAdded[0]), '#ffe066');
+});
+test('search: fields, exact addresses, order, every attribute', () => {
+  const p = xml('<plan><swlist><sw id="sw15" type="left" addr1="5" x="1" y="1"/><sw id="sw5" type="left" addr1="15" desc="Yard East" x="2" y="1"/><sw id="a" type="dcrossing" addr1="1" addr2="5" blockid="BK1" x="3" y="1"/></swlist><txlist><tx id="t" text="East" x="1" y="4"/></txlist></plan>'), ids = (q, w) => p.search(q, w).map((f) => p.id(f.i)).join(' ');
+  assert.equal(ids('sw5'), 'sw5'); assert.equal(ids('SW'), 'sw15 sw5'); assert.equal(ids('5'), 'sw15 sw5 a'); assert.equal(ids('5', 'addr'), 'sw15 a'); assert.equal(ids('0'), ''); assert.equal(ids('bk1'), 'a'); assert.equal(ids('east'), 'sw5 t'); assert.equal(ids('east', 'id'), '');
+  assert.equal(ids('dcross'), ''); assert.deepEqual(p.search('dcross', 'all'), [{ i: 2, attr: 'type', value: 'dcrossing' }]); assert.equal(ids('  '), '');
+  p.apply([{ i: 0, attr: 'desc', value: 'Tunnel' }]); assert.equal(ids('tunnel'), 'sw15'); assert.equal(ids('tunnel', 'all'), 'sw15'); p.transact({ remove: [0] }); assert.equal(ids('tunnel'), '');
+});
+// The palette is in ui.js, which needs a browser. It is plain data, so it can be read from the text.
+const palette = new Function(`return ${fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8').match(/const PALETTE = (\[[\s\S]*?\n  \]);/)[1]}`)().flatMap(([, items]) => items);
+test('every piece in the palette can be placed, saved and opened again', () => {
+  const p = xml('<plan></plan>'); palette.forEach(([name, tag, attrs], n) => assert.ok(p.place([{ tag, attrs: { ...attrs, x: (n % 8) * 14, y: Math.floor(n / 8) * 10, z: 0 } }]), name));
+  const again = new Plan(p.serialize()), look = (q) => q.live().map(({ i }) => `${q.id(i)} ${JSON.stringify(q.shape(i))}`).sort(); assert.equal(again.live().length, palette.length); assert.deepEqual(look(again), look(p));
+});
+test('the palette has every kind of piece in the plan with all elements', { skip: !has('all-elements.xml') }, () => {
+  const p = open('all-elements.xml'), key = (tag, get) => { const { custom, svg, known, ...s } = shape(tag, get); if (tag === 'tx') delete s.w; if (s.slips === 'default' || !s.slips) delete s.slips; return `${tag} ${JSON.stringify(s)} ${s.signal === 'main' ? get('aspects') === '2' : ''}`; };
+  const offered = new Set(palette.map(([, tag, attrs]) => key(tag, (a) => attrs[a]))); assert.deepEqual(p.els.filter((e) => !offered.has(key(e.tag, (a) => p.get(e.i, a)))).map((e) => p.id(e.i)), []);
+});
