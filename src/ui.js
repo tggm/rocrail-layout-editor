@@ -268,7 +268,7 @@
   };
   function setTool(t) {
     tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || 'west' } : null;
-    document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === (tool ? tool.button : $('tool-select')))));
+    document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === tool?.button)));
     canvas.classList.toggle('building', !!tool); canvas.classList.remove('grab-sel'); $('ghost').replaceChildren(); if (tool) select([]); $('grid').style.display = tool ? '' : 'none';
     const rows = [...LEGENDS[tool ? 'build' : 'select']]; if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, ['Drag', 'lay a line']);
     $('legend').replaceChildren(...rows.map(([a, b]) => el('span', {}, el('b', { textContent: a }), `: ${b}`)));
@@ -318,7 +318,6 @@
   $('folder').onchange = (e) => { loadSymbols(e.target.files); e.target.value = ''; };
   $('palette').append(el('details', { id: 'own' })); let remembered = []; try { remembered = JSON.parse(localStorage.getItem(STORE) || '[]').filter(([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href)); } catch (_) { /* nothing usable */ }
   useSymbols(new Map(remembered));
-  $('tool-select').onclick = () => { setTool(null); canvas.focus({ preventScroll: true }); };
 
   const cell = (p) => { const t = toTiles(p); return { x: Math.floor(t.x), y: Math.floor(t.y) }; };
   // What the current tool would place: one element, or a line of straight track while dragging.

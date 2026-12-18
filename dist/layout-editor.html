@@ -82,7 +82,7 @@ summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer
 table { width: 100%; border-collapse: collapse; } th, td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #e1e6e2; overflow-wrap: anywhere; } th { font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: var(--ink); color: #fff; z-index: 5; } #toast.bad { background: var(--danger); }
 #palette { width: 222px; flex: none; padding: 12px; background: #fff; border-right: 1px solid var(--line); overflow: auto; }
-#palette h2 { margin: 16px 0 6px; font-size: 17px; } #tool-select { width: 100%; font-weight: 600; } .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#palette h2 { margin: 16px 0 6px; font-size: 17px; } .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tools button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 7px 3px 6px; font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; --plan-ink: var(--ink); --plan-bg: #fff; --plan-box: #fff; }
 .pic { height: 34px; display: grid; place-items: center; } .pic svg { display: block; height: 34px; max-width: 80px; } #palette button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; --plan-ink: #fff; --plan-bg: var(--accent); --plan-box: var(--accent); }
 #dots path { stroke: var(--plan-ink); stroke-width: 1; opacity: .35; } #canvas.building { cursor: crosshair; } #canvas.grab-sel { cursor: move; } #canvas.building.pan { cursor: grab; }
@@ -119,7 +119,7 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   </div>
 </header>
 <div class="work">
-  <nav id="palette" aria-label="Pieces"><button type="button" id="tool-select" aria-pressed="true">Select and move</button></nav>
+  <nav id="palette" aria-label="Pieces"></nav>
   <main id="stage">
     <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
@@ -923,7 +923,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   };
   function setTool(t) {
     tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || 'west' } : null;
-    document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === (tool ? tool.button : $('tool-select')))));
+    document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === tool?.button)));
     canvas.classList.toggle('building', !!tool); canvas.classList.remove('grab-sel'); $('ghost').replaceChildren(); if (tool) select([]); $('grid').style.display = tool ? '' : 'none';
     const rows = [...LEGENDS[tool ? 'build' : 'select']]; if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, ['Drag', 'lay a line']);
     $('legend').replaceChildren(...rows.map(([a, b]) => el('span', {}, el('b', { textContent: a }), `: ${b}`)));
@@ -973,7 +973,6 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   $('folder').onchange = (e) => { loadSymbols(e.target.files); e.target.value = ''; };
   $('palette').append(el('details', { id: 'own' })); let remembered = []; try { remembered = JSON.parse(localStorage.getItem(STORE) || '[]').filter(([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href)); } catch (_) { /* nothing usable */ }
   useSymbols(new Map(remembered));
-  $('tool-select').onclick = () => { setTool(null); canvas.focus({ preventScroll: true }); };
 
   const cell = (p) => { const t = toTiles(p); return { x: Math.floor(t.x), y: Math.floor(t.y) }; };
   // What the current tool would place: one element, or a line of straight track while dragging.

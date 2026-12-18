@@ -64,7 +64,7 @@ summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer
 table { width: 100%; border-collapse: collapse; } th, td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #e1e6e2; overflow-wrap: anywhere; } th { font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: var(--ink); color: #fff; z-index: 5; } #toast.bad { background: var(--danger); }
 #palette { width: 222px; flex: none; padding: 12px; background: #fff; border-right: 1px solid var(--line); overflow: auto; }
-#palette h2 { margin: 16px 0 6px; font-size: 17px; } #tool-select { width: 100%; font-weight: 600; } .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#palette h2 { margin: 16px 0 6px; font-size: 17px; } .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tools button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 7px 3px 6px; font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; --plan-ink: var(--ink); --plan-bg: #fff; --plan-box: #fff; }
 .pic { height: 34px; display: grid; place-items: center; } .pic svg { display: block; height: 34px; max-width: 80px; } #palette button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; --plan-ink: #fff; --plan-bg: var(--accent); --plan-box: var(--accent); }
 #dots path { stroke: var(--plan-ink); stroke-width: 1; opacity: .35; } #canvas.building { cursor: crosshair; } #canvas.grab-sel { cursor: move; } #canvas.building.pan { cursor: grab; }
