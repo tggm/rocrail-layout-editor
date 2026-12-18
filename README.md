@@ -1,12 +1,16 @@
-# Layout editor
+# 🚂 Layout editor
 
-Build a Rocrail track plan and edit many elements at once. It reads and writes the plan file (`plan.xml` or `layout.xml`). It is one HTML file that runs in the browser. Nothing is installed and nothing is uploaded.
+A simple track plan editor for Rocrail. Use it to draw your plan and to change the properties of many elements at once.
+
+Open your plan file (`plan.xml` or `layout.xml`), make your changes, download the new file and put it in place of the old one in Rocrail. Anything you do not change stays exactly as it was.
+
+The editor is a single HTML file that runs in your browser. There is nothing to install, and your plan never leaves your computer.
 
 This is an unofficial project. It is not made or endorsed by Rocrail.
 
-**This is an early version.** Plans saved by the editor have not been tried in Rocrail itself yet. Always keep a copy of your plan.
+> ⚠️ **This is an early version.** Always keep a copy of your plan.
 
-## Use it
+## 🚀 Use it
 
 1. Open `dist/layout-editor.html` in a browser.
 2. Open your plan file, start a new plan, or try the example.
@@ -32,18 +36,30 @@ This is an unofficial project. It is not made or endorsed by Rocrail.
 | Find an element | Ctrl + F. Type an ID, Block ID, address or text. Enter goes to the first one |
 | Undo, redo | Ctrl + Z, Ctrl + Y |
 
-## What it promises
+## ✨ Supported features
 
-- Only the values you change are written. Everything else keeps its exact bytes, including attributes this editor does not know.
-- New elements get only an ID, a position and what decides their shape, such as the type. Rocrail fills in its own defaults.
-- A new piece can replace plain track and keeps its Block ID. It never replaces anything else.
-- A plan starts at column 0, row 0. To build further left or up, right click an empty spot and add space.
-- A plan with an element this editor does not know is not opened. It lists what it found and changes nothing.
-- A plan does not hold the drawings of your own symbols, only their number. They show as a dashed tile until you choose your SVG folder under **Your symbols**. The browser remembers them, and nothing is uploaded.
-- An ID that routes or blocks already use cannot be renamed here.
-- Routes are not created or updated. After you change the track, run Rocview's analyser or edit the routes there.
+- 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
+- ✏️ **Edit many elements at once:** change the properties they share, such as the Block ID, or number their addresses in order.
+- 🎨 **Colours:** set the tile colour of one or many elements.
+- 🗂️ **Levels:** if your plan has more than one level, choose which one to see and edit. You cannot add or rename levels here.
+- 🔍 **Find:** search by ID, Block ID, address or text, and show the IDs on the plan.
+- ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps and more.
+- 🖼️ **Your own symbols:** choose the folder with your SVG files to see them on the plan.
 
-## Build and run
+### Not supported
+
+- **Routes and block events:** they are kept, but you cannot edit them here. After you change the track, update the routes in Rocview.
+- **Locomotives, trains and actions:** they are kept, but not shown.
+- **Renaming an ID in use:** an ID that routes or blocks use cannot be changed here.
+- **Unknown elements:** a plan with an element that the editor does not know is not opened. The editor lists what it found.
+
+### Good to know
+
+- A new piece can take the place of plain track, and keeps its Block ID. It never replaces anything else.
+- To build further left or up than the first column or row, right click an empty spot and add space.
+- A plan has only the number of your own symbols, not the drawings. They show as a dashed tile until you choose your folder under **Your symbols**. The browser remembers them.
+
+## 🔧 Build and run
 
 You need [Node](https://nodejs.org) 20 or later. There are no packages to install. Run these in the folder that has `build.js`.
 
@@ -65,7 +81,7 @@ After a change in `src`, build again and reload the page. To build on every save
 node --watch-path=src build.js
 ```
 
-## Test
+## 🧪 Test
 
 ```
 node --test test/core.test.js
@@ -81,7 +97,7 @@ Add a folder name, such as `screenshots`, to keep pictures of each step. This te
 
 To test with plans of your own, put them in a folder `docs/samples` next to the folder of this repository. The tests work without them. `node test/make-all-types.js FILE` writes a plan with every element type.
 
-## Files
+## 📁 Files
 
 | Path | What it has |
 |---|---|
@@ -89,7 +105,7 @@ To test with plans of your own, put them in a folder `docs/samples` next to the 
 | `dist` | The built page |
 | `test` | Tests, and the scripts that write the example and a plan with every type |
 
-## Licence
+## 📄 Licence
 
 GPL-3.0-or-later. See `LICENSE`. If you share a changed version, you must share its source under the same licence.
 
@@ -97,7 +113,7 @@ GPL-3.0-or-later. See `LICENSE`. If you share a changed version, you must share 
 
 The symbols are redrawn after the ones in Rocrail's open source release of December 2014, and much of what this editor knows about the file format comes from its source code. Rocrail is Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, and that release is under the GNU GPL, version 2 or later. The drawings were changed for this editor in 2026. No files from Rocrail are included, and nothing was taken from later versions except names and sizes of symbols.
 
-## Support
+## ☕ Support
 
 <a href="https://buymeacoffee.com/tggm"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy me a coffee" width="174" height="41"></a>
 
