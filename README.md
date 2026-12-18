@@ -10,9 +10,11 @@ This is an unofficial project. It is not made or endorsed by Rocrail.
 
 > ⚠️ **This is an early version.** Always keep a copy of your plan.
 
+**👉 Open the editor: [tggm.github.io/rocrail-layout-editor](https://tggm.github.io/rocrail-layout-editor/)**
+
 ## 🚀 Use it
 
-1. Open `dist/layout-editor.html` in a browser.
+1. Open [the editor](https://tggm.github.io/rocrail-layout-editor/) in your browser. To use it without the internet, download `dist/layout-editor.html` and open that file instead.
 2. Open your plan file, start a new plan, or try the example.
 3. To build, pick a piece on the left and click the plan. To edit, select elements and open **Properties**.
 4. Press **Download**.
