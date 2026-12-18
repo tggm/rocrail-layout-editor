@@ -71,6 +71,11 @@ test('crossings and slips: motors, properties and checks', () => {
   assert.deepEqual(ids(find(p, /turnouts? without an address/)), []); assert.deepEqual(ids(find(p, /turnouts share an address/)), ['one', 'turnout']); assert.deepEqual(ids(find(p, /without a second address/)), ['half']);
   p.apply([{ i: i('half'), attr: 'port2', value: '1' }, { i: i('one'), attr: 'addr1', value: '0' }]); assert.equal(find(p, /second address/), undefined); assert.equal(find(p, /share an address/), undefined); assert.ok(!p.shape(i('one')).motor);
 });
+test('track of type accessory: one tile, a warning, and a straight on top repairs it', () => {
+  const p = xml('<plan><tklist><tk id="a" type="accessory" accnr="1" tknr="1" blockid="b" x="1" y="1"/><tk id="c" type="straight" x="2" y="1"/></tklist></plan>'), bad = () => find(p, /of type accessory/);
+  assert.deepEqual(p.box(0), { x: 1, y: 1, w: 1, h: 1 }); assert.deepEqual(bad().els, [0]); assert.equal(str(p).includes('type="accessory"'), true);
+  p.place([{ tag: 'tk', attrs: { type: 'straight', x: 1, y: 1, z: 0 } }]); assert.equal(bad(), undefined); assert.equal(p.get(p.lastAdded[0], 'blockid'), 'b');
+});
 test('a plan with unknown elements is not opened, and every one is listed', () => {
   const bad = (s) => { try { xml(s); } catch (e) { assert.ok(e instanceof UnknownElements, e.message); return e.unknown.map((u) => `${u.tag}:${u.type}:${u.id}:${u.x}:${u.y}`); } return []; };
   assert.deepEqual(bad('<plan><swlist><sw id="s" type="future" x="3" y="4"/></swlist><gizmolist><gizmo id="g" x="7" y="2"/></gizmolist><sglist><sg id="q" signal="laser" x="1" y="1"/></sglist></plan>').sort(), ['gizmo::g:7:2', 'sg:laser:q:1:1', 'sw:future:s:3:4']);

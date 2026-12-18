@@ -60,7 +60,9 @@ const Core = (() => {
   function shape(tag, get) {
     const road = get('road') === 'true';
     if (tag === 'tk') {
-      const t = get('type') || 'straight'; if (t === 'accessory') return accessory(get('accnr'));
+      const t = get('type') || 'straight';
+      // Track has no symbol number like a turnout has. Without a drawing in the theme, Rocview shows its error tile.
+      if (t === 'accessory') return accessory(0);
       return { w: 1, h: 1, sides: road && t === 'curve90' ? ['WN'] : road && t === 'dcurve' ? ['WENS'] : TRACKS[t] || ['WE'], known: t in TRACKS, type: t, road };
     }
     if (tag === 'sw') {
@@ -389,6 +391,7 @@ const Core = (() => {
       add('warning', (n) => `${s(n, 'sensor')} without an address`, 'Address 0 means not used.', fb.filter((i) => zero(i, 'addr')));
       const map = this.cellMap();
       add('warning', (n) => `${s(n, 'dead-end block')} without Terminal station`, 'The track ends there, so trains have to leave in reverse.', of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
+      add('warning', (n) => `${s(n, 'track piece')} of type accessory`, 'Rocview shows a yellow error tile here, unless your theme has a drawing for it. To repair it, place a Straight on top. The Block ID is kept.', of('tk').filter((i) => this.get(i, 'type') === 'accessory'));
       add('note', (n) => `${n} turnouts share an address`, 'Fine if they are wired to move together.', groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
       add('note', (n) => `${s(n, 'symbol')} from your own theme`, 'The plan only has the number or name of the symbol, not its drawing. It shows here as one tile, so a larger symbol needs room. To see it, choose your SVG folder under Your symbols.', this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
       return out;

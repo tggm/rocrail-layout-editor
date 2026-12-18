@@ -4,6 +4,8 @@ Build a Rocrail track plan and edit many elements at once. It reads and writes t
 
 This is an unofficial project. It is not made or endorsed by Rocrail.
 
+**This is an early version.** Plans saved by the editor have not been tried in Rocrail itself yet. Always keep a copy of your plan.
+
 ## Use it
 
 1. Open `dist/layout-editor.html` in a browser.
@@ -33,8 +35,8 @@ This is an unofficial project. It is not made or endorsed by Rocrail.
 ## What it promises
 
 - Only the values you change are written. Everything else keeps its exact bytes, including attributes this editor does not know.
-- New elements get only a type, an ID and a position, as Rocview does. Rocrail fills in its own defaults.
-- A new piece can replace plain track and keeps its Block ID. Nothing else is ever overwritten.
+- New elements get only an ID, a position and what decides their shape, such as the type. Rocrail fills in its own defaults.
+- A new piece can replace plain track and keeps its Block ID. It never replaces anything else.
 - A plan starts at column 0, row 0. To build further left or up, right click an empty spot and add space.
 - A plan with an element this editor does not know is not opened. It lists what it found and changes nothing.
 - A plan does not hold the drawings of your own symbols, only their number. They show as a dashed tile until you choose your SVG folder under **Your symbols**. The browser remembers them, and nothing is uploaded.
@@ -77,7 +79,7 @@ python test/browser_test.py
 
 Add a folder name, such as `screenshots`, to keep pictures of each step. This test uses the clipboard.
 
-Both tests also use any plans in `../docs/samples`, outside the repository. `node test/make-all-types.js FILE` writes a plan with every element type.
+To test with plans of your own, put them in a folder `docs/samples` next to the folder of this repository. The tests work without them. `node test/make-all-types.js FILE` writes a plan with every element type.
 
 ## Files
 
@@ -97,5 +99,6 @@ The symbols are redrawn after the ones in Rocrail's open source release of Decem
 
 ## Support
 
-<a href="https://buymeacoffee.com/tggm" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 41px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a>
+<a href="https://buymeacoffee.com/tggm"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy me a coffee" width="174" height="41"></a>
+
 ETH / ERC20: 0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446
