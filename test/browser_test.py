@@ -1,9 +1,14 @@
 # Drives the built page in Chrome. Run with: python test/browser_test.py [folder for screenshots]
-import os, pathlib, sys
+import os, pathlib, sys, traceback
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
 PLANS = os.path.join(os.path.dirname(ROOT), 'docs', 'samples'); EXAMPLE = os.path.join(ROOT, 'src', 'example-station.xml')
+def report(kind, e, tb):
+    # On GitHub the log needs a login, but an annotation does not: show the line and the message there.
+    sys.__excepthook__(kind, e, tb); lines = [f.lineno for f in traceback.extract_tb(tb) if os.path.basename(f.filename) == 'browser_test.py']
+    note = f'{kind.__name__} on line {" > ".join(map(str, lines))}: {e}'[:2000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'); print(f'::error file=test/browser_test.py,line={lines[0] if lines else 1}::{note}', flush=True)
+if os.environ.get('GITHUB_ACTIONS'): sys.excepthook = report
 def raw(f): return open(EXAMPLE if f == 'example-station.xml' else os.path.join(PLANS, f), 'rb').read()
 with sync_playwright() as p:
     exe = next((e for e in ('/usr/bin/google-chrome', '/usr/bin/chromium') if os.path.exists(e)), None)
@@ -16,6 +21,8 @@ with sync_playwright() as p:
         return open(d.value.path(), 'rb').read()
     def mid(title, n=0):
         r = page.locator('g.el', has=page.locator('title', has_text=title)).nth(n).locator('.hit').bounding_box(); return r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+    # With a wide font the top bar wraps to a second row when the plan has changes, and moves the canvas down. Compare heights from here.
+    top = lambda: page.locator('#canvas').bounding_box()['y']
     shot('1-welcome'); page.click('#about-first'); assert 'Version 0' in text('#about') and text('#eth') == '0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446'
     page.click('#copy-eth'); page.wait_for_selector('#copy-eth:not(:text-is("Copy"))'); page.evaluate('getSelection().removeAllRanges()'); shot('1-about'); page.keyboard.press('Escape'); page.wait_for_selector('#about', state='hidden')
     page.click('#show-news'); assert 'version 0' in text('#news') and 'Route IDs' in text('#news') and '/*' not in text('#news'); shot('1-news'); page.keyboard.press('Escape'); page.wait_for_selector('#news', state='hidden')
@@ -39,14 +46,14 @@ with sync_playwright() as p:
     page.mouse.click(*mid('Block bkStationWest1')); page.keyboard.down('Shift'); page.mouse.click(*mid('Block bkStationWest2')); page.keyboard.up('Shift'); assert text('#sel-title') == '2 selected'
     page.keyboard.press('Enter'); page.select_option('#f-terminalstation', 'true'); page.click('#apply'); assert '4 dead-end' in text('#checks'); page.click('#checks button:has-text("these 4"):below(:text("dead-end"))'); page.keyboard.press('Control+a'); assert text('#sel-title').startswith('6'); page.keyboard.press('Escape'); assert page.is_hidden('#selection')
     # wheel zoom keeps the point under the cursor, middle button and Space pan
-    page.keyboard.press('f'); q = mid('Sensor fbSwitches'); page.mouse.move(*q); page.mouse.wheel(0, -300); page.wait_for_timeout(50); r = mid('Sensor fbSwitches'); assert abs(q[0] - r[0]) < 1 and abs(q[1] - r[1]) < 1
+    page.keyboard.press('f'); q = mid('Sensor fbSwitches'); page.mouse.move(*q); zoom = text('#zoom'); page.mouse.wheel(0, -300); page.wait_for_selector(f'#zoom:not(:text-is("{zoom}"))'); r = mid('Sensor fbSwitches'); assert abs(q[0] - r[0]) < 1 and abs(q[1] - r[1]) < 1
     page.mouse.down(button='middle'); page.mouse.move(q[0] + 60, q[1] + 30); page.mouse.up(button='middle'); s = mid('Sensor fbSwitches'); assert abs(s[0] - r[0] - 60) < 1
     page.keyboard.down(' '); page.mouse.down(); page.mouse.move(q[0], q[1]); page.mouse.up(); page.keyboard.up(' '); s = mid('Sensor fbSwitches'); assert abs(s[0] - r[0]) < 1 and page.is_hidden('#selection')
     page.keyboard.press('f'); page.click('#swatches button[aria-label=Slate]'); page.mouse.click(*mid('Block bkStationWest1')); shot('9-dark'); page.keyboard.press('Enter'); page.click('#raw summary'); shot('10-single'); page.keyboard.press('Escape')
     page.click('#swatches button[aria-label=Grey]'); page.set_viewport_size({'width': 800, 'height': 900}); page.click('#fit'); shot('11-narrow')
     # building
     page.set_viewport_size({'width': 1440, 'height': 900}); page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file:text-is("example-station.xml")')
-    k = mid('Sensor fbWest1')[0] - mid('Sensor fbEast1')[0]; k /= 25; ex, ey = mid('Sensor fbEast1'); at = lambda c, r: (ex + (c - 1) * k, ey + (r - 3) * k); n0 = page.locator('#layer .el').count(); tool = lambda n: page.click(f'#palette .tools button:has(span:text-is("{n}"))')
+    k = mid('Sensor fbWest1')[0] - mid('Sensor fbEast1')[0]; k /= 25; ex, ey = mid('Sensor fbEast1'); ey -= top(); at = lambda c, r: (ex + (c - 1) * k, top() + ey + (r - 3) * k); n0 = page.locator('#layer .el').count(); tool = lambda n: page.click(f'#palette .tools button:has(span:text-is("{n}"))')
     tool('Straight'); assert 'lay a line' in text('#legend'); page.mouse.move(*at(3, 9)); page.mouse.down(); page.mouse.move(*at(9, 9.2), steps=4); shot('12-line'); page.mouse.up(); assert page.locator('#layer .el').count() == n0 + 7
     page.click('#palette .tools >> nth=1 >> button >> nth=0'); page.mouse.move(*at(5, 9)); page.mouse.click(*at(5, 9)); assert page.locator('#layer .el').count() == n0 + 7, 'a turnout replaces plain track'
     tool('Curve'); page.keyboard.press('Shift+r'); page.mouse.click(*at(5, 10)); tool('Block'); page.mouse.move(*at(4, 3)); assert page.locator('#ghost .bad').count() == 1; page.mouse.click(*at(4, 3)); assert 'no room' in text('#toast'); page.mouse.click(*at(10, 9)); shot('13-block'); m0 = page.locator('#layer .el').count(); assert m0 == n0 + 9, m0 - n0
@@ -60,7 +67,7 @@ with sync_playwright() as p:
     tool('Text'); page.mouse.click(*at(12, 8)); page.keyboard.type('Depot'); page.keyboard.press('Enter'); assert page.locator('#layer text:text-is("Depot")').count() == 1; page.keyboard.press('Escape')
     page.mouse.click(*mid('Sensor fbSwitches')); page.keyboard.press('Enter'); page.fill('#f-id', 'fbEast1'); assert page.is_disabled('#apply'); page.fill('#f-id', 'fbJunction'); shot('16-rename'); page.click('#apply'); out = save(); assert b'id="fbJunction"' in out and b'text="Depot"' in out
     # the edge of the plan
-    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#layer text:text-is("Depot")', state='detached'); page.keyboard.press('Control+a'); a = mid('Sensor fbEast1'); page.mouse.move(*a); page.mouse.down(); page.mouse.move(a[0] - 160, a[1] - 160, steps=4); shot('18-edge'); page.mouse.up(); c = mid('Sensor fbEast1'); assert abs(a[0] - c[0] - k) < 1 and abs(a[1] - c[1] - k) < 1, 'the move stops at the edge'
+    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#layer text:text-is("Depot")', state='detached'); page.keyboard.press('Control+a'); a = mid('Sensor fbEast1'); t = top(); page.mouse.move(*a); page.mouse.down(); page.mouse.move(a[0] - 160, a[1] - 160, steps=4); shot('18-edge'); page.mouse.up(); c = mid('Sensor fbEast1'); u = top(); assert abs(a[0] - c[0] - k) < 1 and abs((a[1] - t) - (c[1] - u) - k) < 1, f'the move stops at the edge: from {a} to {c}, tile {k}, canvas top {t} then {u}'
     page.keyboard.press('ArrowLeft'); assert 'column 0' in text('#toast'); page.keyboard.press('Escape'); page.mouse.click(c[0] + 8 * k, c[1] + 4 * k, button='right'); page.click('#menu button:has-text("columns on the left")'); d = mid('Sensor fbEast1'); assert abs(d[0] - c[0] - 5 * k) < 1; page.mouse.click(*d); page.keyboard.press('ArrowLeft'); shot('19-space'); assert abs(mid('Sensor fbEast1')[0] - d[0] + k) < 1
     page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); page.keyboard.press('Control+z'); assert save() == raw('example-station.xml')
     # tile colours
