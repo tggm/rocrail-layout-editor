@@ -1,9 +1,11 @@
-# Runs when a version tag such as v0.1.0 is pushed: builds, tests, makes a release with the page,
-# and puts the same page on GitHub Pages. The website is skipped while the repository is private.
-name: Release
+# Every push to master: builds and tests. Push a version tag only after this has passed.
+# A version tag such as v0.1.0: the same, then makes a release with the page and puts the page
+# on GitHub Pages. The website is skipped while the repository is private.
+name: Test and release
 
 on:
   push:
+    branches: [master]
     tags: ['v*']
 
 permissions:
@@ -21,6 +23,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: The tag matches VERSION in build.js
+        if: github.ref_type == 'tag'
         run: |
           version=$(sed -n "s/^const VERSION = '\(.*\)';$/\1/p" build.js)
           echo "build.js: v$version, tag: $GITHUB_REF_NAME"
@@ -46,6 +49,7 @@ jobs:
 
   release:
     needs: test
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -61,7 +65,7 @@ jobs:
 
   website:
     needs: [test, release]
-    if: ${{ !github.event.repository.private }}
+    if: ${{ github.ref_type == 'tag' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
