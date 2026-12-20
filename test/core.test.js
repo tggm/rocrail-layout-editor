@@ -143,6 +143,28 @@ test('removing takes the whole line, children included, and undo puts it back', 
   p.remove([0, 1]); p.place([{ tag: 'bk', attrs: { x: 1, y: 1, z: 0 } }]); assert.equal(tag(xml(str(p)), 'bk'), 1);
 });
 test('added then removed leaves the file as it was', () => { const p = open('example-station.xml'), b = p.text; p.place([{ tag: 'fb', attrs: { x: 0, y: 9, z: 0 } }]); p.remove(p.lastAdded); assert.equal(str(p), b); assert.ok(!p.dirty); });
+test('routes that use something that does not exist are listed', () => {
+  const plan = (routes) => xml(`<plan><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="1" y="3" show="false"/></bklist><sblist><sb id="yard" x="1" y="5"/></sblist><swlist><sw id="w1" type="left" addr1="1" x="8" y="1"/></swlist><sglist><sg id="g1" x="9" y="1"/></sglist><colist><co id="o1" x="9" y="2"/></colist><stlist>${routes}</stlist></plan>`);
+  const st = (id, a, b, ...cmd) => `<st id="${id}" bka="${a}" bkb="${b}">${cmd.map((c) => `<swcmd id="${c}" cmd="straight"/>`).join('')}</st>`, re = /does not exist/;
+  assert.equal(find(plan(st('r1', 'b1', 'b2', 'w1', 'g1', 'o1') + st('r2', 'b1', 'yard') + st('r3', 'b1', '$far', '$w')), re), undefined, 'hidden blocks, signals, outputs, other plans');
+  assert.deepEqual(plan(st('r1', 'b1', 'b9', 'w1', 'w9', 'w9')).brokenRoutes(), [{ id: 'r1', missing: ['b9', 'w9'] }]);
+  assert.deepEqual(plan(st('r1', 'w1', 'b2', 'b1')).brokenRoutes(), [{ id: 'r1', missing: ['w1', 'b1'] }], 'the wrong kind of element');
+  const p = plan(st('r1', 'b1', 'b2', 'w1') + st('r2', 'b2', 'b1')), before = str(p); p.remove([at(p, 'w1')]);
+  assert.deepEqual(find(p, re).items, ['r1: w1']); assert.equal(find(p, re).title, '1 route uses something that does not exist'); p.undo(); assert.equal(find(p, re), undefined); assert.equal(str(p), before);
+  const many = find(plan(Array.from({ length: 8 }, (_, n) => st(`r${n}`, 'b1', 'x')).join('')), re); assert.equal(many.items.length, 6); assert.equal(many.items[5], 'and 3 more');
+  const shown = plan('<st id="r1" bka="b1" bkb="gone" show="true" x="12" y="1"/>'); shown.apply([{ i: at(shown, 'r1'), attr: 'id', value: 'r2' }]); assert.deepEqual(shown.brokenRoutes(), [{ id: 'r2', missing: ['gone'] }], 'a route on the plan, with its new ID');
+  shown.remove([at(shown, 'r2')]); assert.equal(shown.brokenRoutes().length, 1, 'deleting a route only hides it, so it still counts');
+});
+test('a piece placed on track keeps its Route IDs', () => {
+  const make = () => xml('<plan><tklist><tk id="a" type="straight" x="1" y="1" routeids="[b1-]-[b2+],north"/><tk id="b" type="straight" x="2" y="1" routeids="north,[b1-]-[b3+]"/><tk id="c" type="straight" x="3" y="1"/></tklist></plan>');
+  const put = (p, tag, attrs) => { p.place([{ tag, attrs: { z: 0, y: 1, ...attrs } }]); return p.get(p.lastAdded[0], 'routeids'); };
+  assert.equal(put(make(), 'sw', { type: 'left', x: 1 }), '[b1-]-[b2+],north');
+  assert.equal(put(make(), 'fb', { x: 1 }), '[b1-]-[b2+],north');
+  assert.equal(put(make(), 'sw', { type: 'dcrossing', x: 1 }), '[b1-]-[b2+],north,[b1-]-[b3+]', 'two tiles: joined, no repeats');
+  assert.equal(put(make(), 'sw', { type: 'left', x: 3 }), undefined, 'no empty attribute');
+  assert.equal(put(make(), 'bk', { x: 1 }), undefined, 'a block has no Route IDs');
+  const p = make(), before = str(p); put(p, 'sw', { type: 'left', x: 1 }); assert.ok(str(p).includes('routeids="[b1-]-[b2+],north"')); p.undo(); assert.equal(str(p), before);
+});
 test('placing on plain track replaces it and keeps its Block ID, anything else blocks', () => {
   const p = open('example-station.xml'), t = p.occupied(0).get('10:3'); p.apply([{ i: t, attr: 'blockid', value: 'fbEast1' }]);
   assert.equal(p.place([{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]), 2); assert.ok(p.els[t].gone); assert.equal(p.get(p.lastAdded[0], 'blockid'), 'fbEast1');

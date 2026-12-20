@@ -23,6 +23,7 @@
   <h1>Layout editor</h1><span id="file"></span>
   <div class="actions">
     <button type="button" id="show-about">About</button>
+    <button type="button" id="show-news">Change log</button>
     <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
     <button type="button" id="show-changes" disabled>Changes (0)</button><button type="button" id="close">Close</button><button type="button" id="open">Open file</button>
     <button type="button" id="download" class="primary" disabled>Download</button>
@@ -71,6 +72,21 @@
     <p>Copyright (C) 2026 Tiago Matias and contributors. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a>, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.</p>
     <p>The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.</p>
     <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
+  </div>
+  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+</div></dialog>
+<dialog id="news" aria-labelledby="n-title"><div class="in">
+  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version /*VERSION*/</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll">
+    <h3>0.2.0</h3>
+    <ul>
+      <li>Fixed: a piece placed on track now keeps the track's Route IDs. Before, they were lost.</li>
+      <li>Block ID now says what it does: the element lights up red when that block or sensor is occupied.</li>
+      <li>New: Checks lists the routes that use a block, turnout, signal or output that does not exist.</li>
+      <li>New: this change log.</li>
+    </ul>
+    <h3>0.1.0</h3>
+    <ul><li>First public version.</li></ul>
   </div>
   <div class="end"><div><button type="button" data-close>Close</button></div></div>
 </div></dialog>

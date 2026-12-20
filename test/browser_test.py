@@ -18,6 +18,7 @@ with sync_playwright() as p:
         r = page.locator('g.el', has=page.locator('title', has_text=title)).nth(n).locator('.hit').bounding_box(); return r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
     shot('1-welcome'); page.click('#about-first'); assert 'Version 0' in text('#about') and text('#eth') == '0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446'
     page.click('#copy-eth'); page.wait_for_selector('#copy-eth:not(:text-is("Copy"))'); page.evaluate('getSelection().removeAllRanges()'); shot('1-about'); page.keyboard.press('Escape'); page.wait_for_selector('#about', state='hidden')
+    page.click('#show-news'); assert 'version 0' in text('#news') and 'Route IDs' in text('#news') and '/*' not in text('#news'); shot('1-news'); page.keyboard.press('Escape'); page.wait_for_selector('#news', state='hidden')
     for f in [x for x in ('gbert-railroad.xml', 'microsrcp-raspberrypi.xml', 'all-elements.xml', 'all-types.xml', 'rocrail-2014-demo.xml') if os.path.exists(os.path.join(PLANS, x))]:
         page.set_input_files('#picker', os.path.join(PLANS, f)); page.wait_for_selector(f'#file:text-is("{f}")'); assert save() == raw(f), f; shot('2-' + f[:5])
     page.set_input_files('#picker', os.path.join(ROOT, 'README.md')); page.wait_for_selector('#toast.bad'); assert 'could not be opened' in text('#toast')
@@ -112,4 +113,12 @@ with sync_playwright() as p:
     q.keyboard.press('Control+a'); q.keyboard.press('Delete'); assert 'not downloaded' in q.inner_text('#file')
     q.once('dialog', lambda d: d.dismiss()); q.click('#close'); assert q.is_hidden('#welcome') and 'not downloaded' in q.inner_text('#file'), 'Cancel keeps the plan'
     q.once('dialog', lambda d: d.accept()); q.click('#close'); assert q.is_visible('#welcome') and q.inner_text('#file') == ''; q.close()
+    # deleting a turnout that a route uses asks first, then Checks lists the route until it is undone
+    r = b.new_page(viewport={'width': 1440, 'height': 900}); r.on('pageerror', lambda e: errors.append(str(e))); r.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
+    r.set_input_files('#picker', {'name': 'routes.xml', 'mimeType': 'text/xml', 'buffer': b'<plan><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="10" y="1"/></bklist><swlist><sw id="w1" type="left" addr1="1" x="7" y="1"/></swlist><stlist><st id="[b1-]-[b2+]" bka="b1" bkb="b2"><swcmd id="w1" cmd="turnout"/></st></stlist></plan>'})
+    r.wait_for_selector('#file:text-is("routes.xml")'); row = r.locator('#checks li', has_text='1 route uses something that does not exist'); asked = []; assert row.count() == 0
+    h = r.locator('g.el', has=r.locator('title', has_text='w1')).locator('.hit').bounding_box(); r.mouse.click(h['x'] + h['width'] / 2, h['y'] + h['height'] / 2)
+    r.once('dialog', lambda d: (asked.append(d.message), d.accept())); r.keyboard.press('Delete'); row.wait_for(); assert 'Delete anyway?' in asked[0]
+    assert '[b1-]-[b2+]: w1' in row.inner_text() and row.locator('button').count() == 0, 'nothing to select'; SHOTS and r.screenshot(path=os.path.join(SHOTS, '32-routes.png'))
+    r.keyboard.press('Control+z'); row.wait_for(state='detached'); r.close()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'); assert not errors, errors; print('browser test ok'); b.close()

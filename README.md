@@ -12,6 +12,8 @@ This is an unofficial project. It is not made or endorsed by Rocrail.
 
 **👉 Open the editor: [tggm.github.io/rocrail-layout-editor](https://tggm.github.io/rocrail-layout-editor/)**
 
+See what changed in each version in the [change log](CHANGELOG.md).
+
 ## 🚀 Use it
 
 1. Open [the editor](https://tggm.github.io/rocrail-layout-editor/) in your browser. To use it without the internet, download `dist/layout-editor.html` and open that file instead.
@@ -41,23 +43,23 @@ This is an unofficial project. It is not made or endorsed by Rocrail.
 ## ✨ Supported features
 
 - 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
-- ✏️ **Edit many elements at once:** change the properties they share, such as the Block ID, or number their addresses in order.
+- ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** if your plan has more than one level, choose which one to see and edit. You cannot add or rename levels here.
 - 🔍 **Find:** search by ID, Block ID, address or text, and show the IDs on the plan.
-- ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps and more.
+- ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps, routes that use something that does not exist, and more.
 - 🖼️ **Your own symbols:** choose the folder with your SVG files to see them on the plan.
 
 ### Not supported
 
-- **Routes and block events:** they are kept, but you cannot edit them here. After you change the track, update the routes in Rocview.
+- **Routes and block events:** they are kept, but you cannot edit them here. After you change the track, check your routes in Rocview. The Router can make them again, or set the Route IDs by hand with **Edit selection**.
 - **Locomotives, trains and actions:** they are kept, but not shown.
 - **Renaming an ID in use:** an ID that routes or blocks use cannot be changed here.
 - **Unknown elements:** a plan with an element that the editor does not know is not opened. The editor lists what it found.
 
 ### Good to know
 
-- A new piece can take the place of plain track, and keeps its Block ID. It never replaces anything else.
+- A new piece can take the place of plain track, and keeps its Block ID and Route IDs. It never replaces anything else.
 - To build further left or up than the first column or row, right click an empty spot and add space.
 - A plan has only the number of your own symbols, not the drawings. They show as a dashed tile until you choose your folder under **Your symbols**. The browser remembers them.
 

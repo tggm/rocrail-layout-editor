@@ -120,7 +120,7 @@ const Core = (() => {
       const { text, encoding } = decode(bytes);
       this.name = name; this.text = text; this.encoding = encoding;
       this.els = []; this.levels = []; this.edits = new Map(); this.past = []; this.future = []; this.savedAt = 0;
-      this.lists = new Map(); this.uses = []; this.rootEnd = null;
+      this.lists = new Map(); this.uses = []; this.routes = []; this.rootEnd = null;
       const stack = [], strange = []; let root = null, m;
       TAG.lastIndex = 0;
       while ((m = TAG.exec(text))) {
@@ -147,6 +147,9 @@ const Core = (() => {
           this.els.push(entry.el);
         }
         for (const [name, v] of attrs) if (v.value && !['x', 'y', 'z', 'prev_id', 'desc'].includes(name) && !(name === 'id' && depth === 2 && tag !== 'st')) this.uses.push({ tag, name, value: v.value, owner: (entry.el || stack[2]?.el)?.i });
+        // Every route, also the ones that are not on the plan: what it runs between, and what it switches.
+        if (tag === 'st' && depth === 2 && stack[1].tag === 'stlist') { entry.route = { id: attrs.get('id')?.value || '', el: entry.el, ends: ['bka', 'bkb'].map((k) => attrs.get(k)?.value).filter(Boolean), commands: [] }; this.routes.push(entry.route); }
+        if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value) stack[2].route.commands.push(attrs.get('id').value);
         if (!m[4]) stack.push(entry); else if (depth && stack[depth - 1].list) stack[depth - 1].list.last = after;
       }
       if (stack.length) throw new Error('This file is not well formed: it ends too early.');
@@ -251,12 +254,16 @@ const Core = (() => {
       if (tag !== 'tx') for (let x = attrs.x; x < attrs.x + f.w; x++) for (let y = attrs.y; y < attrs.y + f.h; y++) { const i = map.get(`${x}:${y}`); if (i === undefined) continue; if (this.els[i]?.tag !== 'tk') return { ok: false, replaced: [] }; replaced.add(i); }
       return { ok: true, replaced: [...replaced] };
     }
-    // items: [{ tag, attrs }] with x, y and z set. Skips the ones that do not fit. A Block ID on replaced track is kept.
+    // items: [{ tag, attrs }] with x, y and z set. Skips the ones that do not fit. The Block ID and Route IDs of replaced track are kept.
     place(items) {
       const add = [], remove = new Set(), map = this.occupied(int(items[0]?.attrs.z));
       for (const { tag, attrs } of items) {
         const l = this.landing(tag, attrs, map); if (!l.ok) continue;
-        const block = l.replaced.map((i) => this.get(i, 'blockid')).find(Boolean), keep = block && ['tk', 'sw', 'fb', 'sg'].includes(tag) ? { blockid: block } : {}, tinted = l.replaced.find((i) => this.colour(i));
+        const heir = ['tk', 'sw', 'fb', 'sg'].includes(tag),
+          block = l.replaced.map((i) => this.get(i, 'blockid')).find(Boolean),
+          routes = [...new Set(l.replaced.flatMap((i) => (this.get(i, 'routeids') || '').split(',')).map((r) => r.trim()).filter(Boolean))].join(','),
+          keep = { ...(heir && block ? { blockid: block } : {}), ...(heir && routes ? { routeids: routes } : {}) },
+          tinted = l.replaced.find((i) => this.colour(i));
         if (tinted !== undefined) BG.forEach((a) => { keep[a] = this.get(tinted, a) || '0'; });
         l.replaced.forEach((i) => remove.add(i)); add.push({ tag, attrs: { ...attrs, ...keep } });
         if (tag !== 'tx') { const f = footprint(shape(tag, (a) => attrs[a]), attrs.ori); for (let x = attrs.x; x < attrs.x + f.w; x++) for (let y = attrs.y; y < attrs.y + f.h; y++) map.set(`${x}:${y}`, -1); }
@@ -365,6 +372,11 @@ const Core = (() => {
         return false;
       }));
     }
+    // Routes that name something the plan no longer has. A name that starts with $ belongs to another plan.
+    brokenRoutes() {
+      const ids = (...tags) => new Set(this.live().filter((e) => tags.includes(e.tag)).map((e) => this.id(e.i))), ends = ids('bk', 'sb', 'tt', 'seltab'), commands = ids('sw', 'sg', 'co', 'tt', 'seltab');
+      return this.routes.map((r) => ({ id: r.el ? this.id(r.el.i) : r.id, missing: [...new Set([...r.ends.filter((id) => !ends.has(id)), ...r.commands.filter((id) => !commands.has(id))])].filter((id) => !id.startsWith('$')) })).filter((r) => r.missing.length);
+    }
     check() {
       const out = [], add = (level, title, text, els) => { if (els.length) out.push({ level, title: title(els.length), text, els }); };
       const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -386,6 +398,8 @@ const Core = (() => {
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) { const k = `${z}:${x}:${y}`; if (occ.has(k)) { over.add(i); over.add(occ.get(k)); } else occ.set(k, i); }
       }
       add('error', (n) => `${n} elements overlap`, 'Two elements sit on the same tile.', [...over].sort((a, b) => a - b));
+      const broken = this.brokenRoutes(), shown = broken.slice(0, 5).map((r) => `${r.id || 'No ID'}: ${r.missing.join(', ')}`);
+      if (broken.length) out.push({ level: 'warning', title: `${broken.length} ${broken.length === 1 ? 'route uses' : 'routes use'} something that does not exist`, text: 'These names are not in the plan. Correct the routes in Rocview.', items: broken.length > 5 ? [...shown, `and ${broken.length - 5} more`] : shown, els: [] });
       add('warning', (n) => `${s(n, 'turnout')} without an address`, 'Address and port are both 0, so no command is sent.', motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
       add('warning', (n) => `${s(n, 'slip')} without a second address`, 'This kind of slip has two motors. Address 2 and port 2 are both 0, so the second motor gets no command. For a slip with one motor, use a crossing with an address.', motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
       add('warning', (n) => `${s(n, 'sensor')} without an address`, 'Address 0 means not used.', fb.filter((i) => zero(i, 'addr')));
@@ -400,7 +414,7 @@ const Core = (() => {
 
   // ---------- properties ----------
   const FIELDS = {
-    blockid: { label: 'Block ID', type: 'ref', help: 'The sensor or block this element copies its colour from' },
+    blockid: { label: 'Block ID', type: 'ref', help: 'Lights up red when this block or sensor is occupied' },
     desc: { label: 'Description', type: 'text' },
     text: { label: 'Text', type: 'text' },
     iid: { label: 'Interface ID', type: 'text', help: 'The command station. Leave empty for the first one' },

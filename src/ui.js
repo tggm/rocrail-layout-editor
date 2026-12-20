@@ -457,8 +457,9 @@
     $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })]))));
     $('changes').showModal();
   }
-  // ---------- about ----------
+  // ---------- about, change log ----------
   for (const id of ['show-about', 'about-first']) $(id).onclick = () => $('about').showModal();
+  $('show-news').onclick = () => $('news').showModal();
   $('copy-eth').onclick = async () => {
     const b = $('copy-eth'); let t = 'Copied';
     try { await navigator.clipboard.writeText($('eth').textContent); } catch (_) { getSelection().selectAllChildren($('eth')); t = 'Press Ctrl+C'; }
@@ -468,7 +469,7 @@
 
   // ---------- checks panel ----------
   function renderChecks() {
-    checks = plan.check(); $('checks').replaceChildren(...checks.map((c) => { const b = el('button', { type: 'button', className: 'link', textContent: c.els.length === 1 ? 'Select it' : `Select these ${c.els.length}` }); b.onclick = () => showElements(c.els); return el('li', { className: c.level }, el('strong', { textContent: c.title }), el('span', { textContent: c.text }), b); }));
+    checks = plan.check(); $('checks').replaceChildren(...checks.map((c) => { const b = el('button', { type: 'button', className: 'link', textContent: c.els.length === 1 ? 'Select it' : `Select these ${c.els.length}` }); b.onclick = () => showElements(c.els); return el('li', { className: c.level }, el('strong', { textContent: c.title }), el('span', { textContent: c.text }), ...(c.items || []).map((t) => el('span', { textContent: t })), ...(c.els.length ? [b] : [])); }));
     $('no-checks').hidden = checks.length > 0;
   }
   function showElements(els) {
