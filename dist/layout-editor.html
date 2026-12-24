@@ -31,8 +31,11 @@ button.primary:hover:not(:disabled) { background: #083f8e; }
 button.primary:disabled { border-color: #6b7671; background: #6b7671; color: #fff; }
 :focus-visible { outline: 3px solid #f0a020; outline-offset: 2px; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); }
-#file { color: var(--muted); overflow-wrap: anywhere; }
+/* A long file name is cut with …, and "not downloaded yet" goes below it, so that the bar keeps its height. */
+#file { flex: 1 1 0; min-width: 160px; display: flex; flex-direction: column; color: var(--muted); white-space: nowrap; line-height: 1.25; } #file-name { overflow: hidden; text-overflow: ellipsis; } #file-state { font-size: 15px; font-weight: 600; }
+#language { display: flex; } #language button { padding: 0 10px; } #language button:first-child { border-radius: 6px 0 0 6px; } #language button:last-child { border-left: 0; border-radius: 0 6px 6px 0; } #language [aria-pressed=true] { background: var(--ink); color: #fff; } #show-changes { min-width: 126px; }
 header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@media (max-width: 1439px) { header .actions { gap: 6px; } header .actions > button { padding-left: 8px; padding-right: 8px; } }
 .work { flex: 1; min-height: 0; display: flex; }
 .middle { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); } #levels > button { flex: none; } #level-tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-height: 158px; overflow-y: auto; padding: 4px; margin: -4px; }
@@ -118,72 +121,78 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
 </head>
 <body>
 <header>
-  <h1>Layout editor</h1><span id="file"></span>
+  <h1 data-t="app.name"></h1><span id="file"><span id="file-name"></span><span id="file-state"></span></span>
   <div class="actions">
-    <button type="button" id="show-about">About</button>
-    <button type="button" id="show-news">Change log</button>
-    <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
-    <button type="button" id="show-changes" disabled>Changes (0)</button><button type="button" id="close">Close</button><button type="button" id="open">Open file</button>
-    <button type="button" id="download" class="primary" disabled>Download</button>
+    <div id="language" role="group" data-t-aria-label="top.language" hidden><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="de" lang="de" aria-label="Deutsch">DE</button></div>
+    <button type="button" id="show-about" data-t="top.about"></button>
+    <button type="button" id="show-news" data-t="top.news"></button>
+    <button type="button" id="undo" disabled data-t="top.undo"></button><button type="button" id="redo" disabled data-t="top.redo"></button>
+    <button type="button" id="show-changes" disabled></button><button type="button" id="close" data-t="top.close"></button><button type="button" id="open" data-t="top.open"></button>
+    <button type="button" id="download" class="primary" disabled data-t="top.download"></button>
   </div>
 </header>
 <div class="work">
-  <nav id="palette" aria-label="Pieces"></nav>
+  <nav id="palette" data-t-aria-label="area.pieces"></nav>
   <div class="middle">
-  <div id="levels" role="group" aria-label="Levels"><div id="level-tabs"></div><button type="button" id="level-new">+ New level</button><button type="button" id="level-rename">Rename</button><button type="button" id="level-delete">Delete</button></div>
+  <div id="levels" role="group" data-t-aria-label="area.levels"><div id="level-tabs"></div><button type="button" id="level-new" data-t="levels.new"></button><button type="button" id="level-rename" data-t="levels.rename"></button><button type="button" id="level-delete" data-t="levels.delete"></button></div>
   <main id="stage">
-    <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
+    <div id="canvas" tabindex="0" role="application" data-t-aria-label="area.plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
-    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><span id="lit-note" role="status" hidden></span><div id="colours" hidden></div></div>
+    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props" data-t="selection.properties"></button><button type="button" id="sel-rotate" data-t-title="selection.rotateTip" data-t="menu.rotate"></button><button type="button" id="sel-colour" data-t="selection.colour"></button><button type="button" id="sel-clear" data-t="selection.clear"></button><span id="lit-note" role="status" hidden></span><div id="colours" hidden></div></div>
     <div class="bar">
-      <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
-      <div><span class="has-tip"><button type="button" id="show-ids" aria-pressed="false" aria-describedby="tip-ids">Show IDs</button><span class="tip" role="tooltip" id="tip-ids">Writes the ID of every element on the plan. Key: I</span></span><span class="has-tip" id="track-ids-wrap" hidden><label><input type="checkbox" id="track-ids" aria-describedby="tip-track" checked>Track too</label><span class="tip" role="tooltip" id="tip-track">Also shows the IDs of track pieces. Clear it for a calmer plan.</span></span></div>
-      <div><span class="has-tip"><button type="button" id="light-up" aria-pressed="false" aria-describedby="tip-light">Light up Block ID</button><span class="tip" role="tooltip" id="tip-light">Select a block or sensor to light up every element that has it as Block ID. Or select a piece of track to see its section.</span></span></div>
-      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div></div>
+      <div><button type="button" class="sq" id="zoom-out" data-t-aria-label="bar.zoomOut">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" data-t-aria-label="bar.zoomIn">+</button><button type="button" id="fit" data-t="bar.fit"></button></div>
+      <div><span class="has-tip"><button type="button" id="show-ids" aria-pressed="false" aria-describedby="tip-ids" data-t="bar.ids"></button><span class="tip" role="tooltip" id="tip-ids" data-t="bar.ids.tip"></span></span><span class="has-tip" id="track-ids-wrap" hidden><label><input type="checkbox" id="track-ids" aria-describedby="tip-track" checked><span data-t="bar.track"></span></label><span class="tip" role="tooltip" id="tip-track" data-t="bar.track.tip"></span></span></div>
+      <div><span class="has-tip"><button type="button" id="light-up" aria-pressed="false" aria-describedby="tip-light" data-t="bar.light"></button><span class="tip" role="tooltip" id="tip-light" data-t="bar.light.tip"></span></span></div>
+      <div class="pad"><span data-t="bar.background"></span><div id="swatches"><button type="button" data-hex="#ffffff" data-t-aria-label="background.white"></button><button type="button" data-hex="#dfe4e0" data-t-aria-label="background.grey"></button><button type="button" data-hex="#c5d4c6" data-t-aria-label="background.green"></button><button type="button" data-hex="#2b3431" data-t-aria-label="background.slate"></button><button type="button" data-hex="#0f1413" data-t-aria-label="background.night"></button></div></div>
     </div>
     <div id="menu" role="menu" hidden></div>
-    <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
+    <div id="welcome"><div><h2 data-t="welcome.title"></h2><p data-t="welcome.text"></p><div class="row"><button type="button" id="open-first" class="primary" data-t="top.open"></button><button type="button" id="new-plan" data-t="welcome.new"></button><button type="button" id="example" data-t="welcome.example"></button></div><p><button type="button" class="link" id="about-first" data-t="welcome.about"></button></p></div></div>
   </main>
   </div>
-  <aside aria-label="Find and checks">
-    <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
-    <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
+  <aside data-t-aria-label="area.side">
+    <div id="finder" role="search"><h2><label for="find" data-t="find.title"></label></h2><input id="find" type="search" data-t-placeholder="find.hint" autocomplete="off" spellcheck="false"><label><span data-t="find.in"></span> <select id="find-in"><option value="" data-t="find.usual"></option><option value="id" data-t="field.id"></option><option value="blockid" data-t="field.blockid"></option><option value="addr" data-t="field.addr"></option><option value="desc" data-t="find.desc"></option><option value="all" data-t="find.all"></option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
+    <h2 data-t="checks.title"></h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden data-t="checks.none"></p><p class="muted last" data-t="checks.dot"></p></aside>
 </div>
-<footer id="legend" aria-label="Controls"></footer>
+<footer id="legend" data-t-aria-label="area.keys"></footer>
 <dialog id="properties" aria-labelledby="p-title"><form id="p-form" novalidate>
-  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
-  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
+  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary data-t="props.raw"></summary><dl id="raw-list"></dl></details></div>
+  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close data-t="dialog.cancel"></button><button type="submit" id="apply" class="primary" data-t="props.apply"></button></div></div>
 </form></dialog>
 <dialog id="level-name" aria-labelledby="l-title"><form id="l-form" novalidate>
-  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><div class="field"><label for="l-name">Name</label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
-  <div class="end"><div><button type="button" data-close>Cancel</button><button type="submit" id="l-ok" class="primary"></button></div></div>
+  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><div class="field"><label for="l-name" data-t="levels.name"></label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.cancel"></button><button type="submit" id="l-ok" class="primary"></button></div></div>
 </form></dialog>
 <dialog id="changes" aria-labelledby="c-title"><div class="in">
-  <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><p id="c-empty">You have not changed anything yet.</p><table id="c-table"><thead><tr><th scope="col">Element</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="c-body"></tbody></table></div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="top"><div><h2 id="c-title" data-t="changes.title"></h2><p data-t="changes.rest"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><p id="c-empty" data-t="changes.none"></p><table id="c-table"><thead><tr><th scope="col" data-t="changes.element"></th><th scope="col" data-t="changes.property"></th><th scope="col" data-t="changes.before"></th><th scope="col" data-t="changes.after"></th></tr></thead><tbody id="c-body"></tbody></table></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.3.1</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="a-title" data-t="app.name"></h2><p data-t="about.version" data-v="0.4.0"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll">
-    <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
-    <h3>Support</h3>
-    <p>If it saves you time, you can buy me a coffee.</p>
-    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p data-t="about.intro"></p>
+    <h3 data-t="about.support"></h3>
+    <p data-t="about.coffeeText"></p>
+    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer" data-t="about.coffee"></a></p>
     <p>ETH / ERC20</p>
-    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth">Copy</button></div>
-    <h3>Licence</h3>
-    <p>Copyright (C) 2026 Tiago Matias and contributors. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a>, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.</p>
-    <p>The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.</p>
-    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
+    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth" data-t="about.copy"></button></div>
+    <h3 data-t="about.licence"></h3>
+    <p data-t="about.licenceText"><a data-slot="gpl" href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a></p>
+    <p data-t="about.symbols"></p>
+    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer" data-t="about.source"></a></p>
   </div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version 0.3.1</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll">
+  <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="0.4.0"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll" lang="en">
+    <h3>0.4.0</h3>
+    <ul>
+      <li>New: the editor is also in German. It follows the language of your browser. The EN / DE buttons at the top change it at any time, and your choice is remembered.</li>
+      <li>Fixed: the plan no longer jumps down at the first change in a window about 1280 pixels wide. The note "not downloaded yet" is now below the file name.</li>
+    </ul>
     <h3>0.3.1</h3>
     <ul>
       <li>New: turn on Light up Block ID, below the plan, and select a block or sensor. It lights up in yellow together with every element that has it as Block ID. The number of elements is shown, also those on other levels.</li>
@@ -209,20 +218,44 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
     <h3>0.1.0</h3>
     <ul><li>First public version.</li></ul>
   </div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="unknown" aria-labelledby="u-title"><div class="in">
-  <div class="top"><div><h2 id="u-title">This plan was not opened</h2><p><span id="u-name"></span> has elements that this editor does not know. It stops here so that nothing is drawn wrong or damaged. Your file was not changed.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><table><thead><tr><th scope="col">Element</th><th scope="col">ID</th><th scope="col">Position</th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="top"><div><h2 id="u-title" data-t="unknown.title"></h2><p id="u-text"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><table><thead><tr><th scope="col" data-t="changes.element"></th><th scope="col" data-t="field.id"></th><th scope="col" data-t="unknown.positionTitle"></th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
 <div id="toast" role="status" hidden></div>
-<script>// Layout editor: reads, checks and edits Rocrail plan files without rewriting them.
+<script>const TEXTS = {"en":{"app.name":"Layout editor","top.language":"Language","top.about":"About","top.undo":"Undo","top.redo":"Redo","top.news":"Change log","top.close":"Close","top.open":"Open file","top.download":"Download","welcome.title":"Open your Rocrail plan","welcome.text":"It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.","welcome.new":"New plan","welcome.example":"Try the example","welcome.about":"About this editor","area.pieces":"Pieces","area.levels":"Levels","area.plan":"Track plan","area.side":"Find and checks","area.keys":"Controls","levels.needsName":"A level needs a name.","levels.sameName":"Another level has this name.","levels.newTitle":"New level","levels.renameTitle":"Rename level","levels.add":"Add level","levels.rename":"Rename","levels.full":"This plan already has ten levels, the most that Rocrail numbers.","levels.added":"{name} added","levels.last":"A plan needs at least one level.","levels.notEmpty":{"one":"Only an empty level can be deleted. {name} still has {n} element.","other":"Only an empty level can be deleted. {name} still has {n} elements."},"levels.deleted":"{name} deleted. You can undo it.","levels.new":"+ New level","levels.delete":"Delete","levels.name":"Name","group.track":"Track","group.turnouts":"Turnouts","group.crossings":"Crossings","group.blocksAndSensors":"Blocks and sensors","group.signals":"Signals","group.road":"Road","group.levelCrossings":"Level crossings","group.buildings":"Buildings","group.outputs":"Outputs","group.yards":"Yards","piece.track.straight":"Straight","piece.track.curve":"Curve","piece.track.bufferStop":"Buffer stop","piece.track.oneWay":"One way","piece.track.connector":"Connector","piece.track.trackNumber":"Track number","piece.track.curvedLinkLeft":"Curved link left","piece.track.curvedLinkRight":"Curved link right","piece.turnouts.left":"Left","piece.turnouts.right":"Right","piece.turnouts.threeWay":"Three-way","piece.turnouts.y":"Y","piece.turnouts.decoupler":"Decoupler","piece.crossings.left":"Left","piece.crossings.right":"Right","piece.crossings.doubleSlipLeft":"Double slip left","piece.crossings.doubleSlipRight":"Double slip right","piece.crossings.singleSlipLeftUpper":"Single slip left, upper","piece.crossings.singleSlipLeftLower":"Single slip left, lower","piece.crossings.singleSlipRightUpper":"Single slip right, upper","piece.crossings.singleSlipRightLower":"Single slip right, lower","piece.crossings.centre":"Centre","piece.crossings.degrees90":"90 degrees","piece.blocksAndSensors.block":"Block","piece.blocksAndSensors.smallBlock":"Small block","piece.blocksAndSensors.sensor":"Sensor","piece.blocksAndSensors.curvedSensor":"Curved sensor","piece.blocksAndSensors.sensorNoTrack":"Sensor, no track","piece.blocksAndSensors.sensorSymbol6":"Sensor, symbol 6","piece.blocksAndSensors.stagingBlock":"Staging block","piece.blocksAndSensors.smallStagingBlock":"Small staging block","piece.blocksAndSensors.text":"Text","piece.signals.main":"Main","piece.signals.mainTwoLights":"Main, two lights","piece.signals.distant":"Distant","piece.signals.shunting":"Shunting","piece.signals.blockState":"Block state","piece.signals.semaphore":"Semaphore","piece.signals.semaphoreTwoPositions":"Semaphore, two positions","piece.signals.semaphoreDistant":"Semaphore, distant","piece.signals.semaphoreShunting":"Semaphore, shunting","piece.road.straight":"Straight","piece.road.curve":"Curve","piece.road.oneWay":"One way","piece.road.left":"Left","piece.road.right":"Right","piece.road.threeWay":"Three-way","piece.road.y":"Y","piece.road.crossroads":"Crossroads","piece.road.diagonal":"Diagonal","piece.road.sensor":"Sensor","piece.road.curvedSensor":"Curved sensor","piece.road.signal":"Signal","piece.road.dwarfSignal":"Dwarf signal","piece.road.block":"Block","piece.road.smallBlock":"Small block","piece.levelCrossings.plain":"Plain","piece.levelCrossings.oneBarrier":"One barrier","piece.levelCrossings.twoBarriers":"Two barriers","piece.buildings.size4x2":"4 by 2","piece.buildings.size4x1":"4 by 1","piece.buildings.size2x2":"2 by 2","piece.buildings.size1x1":"1 by 1","piece.buildings.factory":"Factory","piece.buildings.shedOneTrack":"Shed, one track","piece.buildings.shedTwoTracks":"Shed, two tracks","piece.outputs.button":"Button","piece.outputs.roundButton":"Round button","piece.outputs.onTrack":"On track","piece.outputs.trackLight":"Track light","piece.outputs.play":"Play","piece.outputs.camera":"Camera","piece.yards.turntable":"Turntable","piece.yards.traverser":"Traverser","piece.yards.selectionTable":"Selection table","piece.yards.decoder":"Decoder","piece.tip":"{name}: click it, then click the plan","own.another":"Choose another folder","own.choose":"Choose folder","own.count":{"one":"{n} symbol from your files.","other":"{n} symbols from your files."},"own.intro":"If you made your own SVG symbols, choose the folder they are in. Nothing is uploaded.","own.stop":"Stop using them","own.title":"Your symbols","own.accessory":"Accessory {number}","own.output":"Output {number}","own.noneFound":"No symbols found there. The names must look like accessory-60-off.svg or button-9-off.svg.","own.loaded":{"one":"{n} symbol loaded","other":"{n} symbols loaded"},"own.loadedSome":{"one":"{n} symbol loaded, {bad} could not be read","other":"{n} symbols loaded, {bad} could not be read"},"own.notKept":"They are too large to remember for next time","legend.drag":"Drag","legend.drag.does":"select","legend.move":"Drag a selection","legend.move.does":"move it","legend.add":"Shift + click","legend.add.does":"add or remove","legend.rotate":"R","legend.rotate.does":"rotate","legend.view":"Middle button or Space + drag","legend.view.does":"move the view","legend.zoom":"Wheel","legend.zoom.does":"zoom","legend.menu":"Right click","legend.menu.does":"menu","legend.ids":"I","legend.ids.does":"show IDs","legend.find":"Ctrl + F","legend.find.does":"find","legend.place":"Click","legend.place.does":"place","legend.line":"Drag","legend.line.does":"lay a line","legend.back":"Right click or Esc","legend.back.does":"back to select","key.enter":"Enter","key.shiftR":"Shift R","key.delete":"Del","key.esc":"Esc","key.ctrlA":"Ctrl A","plan.blockId":"Block ID: {id}","plan.hidden":"Hidden in Rocview","plan.newBlock":"New","kind.tk":{"one":"track","other":"tracks"},"kind.sw":{"one":"turnout","other":"turnouts"},"kind.x":{"one":"crossing","other":"crossings"},"kind.fb":{"one":"sensor","other":"sensors"},"kind.bk":{"one":"block","other":"blocks"},"kind.sb":{"one":"staging block","other":"staging blocks"},"kind.sg":{"one":"signal","other":"signals"},"kind.co":{"one":"output","other":"outputs"},"kind.tx":{"one":"text","other":"texts"},"kind.tt":{"one":"turntable","other":"turntables"},"kind.seltab":{"one":"selection table","other":"selection tables"},"kind.dec":{"one":"decoder","other":"decoders"},"kind.st":{"one":"route","other":"routes"},"kind.accessory":"accessory","kind.traverser":"traverser","road.tk":"road track","road.sw":"road turnout","road.x":"road crossing","road.fb":"road sensor","road.bk":"road block","road.sb":"road staging block","road.sg":"road signal","road.co":"road output","road.accessory":"road accessory","type.straight":"straight","type.curve":"curve","type.curve90":"curve90","type.dcurve":"dcurve","type.buffer":"buffer","type.connector":"connector","type.concurveleft":"concurveleft","type.concurveright":"concurveright","type.dir":"dir","type.dirall":"dirall","type.tracknr":"tracknr","type.curvenr":"curvenr","type.left":"left","type.right":"right","type.threeway":"threeway","type.twoway":"twoway","type.decoupler":"decoupler","type.ccrossing":"ccrossing","type.crossing":"crossing","type.dcrossing":"dcrossing","type.crossing90":"crossing90","facing.west":"west","facing.north":"north","facing.east":"east","facing.south":"south","bar.zoomOut":"Zoom out","bar.zoomIn":"Zoom in","bar.fit":"Fit","bar.ids":"Show IDs","bar.ids.tip":"Writes the ID of every element on the plan. Key: I","bar.track":"Track too","bar.track.tip":"Also shows the IDs of track pieces. Clear it for a calmer plan.","bar.light":"Light up Block ID","bar.light.tip":"Select a block or sensor to light up every element that has it as Block ID. Or select a piece of track to see its section.","bar.background":"Background","background.white":"White","background.grey":"Grey","background.green":"Panel green","background.slate":"Slate","background.night":"Night","selection.count":"{n} selected","selection.properties":"Properties","selection.rotateTip":"R, or Shift + R the other way","selection.colour":"Colour","selection.clear":"Clear","menu.properties":"Properties…","menu.rotate":"Rotate","menu.rotateBack":"Rotate the other way","menu.colour":"Tile colour…","menu.delete":"Delete","menu.invert":"Invert selection","menu.clear":"Clear selection","menu.addColumns":"Add 5 columns on the left","menu.addRows":"Add 5 rows at the top","menu.all":"Select all","menu.fit":"Fit to window","menu.only":"Only the {kinds}","menu.allKind":"Select all {kinds}","menu.light":"Light background","menu.dark":"Dark background","lit.none.one":"This element has no Block ID","lit.none.other":"These elements have no Block ID","lit.count":{"one":"{n} element has Block ID {id}","other":"{n} elements have Block ID {id}"},"lit.count.zero":"No element has Block ID {id}","lit.several":{"one":"{n} element has one of these {ids} Block IDs","other":"{n} elements have one of these {ids} Block IDs"},"lit.several.zero":"No element has one of these {ids} Block IDs","lit.onLevel":"{n} on {level}","lit.elsewhere":"{what} is on {level}","lit.missing":"Nothing in the plan has the ID {id}","place.noRoom":"There is no room there. New pieces can only replace plain track.","place.edge":"The plan starts at column 0, row 0. To build further left or up, right click an empty spot and add space.","place.blocked":{"one":"{ids} is in the way.","other":"{ids} are in the way."},"place.blockedMore":"{ids} and {more} more are in the way.","space.columns":"Everything on this level moved {n} columns right","space.rows":"Everything on this level moved {n} rows down","rotate.noRoom":"There is no room to rotate it here. Move it to a free spot first.","delete.used":{"one":"{id} is still used by routes, blocks or Block IDs. Delete anyway? You can undo it.","other":"{n} of these are still used by routes, blocks or Block IDs. Delete anyway? You can undo it."},"delete.done":{"one":"{n} element deleted","other":"{n} elements deleted"},"delete.routes":"Routes only left the plan and are still in the file","props.title":{"one":"Properties of {n} element","other":"Properties of {n} elements"},"props.position":"{what}, column {x}, row {y}, facing {facing}","props.shared":"Only shared properties are shown. IDs and positions stay as they are.","props.all":"All ({n})","props.noneShared":"These elements share no editable properties. Pick one type above.","props.refs":"Blocks, sensors and outputs","props.mixed":"Mixed, leave as is","props.notSet":"Not set","props.on":"On","props.off":"Off","props.several":"Several values","props.empty":"Empty","props.slipHelp":"With an address or port this is a double slip with one motor. Both 0 is a plain crossing","props.count":"Count up from this number, row by row","props.skipped":"{id} itself is left out: a sensor cannot point to itself.","props.range":"Goes from {from} to {to}","props.fix":"Fix the fields marked in red","props.willChange":{"one":"{n} element will change","other":"{n} elements will change"},"props.nothing":"Nothing will change","props.changed":{"one":"{n} element changed","other":"{n} elements changed"},"props.raw":"All attributes in the file","props.apply":"Apply","field.blockid":"Block ID","field.blockid.help":"Lights up red when this block or sensor is occupied","field.desc":"Description","field.text":"Text","field.iid":"Interface ID","field.iid.help":"The command station. Leave empty for the first one","field.bus":"Bus","field.bus.help":"For BiDiB, the node","field.addr":"Address","field.addr.help":"0 means not used","field.addr1":"Address","field.addr1.help":"0 means not used","field.port":"Port","field.port1":"Port","field.addr2":"Address 2","field.addr2.help":"Second motor","field.port2":"Port 2","field.port2.help":"Second motor","field.inv":"Invert","field.activelow":"Active low","field.len":"Length","field.terminalstation":"Terminal station","field.terminalstation.help":"Dead-end track: trains leave in reverse","field.allowchgdir":"Allow change of direction","field.electrified":"Electrified","field.show":"Show on the plan","field.bg":"Tile colour","field.tknr":"Track number","field.cx":"Width in tiles","field.cy":"Height in tiles","field.ori":"Facing","field.ori.help":"West is the normal position. Each element rotates on its own tile","field.accnr":"Symbol number","field.accnr.help":"The number in the SVG name: 10 is accessory-10","field.svgtype":"Symbol number","field.svgtype.help":"The number in the SVG name: 4 is button-4","field.type":"Signal type","field.signal":"Signal kind","field.symbolsize":"Size in tiles","field.id":"ID","option.ori.west":"West","option.ori.north":"North","option.ori.east":"East","option.ori.south":"South","option.type.light":"Light","option.type.semaphore":"Semaphore","option.signal.main":"Main","option.signal.distant":"Distant","option.signal.shunting":"Shunting","option.signal.blockstate":"Block state","id.empty":"An ID cannot be empty.","id.taken":"Another element of this kind has this ID.","id.used":"Routes or other parts of the file use this ID. Rename it in Rocview.","id.follow":"Block IDs that point here follow the new name","id":"ID","noId":"No ID","empty":"(empty)","colour.several":"Several colours","colour.now":"Now {hex}","colour.no":"No colour","colour.willBe":"Will be {hex}","colour.willBeNone":"Will have no colour","colour.yellow":"Yellow","colour.orange":"Orange","colour.red":"Red","colour.pink":"Pink","colour.purple":"Purple","colour.blue":"Blue","colour.teal":"Teal","colour.green":"Green","colour.grey":"Grey","colour.white":"White","colour.none":"None","colour.other":"Other","find.count":"{n} found","find.countMax":"{n} found, the first {max} are listed","find.none":"Nothing found","find.selectAll":"Select all {n}","find.selectLevel":"Select the {n} on one level","find.title":"Find","find.hint":"ID, address or text","find.in":"Look in","find.usual":"Usual fields","find.desc":"Description and text","find.all":"Everything in the file","checks.selectOne":"Select it","checks.selectMany":"Select these {n}","checks.title":"Checks","checks.none":"No problems found.","checks.dot":"An orange dot marks elements that have a Block ID.","check.sameId":{"one":"{n} element shares an ID","other":"{n} elements share an ID"},"check.sameId.text":"IDs must be unique within each type.","check.sameAddress":{"one":"{n} sensor shares an address","other":"{n} sensors share an address"},"check.sameAddress.text":"They switch on and off together.","check.noSuchBlock":{"one":"{n} element with a Block ID that does not exist","other":"{n} elements with a Block ID that does not exist"},"check.noSuchBlock.text":"The name matches no block, sensor or output.","check.overlap":{"one":"{n} element overlaps","other":"{n} elements overlap"},"check.overlap.text":"Two elements sit on the same tile.","check.turnoutAddress":{"one":"{n} turnout without an address","other":"{n} turnouts without an address"},"check.turnoutAddress.text":"Address and port are both 0, so no command is sent.","check.slipAddress":{"one":"{n} slip without a second address","other":"{n} slips without a second address"},"check.slipAddress.text":"This kind of slip has two motors. Address 2 and port 2 are both 0, so the second motor gets no command. For a slip with one motor, use a crossing with an address.","check.sensorAddress":{"one":"{n} sensor without an address","other":"{n} sensors without an address"},"check.sensorAddress.text":"Address 0 means not used.","check.deadEnd":{"one":"{n} dead-end block without Terminal station","other":"{n} dead-end blocks without Terminal station"},"check.deadEnd.text":"The track ends there, so trains have to leave in reverse.","check.trackAccessory":{"one":"{n} track piece of type accessory","other":"{n} track pieces of type accessory"},"check.trackAccessory.text":"Rocview shows a yellow error tile here, unless your theme has a drawing for it. To repair it, place a Straight on top. The Block ID is kept.","check.turnoutsTogether":{"one":"{n} turnout shares an address","other":"{n} turnouts share an address"},"check.turnoutsTogether.text":"Fine if they are wired to move together.","check.ownSymbols":{"one":"{n} symbol from your own theme","other":"{n} symbols from your own theme"},"check.ownSymbols.text":"The plan only has the number or name of the symbol, not its drawing. It shows here as one tile, so a larger symbol needs room. To see it, choose your SVG folder under Your symbols.","check.routes":{"one":"{n} route uses something that does not exist","other":"{n} routes use something that does not exist"},"check.routes.text":"These names are not in the plan. Correct the routes in Rocview.","check.routes.more":"and {n} more","changes.column":"Column","changes.row":"Row","changes.previousId":"Previous ID","changes.levelAdded":"Level added","changes.levelRemoved":"Level removed","changes.levelName":"Name of the level","changes.added":"{what} added","changes.removed":"{what} removed","changes.title":"Changes to this file","changes.rest":"Everything else stays exactly as it was.","changes.none":"You have not changed anything yet.","changes.element":"Element","changes.property":"Property","changes.before":"Before","changes.after":"After","file.changes":"Changes ({n})","file.dirty":"not downloaded yet","file.notOpened":"{name} could not be opened. {reason}","file.loseOpen":"You have changes you have not downloaded. Open another file and lose them?","file.loseClose":"You have changes you have not downloaded. Close this plan and lose them?","file.downloaded":"{name} downloaded. Stop the Rocrail server before you replace the file.","unknown.text":"{name} has elements that this editor does not know. It stops here so that nothing is drawn wrong or damaged. Your file was not changed.","unknown.noId":"(no ID)","unknown.position":"column {x}, row {y}","unknown.more":"And {n} more.","unknown.title":"This plan was not opened","unknown.positionTitle":"Position","error.closingTag":"This file is not well formed: a closing tag does not match.","error.roots":"This file is not well formed: it has more than one root element.","error.endsEarly":"This file is not well formed: it ends too early.","error.empty":"This plan is empty.","error.notPlan":"This is not a plan file: it starts with \u003c{root}>, not \u003cplan>.","error.noXml":"This file has no XML in it.","error.number":"Enter a whole number, {min} or more.","error.noSuchId":"No block, sensor or output has this ID.","error.noRoomToFace":"There is no room to face this way. Move them apart first.","about.copied":"Copied","about.pressCopy":"Press Ctrl+C","about.copy":"Copy","about.version":"Version {v}","about.intro":"An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.","about.support":"Support","about.coffeeText":"If it saves you time, you can buy me a coffee.","about.coffee":"Buy me a coffee","about.licence":"Licence","about.licenceText":"Copyright (C) 2026 Tiago Matias and contributors. Free software under the {gpl}, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.","about.symbols":"The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.","about.source":"Source code on GitHub","news.version":"You are using version {v}","dialog.close":"Close","dialog.cancel":"Cancel"},"de":{"app.name":"Layout-Editor","top.language":"Sprache","top.about":"Info","top.undo":"Rückgängig","top.redo":"Wiederholen","top.news":"Neues","top.close":"Schließen","top.open":"Öffnen","top.download":"Download","welcome.title":"Rocrail-Plan öffnen","welcome.text":"Er heißt meist plan.xml oder layout.xml. Du kannst die Datei auch hierher ziehen. Sie bleibt auf deinem Computer: Es wird nichts hochgeladen.","welcome.new":"Neuer Plan","welcome.example":"Beispiel ausprobieren","welcome.about":"Über diesen Editor","area.pieces":"Elemente","area.levels":"Ebenen","area.plan":"Gleisplan","area.side":"Suche und Prüfung","area.keys":"Bedienung","levels.needsName":"Eine Ebene braucht einen Namen.","levels.sameName":"Eine andere Ebene hat schon diesen Namen.","levels.newTitle":"Neue Ebene","levels.renameTitle":"Ebene umbenennen","levels.add":"Ebene hinzufügen","levels.rename":"Umbenennen","levels.full":"Dieser Plan hat schon zehn Ebenen. Mehr nummeriert Rocrail nicht.","levels.added":"{name} hinzugefügt","levels.last":"Ein Plan braucht mindestens eine Ebene.","levels.notEmpty":{"one":"Nur eine leere Ebene kann gelöscht werden. {name} hat noch {n} Element.","other":"Nur eine leere Ebene kann gelöscht werden. {name} hat noch {n} Elemente."},"levels.deleted":"{name} gelöscht. Das lässt sich rückgängig machen.","levels.new":"+ Neue Ebene","levels.delete":"Löschen","levels.name":"Name","group.track":"Gleise","group.turnouts":"Weichen","group.crossings":"Kreuzungen","group.blocksAndSensors":"Blöcke und Rückmelder","group.signals":"Signale","group.road":"Straße","group.levelCrossings":"Bahnübergänge","group.buildings":"Gebäude","group.outputs":"Ausgänge","group.yards":"Drehscheiben und mehr","piece.track.straight":"Gerade","piece.track.curve":"Bogen","piece.track.bufferStop":"Prellbock","piece.track.oneWay":"Richtung","piece.track.connector":"Verbinder","piece.track.trackNumber":"Gleis­nummer","piece.track.curvedLinkLeft":"Verbinder Links­kurve","piece.track.curvedLinkRight":"Verbinder Rechts­kurve","piece.turnouts.left":"Links","piece.turnouts.right":"Rechts","piece.turnouts.threeWay":"Dreiweg","piece.turnouts.y":"Y","piece.turnouts.decoupler":"Entkuppler","piece.crossings.left":"Links","piece.crossings.right":"Rechts","piece.crossings.doubleSlipLeft":"DKW links","piece.crossings.doubleSlipRight":"DKW rechts","piece.crossings.singleSlipLeftUpper":"EKW links, oben","piece.crossings.singleSlipLeftLower":"EKW links, unten","piece.crossings.singleSlipRightUpper":"EKW rechts, oben","piece.crossings.singleSlipRightLower":"EKW rechts, unten","piece.crossings.centre":"Zentriert","piece.crossings.degrees90":"90 Grad","piece.blocksAndSensors.block":"Block","piece.blocksAndSensors.smallBlock":"Kleiner Block","piece.blocksAndSensors.sensor":"Rückmelder","piece.blocksAndSensors.curvedSensor":"Rückmelder im Bogen","piece.blocksAndSensors.sensorNoTrack":"Rückmelder ohne Gleis","piece.blocksAndSensors.sensorSymbol6":"Rück­melder, Symbol 6","piece.blocksAndSensors.stagingBlock":"Aufstell-Block","piece.blocksAndSensors.smallStagingBlock":"Kleiner Aufstell-Block","piece.blocksAndSensors.text":"Text","piece.signals.main":"Haupt­signal","piece.signals.mainTwoLights":"Haupt­signal, zwei Lichter","piece.signals.distant":"Vorsignal","piece.signals.shunting":"Sperrsignal","piece.signals.blockState":"Blockstatus","piece.signals.semaphore":"Formsignal","piece.signals.semaphoreTwoPositions":"Formsignal, zwei Stellungen","piece.signals.semaphoreDistant":"Form-Vorsignal","piece.signals.semaphoreShunting":"Form-Rangier­signal","piece.road.straight":"Gerade","piece.road.curve":"Bogen","piece.road.oneWay":"Richtung","piece.road.left":"Links","piece.road.right":"Rechts","piece.road.threeWay":"Dreiweg","piece.road.y":"Y","piece.road.crossroads":"Kreuzung","piece.road.diagonal":"Diagonal","piece.road.sensor":"Rückmelder","piece.road.curvedSensor":"Rückmelder im Bogen","piece.road.signal":"Ampel","piece.road.dwarfSignal":"Kleine Ampel","piece.road.block":"Block","piece.road.smallBlock":"Kleiner Block","piece.levelCrossings.plain":"Einfach","piece.levelCrossings.oneBarrier":"Eine Schranke","piece.levelCrossings.twoBarriers":"Zwei Schranken","piece.buildings.size4x2":"4 mal 2","piece.buildings.size4x1":"4 mal 1","piece.buildings.size2x2":"2 mal 2","piece.buildings.size1x1":"1 mal 1","piece.buildings.factory":"Fabrik","piece.buildings.shedOneTrack":"Lok­schuppen, ein Gleis","piece.buildings.shedTwoTracks":"Lok­schuppen, zwei Gleise","piece.outputs.button":"Taste","piece.outputs.roundButton":"Runde Taste","piece.outputs.onTrack":"Am Gleis","piece.outputs.trackLight":"Gleislicht","piece.outputs.play":"Wiedergabe","piece.outputs.camera":"Kamera","piece.yards.turntable":"Dreh­scheibe","piece.yards.traverser":"Schiebe­bühne","piece.yards.selectionTable":"Fiddle Yard","piece.yards.decoder":"Dekoder","piece.tip":"{name}: anklicken, dann auf den Plan klicken","own.another":"Anderen Ordner wählen","own.choose":"Ordner wählen","own.count":{"one":"{n} Symbol aus deinen Dateien.","other":"{n} Symbole aus deinen Dateien."},"own.intro":"Wenn du eigene SVG-Symbole hast, wähle ihren Ordner. Es wird nichts hochgeladen.","own.stop":"Nicht mehr verwenden","own.title":"Eigene Symbole","own.accessory":"Zubehör {number}","own.output":"Ausgang {number}","own.noneFound":"Dort wurden keine Symbole gefunden. Die Namen müssen so aussehen: accessory-60-off.svg oder button-9-off.svg.","own.loaded":{"one":"{n} Symbol geladen","other":"{n} Symbole geladen"},"own.loadedSome":{"one":"{n} Symbol geladen, {bad} nicht lesbar","other":"{n} Symbole geladen, {bad} nicht lesbar"},"own.notKept":"Sie sind zu groß und werden nicht für das nächste Mal gespeichert","legend.drag":"Ziehen","legend.drag.does":"auswählen","legend.move":"Auswahl ziehen","legend.move.does":"verschieben","legend.add":"Umschalt + Klick","legend.add.does":"hinzufügen oder entfernen","legend.rotate":"R","legend.rotate.does":"drehen","legend.view":"Mittlere Taste oder Leertaste + Ziehen","legend.view.does":"Ansicht verschieben","legend.zoom":"Mausrad","legend.zoom.does":"Zoom","legend.menu":"Rechtsklick","legend.menu.does":"Menü","legend.ids":"I","legend.ids.does":"Kennungen anzeigen","legend.find":"Strg + F","legend.find.does":"suchen","legend.place":"Klick","legend.place.does":"einsetzen","legend.line":"Ziehen","legend.line.does":"Gleis verlegen","legend.back":"Rechtsklick oder Esc","legend.back.does":"zurück zur Auswahl","key.enter":"Eingabe","key.shiftR":"Umschalt R","key.delete":"Entf","key.esc":"Esc","key.ctrlA":"Strg A","plan.blockId":"Block-Kennung: {id}","plan.hidden":"In Rocview ausgeblendet","plan.newBlock":"Neu","kind.tk":{"one":"Gleis","other":"Gleise"},"kind.sw":{"one":"Weiche","other":"Weichen"},"kind.x":{"one":"Kreuzung","other":"Kreuzungen"},"kind.fb":{"one":"Rückmelder","other":"Rückmelder"},"kind.bk":{"one":"Block","other":"Blöcke"},"kind.sb":{"one":"Aufstell-Block","other":"Aufstellblöcke"},"kind.sg":{"one":"Signal","other":"Signale"},"kind.co":{"one":"Ausgang","other":"Ausgänge"},"kind.tx":{"one":"Text","other":"Texte"},"kind.tt":{"one":"Drehscheibe","other":"Drehscheiben"},"kind.seltab":{"one":"Fiddle Yard","other":"Fiddle Yards"},"kind.dec":{"one":"Dekoder","other":"Dekoder"},"kind.st":{"one":"Fahrstraße","other":"Fahrstraßen"},"kind.accessory":"Zubehör","kind.traverser":"Schiebebühne","road.tk":"Straße","road.sw":"Straßen-Weiche","road.x":"Straßen-Kreuzung","road.fb":"Straßen-Rückmelder","road.bk":"Straßen-Block","road.sb":"Straßen-Aufstellblock","road.sg":"Ampel","road.co":"Straßen-Ausgang","road.accessory":"Straßen-Zubehör","type.straight":"gerade","type.curve":"Bogen","type.curve90":"Bogen 90 Grad","type.dcurve":"Doppelbogen","type.buffer":"Prellbock","type.connector":"Verbinder","type.concurveleft":"Verbinder Linkskurve","type.concurveright":"Verbinder Rechtskurve","type.dir":"eine Richtung","type.dirall":"alle Richtungen","type.tracknr":"Gleisnummer","type.curvenr":"Gleisnummer im Bogen","type.left":"links","type.right":"rechts","type.threeway":"Dreiweg","type.twoway":"Zweiweg","type.decoupler":"Entkuppler","type.ccrossing":"zentriert","type.crossing":"einfach","type.dcrossing":"Kreuzungsweiche","type.crossing90":"90 Grad","facing.west":"West","facing.north":"Nord","facing.east":"Ost","facing.south":"Süd","bar.zoomOut":"Verkleinern","bar.zoomIn":"Vergrößern","bar.fit":"Anpassen","bar.ids":"Kennungen anzeigen","bar.ids.tip":"Zeigt die Kennung jedes Elements auf dem Plan. Taste: I","bar.track":"Auch Gleise","bar.track.tip":"Zeigt auch die Kennungen der Gleise. Ohne Häkchen ist der Plan ruhiger.","bar.light":"Block-Kennung hervorheben","bar.light.tip":"Einen Block oder Rückmelder auswählen: Alle Elemente mit seiner Block-Kennung leuchten auf. Oder ein Gleis auswählen, um seinen Abschnitt zu sehen.","bar.background":"Hintergrund","background.white":"Weiß","background.grey":"Grau","background.green":"Stellpultgrün","background.slate":"Schiefer","background.night":"Nacht","selection.count":"{n} ausgewählt","selection.properties":"Eigenschaften","selection.rotateTip":"R, oder Umschalt + R andersherum","selection.colour":"Farbe","selection.clear":"Abwählen","menu.properties":"Eigenschaften…","menu.rotate":"Drehen","menu.rotateBack":"Andersherum drehen","menu.colour":"Feldfarbe…","menu.delete":"Löschen","menu.invert":"Auswahl umkehren","menu.clear":"Alle abwählen","menu.addColumns":"Links 5 Spalten hinzufügen","menu.addRows":"Oben 5 Zeilen hinzufügen","menu.all":"Alle auswählen","menu.fit":"An Fenster anpassen","menu.only":"Nur die {kinds}","menu.allKind":"Alle {kinds} auswählen","menu.light":"Heller Hintergrund","menu.dark":"Dunkler Hintergrund","lit.none.one":"Dieses Element hat keine Block-Kennung","lit.none.other":"Diese Elemente haben keine Block-Kennung","lit.count":{"one":"{n} Element hat die Block-Kennung {id}","other":"{n} Elemente haben die Block-Kennung {id}"},"lit.count.zero":"Kein Element hat die Block-Kennung {id}","lit.several":{"one":"{n} Element hat eine dieser {ids} Block-Kennungen","other":"{n} Elemente haben eine dieser {ids} Block-Kennungen"},"lit.several.zero":"Kein Element hat eine dieser {ids} Block-Kennungen","lit.onLevel":"{n} auf {level}","lit.elsewhere":"{what} ist auf {level}","lit.missing":"Nichts im Plan hat die Kennung {id}","place.noRoom":"Dort ist kein Platz. Neue Elemente können nur einfaches Gleis ersetzen.","place.edge":"Der Plan beginnt bei Spalte 0, Zeile 0. Um weiter links oder oben zu bauen, mit rechts auf eine freie Stelle klicken und Platz hinzufügen.","place.blocked":{"one":"{ids} ist im Weg.","other":"{ids} sind im Weg."},"place.blockedMore":"{ids} und {more} weitere sind im Weg.","space.columns":"Alles auf dieser Ebene wurde um {n} Spalten nach rechts verschoben","space.rows":"Alles auf dieser Ebene wurde um {n} Zeilen nach unten verschoben","rotate.noRoom":"Zum Drehen ist hier kein Platz. Zuerst an eine freie Stelle verschieben.","delete.used":{"one":"{id} wird noch von Fahrstraßen, Blöcken oder Block-Kennungen verwendet. Trotzdem löschen? Das lässt sich rückgängig machen.","other":"{n} davon werden noch von Fahrstraßen, Blöcken oder Block-Kennungen verwendet. Trotzdem löschen? Das lässt sich rückgängig machen."},"delete.done":{"one":"{n} Element gelöscht","other":"{n} Elemente gelöscht"},"delete.routes":"Fahrstraßen sind nur vom Plan entfernt und stehen weiter in der Datei","props.title":{"one":"Eigenschaften von {n} Element","other":"Eigenschaften von {n} Elementen"},"props.position":"{what}, Spalte {x}, Zeile {y}, Ausrichtung {facing}","props.shared":"Hier stehen nur gemeinsame Eigenschaften. Kennungen und Positionen bleiben, wie sie sind.","props.all":"Alle ({n})","props.noneShared":"Diese Elemente haben keine gemeinsamen Eigenschaften, die sich ändern lassen. Oben eine Art auswählen.","props.refs":"Blöcke, Rückmelder und Ausgänge","props.mixed":"Verschieden, so lassen","props.notSet":"Nicht gesetzt","props.on":"Ein","props.off":"Aus","props.several":"Verschiedene Werte","props.empty":"Leer","props.slipHelp":"Mit Adresse oder Port ist dies eine doppelte Kreuzungsweiche mit einem Antrieb. Sind beide 0, ist es eine einfache Kreuzung","props.count":"Ab dieser Nummer weiterzählen, Zeile für Zeile","props.skipped":"{id} selbst wird ausgelassen: Ein Rückmelder kann nicht auf sich selbst verweisen.","props.range":"Geht von {from} bis {to}","props.fix":"Bitte die rot markierten Felder korrigieren","props.willChange":{"one":"{n} Element wird geändert","other":"{n} Elemente werden geändert"},"props.nothing":"Nichts wird geändert","props.changed":{"one":"{n} Element geändert","other":"{n} Elemente geändert"},"props.raw":"Alle Attribute in der Datei","props.apply":"Übernehmen","field.blockid":"Block-Kennung","field.blockid.help":"Leuchtet rot, wenn dieser Block oder Rückmelder belegt ist","field.desc":"Beschreibung","field.text":"Text","field.iid":"Schnittstellenkennung","field.iid.help":"Die Zentrale. Für die erste leer lassen","field.bus":"Bus","field.bus.help":"Bei BiDiB der Knoten","field.addr":"Adresse","field.addr.help":"0 heißt nicht verwendet","field.addr1":"Adresse","field.addr1.help":"0 heißt nicht verwendet","field.port":"Port","field.port1":"Port","field.addr2":"Adresse 2","field.addr2.help":"Zweiter Antrieb","field.port2":"Port 2","field.port2.help":"Zweiter Antrieb","field.inv":"Umkehren","field.activelow":"Aktiv niedrig","field.len":"Länge","field.terminalstation":"Kopfbahnhof","field.terminalstation.help":"Stumpfgleis: Züge fahren rückwärts aus","field.allowchgdir":"Richtungswechsel erlaubt","field.electrified":"Elektrifiziert","field.show":"Auf dem Plan anzeigen","field.bg":"Feldfarbe","field.tknr":"Gleisnummer","field.cx":"Breite in Feldern","field.cy":"Höhe in Feldern","field.ori":"Ausrichtung","field.ori.help":"West ist die normale Stellung. Jedes Element dreht sich auf seinem Feld","field.accnr":"Symbolnummer","field.accnr.help":"Die Nummer im SVG-Namen: 10 ist accessory-10","field.svgtype":"Symbolnummer","field.svgtype.help":"Die Nummer im SVG-Namen: 4 ist button-4","field.type":"Signaltyp","field.signal":"Signalart","field.symbolsize":"Größe in Feldern","field.id":"Kennung","option.ori.west":"West","option.ori.north":"Nord","option.ori.east":"Ost","option.ori.south":"Süd","option.type.light":"Lichtsignal","option.type.semaphore":"Formsignal","option.signal.main":"Hauptsignal","option.signal.distant":"Vorsignal","option.signal.shunting":"Sperrsignal","option.signal.blockstate":"Blockstatus","id.empty":"Eine Kennung darf nicht leer sein.","id.taken":"Ein anderes Element dieser Art hat schon diese Kennung.","id.used":"Fahrstraßen oder andere Teile der Datei verwenden diese Kennung. Bitte in Rocview umbenennen.","id.follow":"Block-Kennungen, die hierher verweisen, übernehmen den neuen Namen","id":"Kennung","noId":"Ohne Kennung","empty":"(leer)","colour.several":"Verschiedene Farben","colour.now":"Jetzt {hex}","colour.no":"Keine Farbe","colour.willBe":"Danach {hex}","colour.willBeNone":"Danach keine Farbe","colour.yellow":"Gelb","colour.orange":"Orange","colour.red":"Rot","colour.pink":"Rosa","colour.purple":"Violett","colour.blue":"Blau","colour.teal":"Türkis","colour.green":"Grün","colour.grey":"Grau","colour.white":"Weiß","colour.none":"Keine","colour.other":"Andere","find.count":"{n} gefunden","find.countMax":"{n} gefunden, die ersten {max} werden angezeigt","find.none":"Nichts gefunden","find.selectAll":"Alle {n} auswählen","find.selectLevel":"Die {n} auf einer Ebene auswählen","find.title":"Suchen","find.hint":"Kennung, Adresse oder Text","find.in":"Suchen in","find.usual":"Übliche Felder","find.desc":"Beschreibung und Text","find.all":"Alles in der Datei","checks.selectOne":"Auswählen","checks.selectMany":"Diese {n} auswählen","checks.title":"Prüfung","checks.none":"Keine Probleme gefunden.","checks.dot":"Ein orangefarbener Punkt markiert Elemente mit einer Block-Kennung.","check.sameId":{"one":"{n} Element mit doppelter Kennung","other":"{n} Elemente mit doppelter Kennung"},"check.sameId.text":"Kennungen müssen innerhalb jeder Art eindeutig sein.","check.sameAddress":{"one":"{n} Rückmelder mit doppelter Adresse","other":"{n} Rückmelder mit doppelter Adresse"},"check.sameAddress.text":"Sie schalten gemeinsam ein und aus.","check.noSuchBlock":{"one":"{n} Element mit unbekannter Block-Kennung","other":"{n} Elemente mit unbekannter Block-Kennung"},"check.noSuchBlock.text":"Kein Block, Rückmelder oder Ausgang hat diesen Namen.","check.overlap":{"one":"{n} Element überlappt","other":"{n} Elemente überlappen sich"},"check.overlap.text":"Zwei Elemente liegen auf demselben Feld.","check.turnoutAddress":{"one":"{n} Weiche ohne Adresse","other":"{n} Weichen ohne Adresse"},"check.turnoutAddress.text":"Adresse und Port sind beide 0, deshalb wird kein Befehl gesendet.","check.slipAddress":{"one":"{n} Kreuzungsweiche ohne zweite Adresse","other":"{n} Kreuzungsweichen ohne zweite Adresse"},"check.slipAddress.text":"Diese Art Kreuzungsweiche hat zwei Antriebe. Adresse 2 und Port 2 sind beide 0, deshalb bekommt der zweite Antrieb keinen Befehl. Für eine Kreuzungsweiche mit einem Antrieb eine Kreuzung mit Adresse verwenden.","check.sensorAddress":{"one":"{n} Rückmelder ohne Adresse","other":"{n} Rückmelder ohne Adresse"},"check.sensorAddress.text":"Adresse 0 heißt nicht verwendet.","check.deadEnd":{"one":"{n} Block am Stumpfgleis ohne „Kopfbahnhof“","other":"{n} Blöcke am Stumpfgleis ohne „Kopfbahnhof“"},"check.deadEnd.text":"Dort endet das Gleis, deshalb müssen Züge rückwärts ausfahren.","check.trackAccessory":{"one":"{n} Gleis vom Typ accessory","other":"{n} Gleise vom Typ accessory"},"check.trackAccessory.text":"Rocview zeigt hier ein gelbes Fehlerfeld, außer wenn dein Thema eine Zeichnung dafür hat. Zum Reparieren eine „Gerade“ darauf setzen. Die Block-Kennung bleibt erhalten.","check.turnoutsTogether":{"one":"{n} Weiche mit gemeinsamer Adresse","other":"{n} Weichen mit gemeinsamer Adresse"},"check.turnoutsTogether.text":"Das ist in Ordnung, wenn sie gemeinsam schalten sollen.","check.ownSymbols":{"one":"{n} Symbol aus deinem eigenen Thema","other":"{n} Symbole aus deinem eigenen Thema"},"check.ownSymbols.text":"Der Plan enthält nur die Nummer oder den Namen des Symbols, nicht die Zeichnung. Hier belegt es ein Feld, ein größeres Symbol braucht also mehr Platz. Um es zu sehen, unter „Eigene Symbole“ den SVG-Ordner wählen.","check.routes":{"one":"{n} Fahrstraße verwendet etwas, das es nicht gibt","other":"{n} Fahrstraßen verwenden etwas, das es nicht gibt"},"check.routes.text":"Diese Namen gibt es im Plan nicht. Bitte die Fahrstraßen in Rocview korrigieren.","check.routes.more":"und {n} weitere","changes.column":"Spalte","changes.row":"Zeile","changes.previousId":"Vorherige Kennung","changes.levelAdded":"Ebene hinzugefügt","changes.levelRemoved":"Ebene entfernt","changes.levelName":"Name der Ebene","changes.added":"{what} hinzugefügt","changes.removed":"{what} entfernt","changes.title":"Änderungen an dieser Datei","changes.rest":"Alles andere bleibt genau so, wie es war.","changes.none":"Es wurde noch nichts geändert.","changes.element":"Element","changes.property":"Eigenschaft","changes.before":"Vorher","changes.after":"Nachher","file.changes":"Änderungen ({n})","file.dirty":"nicht heruntergeladen","file.notOpened":"{name} konnte nicht geöffnet werden. {reason}","file.loseOpen":"Einige Änderungen sind noch nicht heruntergeladen. Andere Datei öffnen und diese Änderungen verlieren?","file.loseClose":"Einige Änderungen sind noch nicht heruntergeladen. Diesen Plan schließen und diese Änderungen verlieren?","file.downloaded":"{name} heruntergeladen. Vor dem Ersetzen der Datei den Rocrail-Server beenden.","unknown.text":"{name} enthält Elemente, die dieser Editor nicht kennt. Er öffnet den Plan nicht, damit nichts falsch gezeichnet oder beschädigt wird. Die Datei wurde nicht verändert.","unknown.noId":"(ohne Kennung)","unknown.position":"Spalte {x}, Zeile {y}","unknown.more":"Und {n} weitere.","unknown.title":"Dieser Plan wurde nicht geöffnet","unknown.positionTitle":"Position","error.closingTag":"Diese Datei ist fehlerhaft aufgebaut: Ein schließendes Tag passt nicht.","error.roots":"Diese Datei ist fehlerhaft aufgebaut: Sie hat mehr als ein Wurzelelement.","error.endsEarly":"Diese Datei ist fehlerhaft aufgebaut: Sie endet zu früh.","error.empty":"Dieser Plan ist leer.","error.notPlan":"Das ist keine Plandatei: Sie beginnt mit \u003c{root}>, nicht mit \u003cplan>.","error.noXml":"Diese Datei enthält kein XML.","error.number":"Bitte eine ganze Zahl eingeben, mindestens {min}.","error.noSuchId":"Kein Block, Rückmelder oder Ausgang hat diese Kennung.","error.noRoomToFace":"Für diese Ausrichtung ist kein Platz. Die Elemente zuerst auseinanderschieben.","about.copied":"Kopiert","about.pressCopy":"Strg+C drücken","about.copy":"Kopieren","about.version":"Version {v}","about.intro":"Ein inoffizieller Editor für Rocrail-Plandateien. Er stammt nicht von Rocrail und wird nicht von Rocrail unterstützt. Deine Dateien bleiben auf deinem Computer.","about.support":"Unterstützung","about.coffeeText":"Wenn er dir Zeit spart, kannst du mir einen Kaffee spendieren.","about.coffee":"Kaffee spendieren","about.licence":"Lizenz","about.licenceText":"Copyright (C) 2026 Tiago Matias und Mitwirkende. Freie Software unter der {gpl}, Version 3 oder neuer. Ohne jede Gewährleistung. Wenn du eine geänderte Version weitergibst, gib auch ihren Quelltext weiter.","about.symbols":"Die Symbole sind nach denen der Open-Source-Version von Rocrail vom Dezember 2014 neu gezeichnet, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, unter der GNU GPL, Version 2 oder neuer. Sie wurden 2026 für diesen Editor geändert.","about.source":"Quelltext auf GitHub","news.version":"Du verwendest Version {v}","dialog.close":"Schließen","dialog.cancel":"Abbrechen"}};
+// Copyright (C) 2026 Tiago Matias and contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The texts of the interface. They are in lang/en.json and lang/de.json, and build.js puts both into the page as TEXTS.
+'use strict';
+const I18n = (() => {
+  const all = typeof TEXTS !== 'undefined' ? TEXTS : { en: require('./lang/en.json'), de: require('./lang/de.json') };
+  const filled = (v) => (typeof v === 'string' ? v !== '' : !!v && !!v.one && !!v.other);
+  const self = {
+    lang: 'en',
+    // A language is offered only when it has every text.
+    complete: (lang) => Object.keys(all.en).every((k) => filled(all[lang]?.[k])),
+    has: (key) => key in all.en,
+    // The text for a key. {name} is filled in from values. A text with one and other goes by the number n.
+    tr(key, values = {}) {
+      const mine = all[self.lang]?.[key], entry = filled(mine) ? mine : all.en[key]; if (entry === undefined) return key;
+      return (typeof entry === 'string' ? entry : values.n === 1 ? entry.one : entry.other).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+    },
+  };
+  return self;
+})();
+if (typeof module !== 'undefined') module.exports = I18n;
+
+// Layout editor: reads, checks and edits Rocrail plan files without rewriting them.
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 const Core = (() => {
+  const { tr, has } = typeof module !== 'undefined' ? require('./i18n.js') : I18n;
   // ---------- bytes <-> text. Text always maps back to the same bytes. ----------
   function decode(bytes) {
     try { return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), encoding: 'utf-8' }; } catch (_) { /* not UTF-8 */ }
@@ -335,7 +368,7 @@ const Core = (() => {
   const ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
 
   // Thrown when a plan has elements that the editor cannot draw. Opening it anyway could damage it.
-  class UnknownElements extends Error { constructor(unknown) { super('This plan has elements that this editor does not know.'); this.unknown = unknown; } }
+  class UnknownElements extends Error { constructor(unknown) { super('Unknown elements'); this.unknown = unknown; } }
 
   class Plan {
     constructor(bytes, name = 'layout.xml') {
@@ -349,13 +382,13 @@ const Core = (() => {
         if (!m[2]) continue;
         const after = m.index + m[0].length;
         if (m[1]) {
-          const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error('This file is not well formed: a closing tag does not match.');
+          const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error(tr('error.closingTag'));
           if (open.el) open.el.end = after; if (open.level) open.level.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
           if (stack.length && stack[stack.length - 1].list) stack[stack.length - 1].list.last = after;
           continue;
         }
         const depth = stack.length, tag = m[2], entry = { tag };
-        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
+        if (!depth) { if (root) throw new Error(tr('error.roots')); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
         const attrs = this._attrs(m);
         if (depth === 1) {
           // Elements point to a level by its number z. Rocview leaves z out for level 0.
@@ -375,9 +408,9 @@ const Core = (() => {
         if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value) stack[2].route.commands.push(attrs.get('id').value);
         if (!m[4]) stack.push(entry); else if (depth && stack[depth - 1].list) stack[depth - 1].list.last = after;
       }
-      if (stack.length) throw new Error('This file is not well formed: it ends too early.');
-      if (root === 'plan' && this.rootEnd === null) throw new Error('This plan is empty.');
-      if (root !== 'plan') throw new Error(root ? `This is not a plan file: it starts with <${root}>, not <plan>.` : 'This file has no XML in it.');
+      if (stack.length) throw new Error(tr('error.endsEarly'));
+      if (root === 'plan' && this.rootEnd === null) throw new Error(tr('error.empty'));
+      if (root !== 'plan') throw new Error(root ? tr('error.notPlan', { root }) : tr('error.noXml'));
       for (const { i, tag } of this.els) { const s = this.shape(i), b = this.box(i); if (!s.known) strange.push({ tag, type: s.type, id: this.id(i), x: b.x, y: b.y }); }
       if (strange.length) throw new UnknownElements(strange);
     }
@@ -474,7 +507,7 @@ const Core = (() => {
     }
     // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
     freeLevel() { const used = new Set(this.levelList().map((l) => l.z)), next = Math.max(...used) + 1; return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z)); }
-    levelNameProblem(z, name) { if (!name.trim()) return 'A level needs a name.'; return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? 'Another level has this name.' : ''; }
+    levelNameProblem(z, name) { if (!name.trim()) return tr('levels.needsName'); return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr('levels.sameName') : ''; }
     // Returns the number of the new level, or undefined when all ten are in use.
     addLevel(name) { const z = this.freeLevel(); if (z === undefined) return undefined; this._levelStep([...(this.levels.some((l) => !l.gone) ? [] : this._unlisted()), this._newLevel(z, name.trim())]); return z; }
     renameLevel(z, name) {
@@ -489,6 +522,7 @@ const Core = (() => {
       const gone = this.levels.filter((q) => !q.gone && q.z === z).map((level) => ({ level, before: { gone: false }, after: { gone: true } }));
       this._levelStep([...gone, ...(this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z))]); return true;
     }
+    // The name Level 0 goes into the file, so it is the same in every language.
     // A plan without any level entry works, but once it has one, the others need one too.
     _unlisted(except) { return this.levelList().filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z)).map((l) => this._newLevel(l.z, l.title)); }
     _newLevel(z, title) { const level = { z, title, attrs: new Map(), gone: true, added: true }; this.levels.push(level); return { level, before: { gone: true }, after: { gone: false } }; }
@@ -572,7 +606,7 @@ const Core = (() => {
     }
     // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
-    idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
+    idProblem(i, name) { if (!name) return tr('id.empty'); return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? tr('id.taken') : ''; }
 
     get dirty() { return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0; }
     markSaved() { this.savedAt = this.past.length; }
@@ -658,70 +692,75 @@ const Core = (() => {
     }
     check() {
       const out = [], add = (level, title, text, els) => { if (els.length) out.push({ level, title: title(els.length), text, els }); };
-      const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
       const of = (tag) => this.live().filter((e) => e.tag === tag).map((e) => e.i);
       const zero = (i, ...a) => a.every((k) => int(this.get(i, k)) === 0);
       const groups = (els, key) => { const m = new Map(); els.forEach((i) => { const k = key(i); if (k !== null) m.set(k, [...(m.get(k) || []), i]); }); return [...m.values()].filter((g) => g.length > 1).flat(); };
       const wire = (i) => [this.get(i, 'iid') || '', this.get(i, 'uidname') || '', int(this.get(i, 'bus'))].join('|');
       const motor = this.live().filter((e) => this.kind(e.i) === 'sw').map((e) => e.i);
 
-      add('error', (n) => `${n} elements share an ID`, 'IDs must be unique within each type.', groups(this.live().filter((e) => this.id(e.i)).map((e) => e.i), (i) => `${this.els[i].tag}|${this.id(i)}`));
+      add('error', (n) => tr('check.sameId', { n }), tr('check.sameId.text'), groups(this.live().filter((e) => this.id(e.i)).map((e) => e.i), (i) => `${this.els[i].tag}|${this.id(i)}`));
       const fb = of('fb');
-      add('error', (n) => `${n} sensors share an address`, 'They switch on and off together.', groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)));
+      add('error', (n) => tr('check.sameAddress', { n }), tr('check.sameAddress.text'), groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)));
       const refs = new Set(this.references().map((r) => r.id));
-      add('error', (n) => `${s(n, 'element')} with a Block ID that does not exist`, 'The name matches no block, sensor or output.', this.live().filter((e) => { const b = this.get(e.i, 'blockid'); return b && !refs.has(b); }).map((e) => e.i));
+      add('error', (n) => tr('check.noSuchBlock', { n }), tr('check.noSuchBlock.text'), this.live().filter((e) => { const b = this.get(e.i, 'blockid'); return b && !refs.has(b); }).map((e) => e.i));
       const occ = new Map(), over = new Set();
       for (const { i, tag } of this.live()) {
         if (this.hidden(i) || tag === 'tx') continue;
         const b = this.box(i), z = this.level(i);
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) { const k = `${z}:${x}:${y}`; if (occ.has(k)) { over.add(i); over.add(occ.get(k)); } else occ.set(k, i); }
       }
-      add('error', (n) => `${n} elements overlap`, 'Two elements sit on the same tile.', [...over].sort((a, b) => a - b));
-      const broken = this.brokenRoutes(), shown = broken.slice(0, 5).map((r) => `${r.id || 'No ID'}: ${r.missing.join(', ')}`);
-      if (broken.length) out.push({ level: 'warning', title: `${broken.length} ${broken.length === 1 ? 'route uses' : 'routes use'} something that does not exist`, text: 'These names are not in the plan. Correct the routes in Rocview.', items: broken.length > 5 ? [...shown, `and ${broken.length - 5} more`] : shown, els: [] });
-      add('warning', (n) => `${s(n, 'turnout')} without an address`, 'Address and port are both 0, so no command is sent.', motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
-      add('warning', (n) => `${s(n, 'slip')} without a second address`, 'This kind of slip has two motors. Address 2 and port 2 are both 0, so the second motor gets no command. For a slip with one motor, use a crossing with an address.', motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
-      add('warning', (n) => `${s(n, 'sensor')} without an address`, 'Address 0 means not used.', fb.filter((i) => zero(i, 'addr')));
+      add('error', (n) => tr('check.overlap', { n }), tr('check.overlap.text'), [...over].sort((a, b) => a - b));
+      const broken = this.brokenRoutes(), shown = broken.slice(0, 5).map((r) => `${r.id || tr('noId')}: ${r.missing.join(', ')}`);
+      if (broken.length) out.push({ level: 'warning', title: tr('check.routes', { n: broken.length }), text: tr('check.routes.text'), items: broken.length > 5 ? [...shown, tr('check.routes.more', { n: broken.length - 5 })] : shown, els: [] });
+      add('warning', (n) => tr('check.turnoutAddress', { n }), tr('check.turnoutAddress.text'), motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
+      add('warning', (n) => tr('check.slipAddress', { n }), tr('check.slipAddress.text'), motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
+      add('warning', (n) => tr('check.sensorAddress', { n }), tr('check.sensorAddress.text'), fb.filter((i) => zero(i, 'addr')));
       const map = this.cellMap();
-      add('warning', (n) => `${s(n, 'dead-end block')} without Terminal station`, 'The track ends there, so trains have to leave in reverse.', of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
-      add('warning', (n) => `${s(n, 'track piece')} of type accessory`, 'Rocview shows a yellow error tile here, unless your theme has a drawing for it. To repair it, place a Straight on top. The Block ID is kept.', of('tk').filter((i) => this.get(i, 'type') === 'accessory'));
-      add('note', (n) => `${n} turnouts share an address`, 'Fine if they are wired to move together.', groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
-      add('note', (n) => `${s(n, 'symbol')} from your own theme`, 'The plan only has the number or name of the symbol, not its drawing. It shows here as one tile, so a larger symbol needs room. To see it, choose your SVG folder under Your symbols.', this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
+      add('warning', (n) => tr('check.deadEnd', { n }), tr('check.deadEnd.text'), of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
+      add('warning', (n) => tr('check.trackAccessory', { n }), tr('check.trackAccessory.text'), of('tk').filter((i) => this.get(i, 'type') === 'accessory'));
+      add('note', (n) => tr('check.turnoutsTogether', { n }), tr('check.turnoutsTogether.text'), groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
+      add('note', (n) => tr('check.ownSymbols', { n }), tr('check.ownSymbols.text'), this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
       return out;
     }
   }
 
   // ---------- properties ----------
+  // The names and help texts are in lang/: field.addr, field.addr.help, option.ori.west.
   const FIELDS = {
-    blockid: { label: 'Block ID', type: 'ref', help: 'Lights up red when this block or sensor is occupied' },
-    desc: { label: 'Description', type: 'text' },
-    text: { label: 'Text', type: 'text' },
-    iid: { label: 'Interface ID', type: 'text', help: 'The command station. Leave empty for the first one' },
-    bus: { label: 'Bus', type: 'int', help: 'For BiDiB, the node' },
-    addr: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
-    addr1: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
-    port: { label: 'Port', type: 'int' },
-    port1: { label: 'Port', type: 'int' },
-    addr2: { label: 'Address 2', type: 'int', help: 'Second motor' },
-    port2: { label: 'Port 2', type: 'int', help: 'Second motor' },
-    inv: { label: 'Invert', type: 'bool' },
-    activelow: { label: 'Active low', type: 'bool' },
-    len: { label: 'Length', type: 'int' },
-    terminalstation: { label: 'Terminal station', type: 'bool', help: 'Dead-end track: trains leave in reverse' },
-    allowchgdir: { label: 'Allow change of direction', type: 'bool' },
-    electrified: { label: 'Electrified', type: 'bool' },
-    show: { label: 'Show on the plan', type: 'bool' },
-    bg: { label: 'Tile colour', type: 'colour' },
-    tknr: { label: 'Track number', type: 'int', count: true },
-    cx: { label: 'Width in tiles', type: 'int', min: 1 },
-    cy: { label: 'Height in tiles', type: 'int', min: 1 },
-    ori: { label: 'Facing', type: 'facing', options: { west: 'West', north: 'North', east: 'East', south: 'South' }, help: 'West is the normal position. Each element rotates on its own tile' },
-    accnr: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 10 is accessory-10' },
-    svgtype: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 4 is button-4' },
-    type: { label: 'Signal type', type: 'choice', options: { light: 'Light', semaphore: 'Semaphore' } },
-    signal: { label: 'Signal kind', type: 'choice', options: { main: 'Main', distant: 'Distant', shunting: 'Shunting', blockstate: 'Block state' } },
-    symbolsize: { label: 'Size in tiles', type: 'int', min: 1 },
+    blockid: { type: 'ref' },
+    desc: { type: 'text' },
+    text: { type: 'text' },
+    iid: { type: 'text' },
+    bus: { type: 'int' },
+    addr: { type: 'int', count: true },
+    addr1: { type: 'int', count: true },
+    port: { type: 'int' },
+    port1: { type: 'int' },
+    addr2: { type: 'int' },
+    port2: { type: 'int' },
+    inv: { type: 'bool' },
+    activelow: { type: 'bool' },
+    len: { type: 'int' },
+    terminalstation: { type: 'bool' },
+    allowchgdir: { type: 'bool' },
+    electrified: { type: 'bool' },
+    show: { type: 'bool' },
+    bg: { type: 'colour' },
+    tknr: { type: 'int', count: true },
+    cx: { type: 'int', min: 1 },
+    cy: { type: 'int', min: 1 },
+    ori: { type: 'facing', options: ['west', 'north', 'east', 'south'] },
+    accnr: { type: 'int' },
+    svgtype: { type: 'int' },
+    type: { type: 'choice', options: ['light', 'semaphore'] },
+    signal: { type: 'choice', options: ['main', 'distant', 'shunting', 'blockstate'] },
+    symbolsize: { type: 'int', min: 1 },
   };
+  for (const [attr, f] of Object.entries(FIELDS)) {
+    const values = f.options;
+    Object.defineProperties(f, { label: { get: () => tr(`field.${attr}`) }, help: { get: () => (has(`field.${attr}.help`) ? tr(`field.${attr}.help`) : '') } });
+    if (values) Object.defineProperty(f, 'options', { get: () => Object.fromEntries(values.map((v) => [v, tr(`option.${attr}.${v}`)])) });
+  }
   const BY_KIND = {
     tk: ['blockid'],
     sw: ['blockid', 'desc', 'iid', 'bus', 'addr1', 'port1', 'inv', 'show'],
@@ -751,12 +790,12 @@ const Core = (() => {
     for (const [attr, { value, count }] of Object.entries(form)) {
       const { type, min = 0 } = FIELDS[attr], v = value.trim();
       if (type === 'colour') { changes.push(...plan.colourChanges(order, v).filter((c) => (plan.get(c.i, c.attr) ?? '0') !== c.value)); continue; }
-      if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) { errors[attr] = `Enter a whole number, ${min} or more.`; continue; }
-      if (type === 'ref' && v && !refs.has(v)) { errors[attr] = 'No block, sensor or output has this ID.'; continue; }
+      if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) { errors[attr] = tr('error.number', { min }); continue; }
+      if (type === 'ref' && v && !refs.has(v)) { errors[attr] = tr('error.noSuchId'); continue; }
       if (type === 'facing') {
         const turned = order.filter((i) => plan.ori(i) !== v), t = order.map((i) => { const { x, y } = plan.box(i); return { i, x, y, ...footprint(plan.shape(i), v) }; }), used = new Set(); let total = 0;
         for (const q of t) if (!plan.hidden(q.i) && plan.els[q.i].tag !== 'tx') for (let n = 0; n < q.w * q.h; n++) { used.add(`${plan.level(q.i)}:${q.x + (n % q.w)}:${q.y + Math.floor(n / q.w)}`); total++; }
-        if (turned.length && (plan.obstacles(t).blockers.length || used.size < total)) errors[attr] = 'There is no room to face this way. Move them apart first.';
+        if (turned.length && (plan.obstacles(t).blockers.length || used.size < total)) errors[attr] = tr('error.noRoomToFace');
         else turned.forEach((i) => changes.push({ i, attr, value: v }));
         continue;
       }
@@ -780,15 +819,16 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
 /* global Core, EXAMPLE */
 'use strict';
 (() => {
-  const { Plan, FIELDS, commonFields, plannedChanges, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } = Core;
+  const { Plan, FIELDS, commonFields, plannedChanges, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } = Core, { tr } = I18n;
   const $ = (id) => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const T = 42, MARGIN = 40;
-  const NAMES = { tk: ['track', 'tracks'], sw: ['turnout', 'turnouts'], x: ['crossing', 'crossings'], fb: ['sensor', 'sensors'], bk: ['block', 'blocks'], sb: ['staging block', 'staging blocks'], sg: ['signal', 'signals'], co: ['output', 'outputs'], tx: ['text', 'texts'], tt: ['turntable', 'turntables'], seltab: ['selection table', 'selection tables'], dec: ['decoder', 'decoders'], st: ['route', 'routes'] };
+  const KINDS = ['tk', 'sw', 'x', 'fb', 'bk', 'sb', 'sg', 'co', 'tx', 'tt', 'seltab', 'dec', 'st'];
+  const kindName = (k, n) => tr(`kind.${k}`, { n });
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
-  const count = (k, n) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
+  const count = (k, n) => `${n} ${kindName(k, n)}`;
 
   // ---------- symbols, drawn in base position on 42-unit tiles: [body, core line, thin line] ----------
   const LEG = {
@@ -853,6 +893,27 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   }
   const path = (ls, n) => ls.map((l) => LEG[l][n] || '').join('');
 
+  // ---------- language ----------
+  // Fills in the texts of the page. data-t is the text of an element, data-t-title and so on are attributes, data-v is the value {v}.
+  // Elements with data-slot keep their place in a sentence: the text has their name in braces.
+  function applyTexts() {
+    for (const n of document.querySelectorAll('[data-t]')) {
+      const text = tr(n.dataset.t, { v: n.dataset.v }), slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
+      if (slots.size) n.replaceChildren(...text.split(/\{(\w+)\}/).map((part, k) => (k % 2 ? slots.get(part) : part))); else n.textContent = text;
+    }
+    for (const a of ['title', 'aria-label', 'placeholder']) for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr(n.getAttribute(`data-t-${a}`)));
+    document.documentElement.lang = I18n.lang; document.querySelectorAll('#language button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === I18n.lang)));
+  }
+  // German is offered once every text is translated. The first visit follows the language of the browser.
+  const LANGUAGES = ['en', 'de'].filter((l) => I18n.complete(l)); let spoken; try { spoken = localStorage.getItem('layout-editor-language'); } catch (_) { /* not available */ }
+  I18n.lang = LANGUAGES.includes(spoken) ? spoken : LANGUAGES.includes('de') && /^de\b/i.test(navigator.language || '') ? 'de' : 'en'; $('language').hidden = LANGUAGES.length < 2; applyTexts();
+  // The plan, the selection and the undo history stay as they are.
+  function setLanguage(lang) {
+    if (lang === I18n.lang) return; I18n.lang = lang; try { localStorage.setItem('layout-editor-language', lang); } catch (_) { /* not available */ }
+    $('toast').hidden = true; $('colours').hidden = true; closeMenu(); applyTexts(); setTool(null); drawPalette(); useSymbols(files); if (!plan) renderFile();
+  }
+  document.querySelectorAll('#language button').forEach((b) => { b.onclick = () => setLanguage(b.dataset.lang); });
+
   // ---------- state ----------
   let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [], lighting = false, litShown = false;
   const canvas = $('canvas'), layer = $('layer');
@@ -871,7 +932,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   function showLit(on) { lighting = on; $('light-up').setAttribute('aria-pressed', String(on)); if (plan) paintSelection(); try { localStorage.setItem('layout-editor-light-up', on ? '1' : ''); } catch (_) { /* not available */ } }
   const toggleIds = () => showIds(!canvas.classList.contains('ids'));
   // What an element is, in words: "level crossing" reads better than "turnout" for accessories.
-  const nameOf = (i) => { const k = plan.kind(i), s = plan.shape(i); return (s.road ? 'road ' : '') + (s.type === 'accessory' ? 'accessory' : s.type === 'traverser' ? s.type : NAMES[k][0]); };
+  const nameOf = (i) => { const k = plan.kind(i), s = plan.shape(i); return s.type === 'traverser' ? tr('kind.traverser') : s.road ? tr(`road.${s.type === 'accessory' ? 'accessory' : k}`) : s.type === 'accessory' ? tr('kind.accessory') : kindName(k, 1); };
   function boxText(label, w, h, vertical, big) {
     const long = vertical ? h : w, size = Math.min(big || 16, (long - 12) / (Math.max(label.length, 1) * 0.52));
     return svg('text', { x: w / 2, y: h / 2, 'font-size': Math.max(size, 4), ...(vertical ? { transform: `rotate(-90 ${w / 2} ${h / 2})` } : {}) }, label);
@@ -889,7 +950,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     if (plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
     if (plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag)) g.append(...idLabel(plan.id(i), b.w * T, b.h * T, tag === 'tk'));
     g.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: b.w * T - 1.5, height: b.h * T - 1.5, rx: 3 }));
-    g.prepend(svg('title', {}, `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, 'blockid') ? `\nBlock ID: ${plan.get(i, 'blockid')}` : ''}${plan.hidden(i) ? '\nHidden in Rocview' : ''}`));
+    g.prepend(svg('title', {}, `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, 'blockid') ? '\n' + tr('plan.blockId', { id: plan.get(i, 'blockid') }) : ''}${plan.hidden(i) ? `\n${tr('plan.hidden')}` : ''}`));
     return g;
   }
   function drawSymbol(tag, get, o, b, name) {
@@ -939,7 +1000,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     nodes.forEach((n, i) => n.classList.toggle('on', sel.has(i)));
     const n = sel.size, kinds = byKind([...sel]);
     $('selection').hidden = !n;
-    if (n) { const [f] = sel; $('sel-title').textContent = n === 1 ? plan.id(f) || 'No ID' : `${n} selected`; $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', '); }
+    if (n) { const [f] = sel; $('sel-title').textContent = n === 1 ? plan.id(f) || tr('noId') : tr('selection.count', { n }); $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', '); }
     paintLit();
   }
   // Shows which elements have the selected block or sensor as Block ID. Only on the screen: the plan does not change.
@@ -954,12 +1015,14 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     if (on) $('lit-note').textContent = litText(ids, lit, owners);
   }
   function litText(ids, lit, owners) {
-    if (!ids.length) return sel.size === 1 ? 'This element has no Block ID' : 'These elements have no Block ID';
-    const which = ids.length === 1 ? `Block ID ${ids[0]}` : `one of these ${ids.length} Block IDs`, away = (els) => plan.levelList().map(({ z, title }) => ({ title, n: z === level ? 0 : els.filter((i) => plan.level(i) === z).length })).filter((l) => l.n);
-    const others = away(lit).map(({ title, n }) => `${n} on ${title}`), far = ids.length === 1 ? owners.filter((i) => plan.level(i) !== level).map((i) => `${cap(nameOf(i))} ${plan.id(i)} is on ${plan.levelList().find((l) => l.z === plan.level(i)).title}`) : [];
-    return [`${lit.length || 'No'} ${lit.length === 1 ? 'element has' : lit.length ? 'elements have' : 'element has'} ${which}${others.length ? `, ${others.join(', ')}` : ''}`, ...far, ...(ids.length === 1 && lit.length && !owners.length ? [`Nothing in the plan has the ID ${ids[0]}`] : [])].join('. ');
+    if (!ids.length) return sel.size === 1 ? tr('lit.none.one') : tr('lit.none.other');
+    const n = lit.length, one = ids.length === 1, titles = new Map(plan.levelList().map((l) => [l.z, l.title]));
+    const total = one ? (n ? tr('lit.count', { n, id: ids[0] }) : tr('lit.count.zero', { id: ids[0] })) : n ? tr('lit.several', { n, ids: ids.length }) : tr('lit.several.zero', { ids: ids.length });
+    const others = [...titles].map(([z, title]) => ({ title, n: z === level ? 0 : lit.filter((i) => plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr('lit.onLevel', { n: l.n, level: l.title }));
+    const far = one ? owners.filter((i) => plan.level(i) !== level).map((i) => tr('lit.elsewhere', { what: `${cap(nameOf(i))} ${plan.id(i)}`, level: titles.get(plan.level(i)) })) : [];
+    return [[total, ...others].join(', '), ...far, ...(one && n && !owners.length ? [tr('lit.missing', { id: ids[0] })] : [])].join('. ');
   }
-  const byKind = (els) => Object.keys(NAMES).map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
+  const byKind = (els) => KINDS.map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
   function select(els) { sel = new Set(els); $('colours').hidden = true; paintSelection(); }
 
   // ---------- view ----------
@@ -1020,11 +1083,11 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   // ---------- context menu ----------
   function openMenu(p, onElement) {
     const kinds = byKind([...sel]), items = onElement ? [
-      ['Properties…', 'Enter', () => openProperties()],
-      ...(kinds.length > 1 ? kinds.map(([k, e]) => [`Only the ${NAMES[k][1]}`, String(e.length), () => select(e)]) : [[`Select all ${NAMES[kinds[0][0]][1]}`, '', () => select(visible().filter((i) => plan.kind(i) === kinds[0][0]))]]),
-      ['Rotate', 'R', () => turn(true)], ['Rotate the other way', 'Shift R', () => turn(false)], ['Tile colour…', '', () => openColours()], ['Delete', 'Del', () => removeSelection()],
-      ['Invert selection', '', () => select(visible().filter((i) => !sel.has(i)))], ['Clear selection', 'Esc', () => select([])],
-    ] : [['Add 5 columns on the left', '', () => addSpace(5, 0)], ['Add 5 rows at the top', '', () => addSpace(0, 5)], ['Select all', 'Ctrl A', () => select(visible())], ['Fit to window', 'F', () => fit()], [isDark(bg) ? 'Light background' : 'Dark background', '', () => setBackground(isDark(bg) ? '#dfe4e0' : '#2b3431')]];
+      [tr('menu.properties'), tr('key.enter'), () => openProperties()],
+      ...(kinds.length > 1 ? kinds.map(([k, e]) => [tr('menu.only', { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [[tr('menu.allKind', { kinds: kindName(kinds[0][0], 2) }), '', () => select(visible().filter((i) => plan.kind(i) === kinds[0][0]))]]),
+      [tr('menu.rotate'), 'R', () => turn(true)], [tr('menu.rotateBack'), tr('key.shiftR'), () => turn(false)], [tr('menu.colour'), '', () => openColours()], [tr('menu.delete'), tr('key.delete'), () => removeSelection()],
+      [tr('menu.invert'), '', () => select(visible().filter((i) => !sel.has(i)))], [tr('menu.clear'), tr('key.esc'), () => select([])],
+    ] : [[tr('menu.addColumns'), '', () => addSpace(5, 0)], [tr('menu.addRows'), '', () => addSpace(0, 5)], [tr('menu.all'), tr('key.ctrlA'), () => select(visible())], [tr('menu.fit'), 'F', () => fit()], [isDark(bg) ? tr('menu.light') : tr('menu.dark'), '', () => setBackground(isDark(bg) ? '#dfe4e0' : '#2b3431')]];
     const m = $('menu'); m.replaceChildren(...items.map(([t, hint, go]) => { const b = el('button', { type: 'button' }, el('span', { textContent: t }), el('span', { className: 'hint', textContent: hint })); b.setAttribute('role', 'menuitem'); b.onclick = () => { closeMenu(); canvas.focus({ preventScroll: true }); go(); }; return b; }));
     m.hidden = false; const { w, h } = size(); m.style.left = `${Math.max(8, Math.min(p.x, w - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, Math.min(p.y, h - m.offsetHeight - 8))}px`; m.firstChild.focus({ preventScroll: true });
   }
@@ -1045,41 +1108,40 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
 
   // ---------- building ----------
   const BLANK = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
+  // The names are in lang/: group.track, piece.track.straight.
   const PALETTE = [
-    ['Track', [['Straight', 'tk', { type: 'straight' }], ['Curve', 'tk', { type: 'curve' }], ['Buffer stop', 'tk', { type: 'buffer' }], ['One way', 'tk', { type: 'dir' }], ['Connector', 'tk', { type: 'connector' }], ['Track number', 'tk', { type: 'tracknr', tknr: '1' }], ['Curved link left', 'tk', { type: 'concurveleft' }], ['Curved link right', 'tk', { type: 'concurveright' }]]],
-    ['Turnouts', [['Left', 'sw', { type: 'left' }], ['Right', 'sw', { type: 'right' }], ['Three-way', 'sw', { type: 'threeway' }], ['Y', 'sw', { type: 'twoway' }], ['Decoupler', 'sw', { type: 'decoupler' }]]],
-    ['Crossings', [['Left', 'sw', { type: 'crossing', dir: 'true', rectcrossing: 'false' }], ['Right', 'sw', { type: 'crossing', dir: 'false', rectcrossing: 'false' }], ['Double slip left', 'sw', { type: 'dcrossing', dir: 'true' }], ['Double slip right', 'sw', { type: 'dcrossing', dir: 'false' }], ['Single slip left, upper', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subright' }], ['Single slip left, lower', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subleft' }], ['Single slip right, upper', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subright' }], ['Single slip right, lower', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subleft' }], ['Centre', 'sw', { type: 'ccrossing' }], ['90 degrees', 'sw', { type: 'crossing', rectcrossing: 'true' }]]],
-    ['Blocks and sensors', [['Block', 'bk', {}], ['Small block', 'bk', { smallsymbol: 'true' }], ['Sensor', 'fb', {}], ['Curved sensor', 'fb', { curve: 'true' }], ['Sensor, no track', 'fb', { accnr: '4' }], ['Sensor, symbol 6', 'fb', { accnr: '6' }], ['Staging block', 'sb', {}], ['Small staging block', 'sb', { smallsymbol: 'true' }], ['Text', 'tx', { text: 'Text', cx: '3', cy: '1' }]]],
-    ['Signals', [['Main', 'sg', { type: 'light', signal: 'main' }], ['Main, two lights', 'sg', { type: 'light', signal: 'main', aspects: '2' }], ['Distant', 'sg', { type: 'light', signal: 'distant' }], ['Shunting', 'sg', { type: 'light', signal: 'shunting' }], ['Block state', 'sg', { type: 'light', signal: 'blockstate' }], ['Semaphore', 'sg', { type: 'semaphore', signal: 'main' }], ['Semaphore, two positions', 'sg', { type: 'semaphore', signal: 'main', aspects: '2' }], ['Semaphore, distant', 'sg', { type: 'semaphore', signal: 'distant' }], ['Semaphore, shunting', 'sg', { type: 'semaphore', signal: 'shunting' }]], true],
-    ['Road', [['Straight', 'tk', { type: 'straight', road: 'true' }], ['Curve', 'tk', { type: 'curve', road: 'true' }], ['One way', 'tk', { type: 'dir', road: 'true' }], ['Left', 'sw', { type: 'left', road: 'true' }], ['Right', 'sw', { type: 'right', road: 'true' }], ['Three-way', 'sw', { type: 'threeway', road: 'true' }], ['Y', 'sw', { type: 'twoway', road: 'true' }], ['Crossroads', 'sw', { type: 'crossing', rectcrossing: 'true', road: 'true' }], ['Diagonal', 'sw', { type: 'ccrossing', road: 'true' }], ['Sensor', 'fb', { road: 'true' }], ['Curved sensor', 'fb', { curve: 'true', road: 'true' }], ['Signal', 'sg', { type: 'light', signal: 'main', road: 'true' }], ['Dwarf signal', 'sg', { type: 'light', signal: 'main', road: 'true', dwarf: 'true' }], ['Block', 'bk', { road: 'true' }], ['Small block', 'bk', { smallsymbol: 'true', road: 'true' }]], true],
-    ['Level crossings', [['Plain', 'sw', { type: 'accessory', accnr: '10' }], ['One barrier', 'sw', { type: 'accessory', accnr: '11' }], ['Two barriers', 'sw', { type: 'accessory', accnr: '12' }]], true],
-    ['Buildings', [['4 by 2', 'sw', { type: 'accessory', accnr: '51' }], ['4 by 1', 'sw', { type: 'accessory', accnr: '52' }], ['2 by 2', 'sw', { type: 'accessory', accnr: '53' }], ['1 by 1', 'sw', { type: 'accessory', accnr: '55' }], ['Factory', 'sw', { type: 'accessory', accnr: '54' }], ['Shed, one track', 'sw', { type: 'accessory', accnr: '41' }], ['Shed, two tracks', 'sw', { type: 'accessory', accnr: '40' }]], true],
-    ['Outputs', [['Button', 'co', { svgtype: '0' }], ['Round button', 'co', { svgtype: '1' }], ['On track', 'co', { svgtype: '4' }], ['Track light', 'co', { svgtype: '5' }], ['Play', 'co', { svgtype: '7' }], ['Camera', 'co', { svgtype: '8' }]], true],
-    ['Yards', [['Turntable', 'tt', {}], ['Traverser', 'tt', { traverser: 'true' }], ['Selection table', 'seltab', {}], ['Decoder', 'dec', { show: 'true' }]], true],
+    ['track', [['track.straight', 'tk', { type: 'straight' }], ['track.curve', 'tk', { type: 'curve' }], ['track.bufferStop', 'tk', { type: 'buffer' }], ['track.oneWay', 'tk', { type: 'dir' }], ['track.connector', 'tk', { type: 'connector' }], ['track.trackNumber', 'tk', { type: 'tracknr', tknr: '1' }], ['track.curvedLinkLeft', 'tk', { type: 'concurveleft' }], ['track.curvedLinkRight', 'tk', { type: 'concurveright' }]]],
+    ['turnouts', [['turnouts.left', 'sw', { type: 'left' }], ['turnouts.right', 'sw', { type: 'right' }], ['turnouts.threeWay', 'sw', { type: 'threeway' }], ['turnouts.y', 'sw', { type: 'twoway' }], ['turnouts.decoupler', 'sw', { type: 'decoupler' }]]],
+    ['crossings', [['crossings.left', 'sw', { type: 'crossing', dir: 'true', rectcrossing: 'false' }], ['crossings.right', 'sw', { type: 'crossing', dir: 'false', rectcrossing: 'false' }], ['crossings.doubleSlipLeft', 'sw', { type: 'dcrossing', dir: 'true' }], ['crossings.doubleSlipRight', 'sw', { type: 'dcrossing', dir: 'false' }], ['crossings.singleSlipLeftUpper', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subright' }], ['crossings.singleSlipLeftLower', 'sw', { type: 'dcrossing', dir: 'true', subtype: 'subleft' }], ['crossings.singleSlipRightUpper', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subright' }], ['crossings.singleSlipRightLower', 'sw', { type: 'dcrossing', dir: 'false', subtype: 'subleft' }], ['crossings.centre', 'sw', { type: 'ccrossing' }], ['crossings.degrees90', 'sw', { type: 'crossing', rectcrossing: 'true' }]]],
+    ['blocksAndSensors', [['blocksAndSensors.block', 'bk', {}], ['blocksAndSensors.smallBlock', 'bk', { smallsymbol: 'true' }], ['blocksAndSensors.sensor', 'fb', {}], ['blocksAndSensors.curvedSensor', 'fb', { curve: 'true' }], ['blocksAndSensors.sensorNoTrack', 'fb', { accnr: '4' }], ['blocksAndSensors.sensorSymbol6', 'fb', { accnr: '6' }], ['blocksAndSensors.stagingBlock', 'sb', {}], ['blocksAndSensors.smallStagingBlock', 'sb', { smallsymbol: 'true' }], ['blocksAndSensors.text', 'tx', { text: 'Text', cx: '3', cy: '1' }]]],
+    ['signals', [['signals.main', 'sg', { type: 'light', signal: 'main' }], ['signals.mainTwoLights', 'sg', { type: 'light', signal: 'main', aspects: '2' }], ['signals.distant', 'sg', { type: 'light', signal: 'distant' }], ['signals.shunting', 'sg', { type: 'light', signal: 'shunting' }], ['signals.blockState', 'sg', { type: 'light', signal: 'blockstate' }], ['signals.semaphore', 'sg', { type: 'semaphore', signal: 'main' }], ['signals.semaphoreTwoPositions', 'sg', { type: 'semaphore', signal: 'main', aspects: '2' }], ['signals.semaphoreDistant', 'sg', { type: 'semaphore', signal: 'distant' }], ['signals.semaphoreShunting', 'sg', { type: 'semaphore', signal: 'shunting' }]], true],
+    ['road', [['road.straight', 'tk', { type: 'straight', road: 'true' }], ['road.curve', 'tk', { type: 'curve', road: 'true' }], ['road.oneWay', 'tk', { type: 'dir', road: 'true' }], ['road.left', 'sw', { type: 'left', road: 'true' }], ['road.right', 'sw', { type: 'right', road: 'true' }], ['road.threeWay', 'sw', { type: 'threeway', road: 'true' }], ['road.y', 'sw', { type: 'twoway', road: 'true' }], ['road.crossroads', 'sw', { type: 'crossing', rectcrossing: 'true', road: 'true' }], ['road.diagonal', 'sw', { type: 'ccrossing', road: 'true' }], ['road.sensor', 'fb', { road: 'true' }], ['road.curvedSensor', 'fb', { curve: 'true', road: 'true' }], ['road.signal', 'sg', { type: 'light', signal: 'main', road: 'true' }], ['road.dwarfSignal', 'sg', { type: 'light', signal: 'main', road: 'true', dwarf: 'true' }], ['road.block', 'bk', { road: 'true' }], ['road.smallBlock', 'bk', { smallsymbol: 'true', road: 'true' }]], true],
+    ['levelCrossings', [['levelCrossings.plain', 'sw', { type: 'accessory', accnr: '10' }], ['levelCrossings.oneBarrier', 'sw', { type: 'accessory', accnr: '11' }], ['levelCrossings.twoBarriers', 'sw', { type: 'accessory', accnr: '12' }]], true],
+    ['buildings', [['buildings.size4x2', 'sw', { type: 'accessory', accnr: '51' }], ['buildings.size4x1', 'sw', { type: 'accessory', accnr: '52' }], ['buildings.size2x2', 'sw', { type: 'accessory', accnr: '53' }], ['buildings.size1x1', 'sw', { type: 'accessory', accnr: '55' }], ['buildings.factory', 'sw', { type: 'accessory', accnr: '54' }], ['buildings.shedOneTrack', 'sw', { type: 'accessory', accnr: '41' }], ['buildings.shedTwoTracks', 'sw', { type: 'accessory', accnr: '40' }]], true],
+    ['outputs', [['outputs.button', 'co', { svgtype: '0' }], ['outputs.roundButton', 'co', { svgtype: '1' }], ['outputs.onTrack', 'co', { svgtype: '4' }], ['outputs.trackLight', 'co', { svgtype: '5' }], ['outputs.play', 'co', { svgtype: '7' }], ['outputs.camera', 'co', { svgtype: '8' }]], true],
+    ['yards', [['yards.turntable', 'tt', {}], ['yards.traverser', 'tt', { traverser: 'true' }], ['yards.selectionTable', 'seltab', {}], ['yards.decoder', 'dec', { show: 'true' }]], true],
   ];
-  const LEGENDS = {
-    select: [['Drag', 'select'], ['Drag a selection', 'move it'], ['Shift + click', 'add or remove'], ['R', 'rotate'], ['Middle button or Space + drag', 'move the view'], ['Wheel', 'zoom'], ['Right click', 'menu'], ['I', 'show IDs'], ['Ctrl + F', 'find']],
-    build: [['Click', 'place'], ['R', 'rotate'], ['Middle button or Space + drag', 'move the view'], ['Wheel', 'zoom'], ['Right click or Esc', 'back to select']],
-  };
+  // The texts are in lang/: legend.drag is the key, legend.drag.does what it does.
+  const LEGENDS = { select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'], build: ['place', 'rotate', 'view', 'zoom', 'back'] };
   function setTool(t) {
     tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || 'west' } : null;
     document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === tool?.button)));
     canvas.classList.toggle('building', !!tool); canvas.classList.remove('grab-sel'); $('ghost').replaceChildren(); if (tool) select([]); $('grid').style.display = tool ? '' : 'none';
-    const rows = [...LEGENDS[tool ? 'build' : 'select']]; if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, ['Drag', 'lay a line']);
-    $('legend').replaceChildren(...rows.map(([a, b]) => el('span', {}, el('b', { textContent: a }), `: ${b}`)));
+    const rows = [...LEGENDS[tool ? 'build' : 'select']]; if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, 'line');
+    $('legend').replaceChildren(...rows.map((k) => el('span', {}, el('b', { textContent: tr(`legend.${k}`) }), `: ${tr(`legend.${k}.does`)}`)));
   }
   function pieces(items) {
     const box = el('div', { className: 'tools' });
-    for (const [name, tag, attrs] of items) {
-      const f = footprint(shape(tag, (a) => attrs[a]), 'west'), b = el('button', { type: 'button', title: `${name}: click it, then click the plan` }), pic = svg('svg', { viewBox: `0 0 ${f.w * T} ${f.h * T}`, 'aria-hidden': 'true', style: `aspect-ratio: ${f.w} / ${f.h}` });
+    for (const [key, tag, attrs, own] of items) {
+      const name = own || tr(`piece.${key}`), f = footprint(shape(tag, (a) => attrs[a]), 'west'), b = el('button', { type: 'button', title: tr('piece.tip', { name }) }), pic = svg('svg', { viewBox: `0 0 ${f.w * T} ${f.h * T}`, 'aria-hidden': 'true', style: `aspect-ratio: ${f.w} / ${f.h}` });
       pic.append(drawSymbol(tag, (a) => attrs[a], 'west', { x: 0, y: 0, ...f }, tag === 'tx' ? '' : tag === 'bk' || tag === 'sb' ? 'bk' : '')); b.append(el('span', { className: 'pic' }, pic), el('span', { textContent: name }));
       b.onclick = () => { setTool(tool?.button === b ? null : { tag, attrs, button: b }); canvas.focus({ preventScroll: true }); }; box.append(b);
     }
     return box;
   }
-  for (const [title, items, closed] of PALETTE) {
-    const group = el('details', { open: !closed }, el('summary', { textContent: title }), pieces(items)); $('palette').append(group);
-  }
+  const groups = PALETTE.map(([key, items, closed]) => { const box = el('details', { open: !closed }); $('palette').append(box); return { key, items, box }; });
+  function drawPalette() { for (const { key, items, box } of groups) box.replaceChildren(el('summary', { textContent: tr(`group.${key}`) }), pieces(items)); }
+  drawPalette();
 
   // ---------- the user's own SVG symbols ----------
   // Shown as images, so nothing inside them can run. Kept in this browser only.
@@ -1094,11 +1156,11 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   }
   function useSymbols(map) {
     files = map; Core.setSymbols(new Map([...map].map(([k, { w, h }]) => [k, { w, h }]))); if (tool) setTool(null);
-    const box = $('own'), open = el('button', { type: 'button', id: 'own-open', textContent: map.size ? 'Choose another folder' : 'Choose folder' }), row = el('div', { className: 'own' }, el('p', { textContent: map.size ? `${map.size} symbols from your files.` : 'If you made your own SVG symbols, choose the folder they are in. Nothing is uploaded.' }), open);
+    const box = $('own'), open = el('button', { type: 'button', id: 'own-open', textContent: map.size ? tr('own.another') : tr('own.choose') }), row = el('div', { className: 'own' }, el('p', { textContent: map.size ? tr('own.count', { n: map.size }) : tr('own.intro') }), open);
     open.onclick = () => $('folder').click();
-    if (map.size) { const x = el('button', { type: 'button', id: 'own-remove', textContent: 'Stop using them' }); x.onclick = () => { try { localStorage.removeItem(STORE); } catch (_) { /* not available */ } useSymbols(new Map()); }; row.append(x); }
+    if (map.size) { const x = el('button', { type: 'button', id: 'own-remove', textContent: tr('own.stop') }); x.onclick = () => { try { localStorage.removeItem(STORE); } catch (_) { /* not available */ } useSymbols(new Map()); }; row.append(x); }
     const nr = (k) => parseInt(k.split('-')[1], 10), usable = [...map.keys()].filter((k) => /^(accessory|button)-/.test(k)).sort((a, b) => a.split('-')[0].localeCompare(b.split('-')[0]) || nr(a) - nr(b));
-    box.replaceChildren(el('summary', { textContent: 'Your symbols' }), row, pieces(usable.map((k) => (k[0] === 'a' ? [`Accessory ${nr(k)}`, 'sw', { type: 'accessory', accnr: String(nr(k)) }] : [`Output ${nr(k)}`, 'co', { svgtype: String(nr(k)) }]))));
+    box.replaceChildren(el('summary', { textContent: tr('own.title') }), row, pieces(usable.map((k) => (k[0] === 'a' ? ['', 'sw', { type: 'accessory', accnr: String(nr(k)) }, tr('own.accessory', { number: nr(k) })] : ['', 'co', { svgtype: String(nr(k)) }, tr('own.output', { number: nr(k) })]))));
     if (plan) refresh();
   }
   async function loadSymbols(list) {
@@ -1106,9 +1168,9 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     const found = [...list].filter((f) => SYMBOL.test(f.name) && f.size < 200000), place = (f) => f.webkitRelativePath || f.name, state = (f) => (/-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1), map = new Map(); let bad = 0;
     found.sort((a, b) => state(a) - state(b) || /dynthemes/i.test(place(a)) - /dynthemes/i.test(place(b)) || place(a).localeCompare(place(b)));
     for (const f of found) { const name = f.name.replace(/(-off|-on)?\.svg$/i, ''), key = /signalaspect/i.test(name) ? name : name.toLowerCase(); if (map.has(key)) continue; const s = readSymbol(await f.text()); if (s) map.set(key, s); else bad++; }
-    if (!map.size) { say('No symbols found there. The names must look like accessory-60-off.svg or button-9-off.svg.', true); return; }
+    if (!map.size) { say(tr('own.noneFound'), true); return; }
     let kept = true; try { localStorage.setItem(STORE, JSON.stringify([...map])); } catch (_) { kept = false; }
-    useSymbols(map); $('own').open = true; say(`${map.size} symbols loaded${bad ? `, ${bad} could not be read` : ''}${kept ? '' : '. They are too large to remember for next time'}`);
+    useSymbols(map); $('own').open = true; say([tr(bad ? 'own.loadedSome' : 'own.loaded', { n: map.size, bad }), ...(kept ? [] : [tr('own.notKept')])].join('. '));
   }
   $('folder').onchange = (e) => { loadSymbols(e.target.files); e.target.value = ''; };
   $('palette').append(el('details', { id: 'own' })); let remembered = []; try { remembered = JSON.parse(localStorage.getItem(STORE) || '[]').filter(([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href)); } catch (_) { /* nothing usable */ }
@@ -1132,28 +1194,27 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     }
     const map = plan.occupied(level); g.setAttribute('class', '');
     for (const { tag, attrs } of buildItems()) {
-      const get = (a) => attrs[a], o = attrs.ori || 'west', f = footprint(shape(tag, get), o), n = drawSymbol(tag, get, o, { x: attrs.x, y: attrs.y, ...f }, tag === 'bk' || tag === 'sb' ? 'New' : '');
+      const get = (a) => attrs[a], o = attrs.ori || 'west', f = footprint(shape(tag, get), o), n = drawSymbol(tag, get, o, { x: attrs.x, y: attrs.y, ...f }, tag === 'bk' || tag === 'sb' ? tr('plan.newBlock') : '');
       n.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 })); n.classList.add('on'); if (!plan.landing(tag, attrs, map).ok) n.classList.add('bad'); g.append(n);
     }
   }
   function build(items) {
     if (!items.length) return; const n = plan.place(items);
-    if (!n) { say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? EDGE : 'There is no room there. New pieces can only replace plain track.', true); paintGhost(); return; }
+    if (!n) { say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr('place.edge') : tr('place.noRoom'), true); paintGhost(); return; }
     const added = plan.lastAdded; refresh(); if (tool.tag === 'tx') { setTool(null); select(added); openProperties('f-text'); } else paintGhost();
   }
-  const EDGE = 'The plan starts at column 0, row 0. To build further left or up, right click an empty spot and add space.';
   const markBlockers = (els) => { const s = new Set(els); nodes.forEach((n, i) => n.classList.toggle('blocks', s.has(i))); };
-  const nameList = (els) => `${els.slice(0, 3).map((i) => plan.id(i)).join(', ')}${els.length > 3 ? ` and ${els.length - 3} more` : ''} ${els.length === 1 ? 'is' : 'are'} in the way.`;
+  const nameList = (els) => tr(els.length > 3 ? 'place.blockedMore' : 'place.blocked', { n: els.length, more: els.length - 3, ids: els.slice(0, 3).map((i) => plan.id(i)).join(', ') });
   function moveSelection(wx, wy) {
-    const els = [...sel], { dx, dy } = plan.withinPlan(els, wx, wy); if (!dx && !dy) { say(EDGE, true); return; }
+    const els = [...sel], { dx, dy } = plan.withinPlan(els, wx, wy); if (!dx && !dy) { say(tr('place.edge'), true); return; }
     if (plan.move(els, dx, dy)) refresh(); else say(nameList(plan.obstacles(plan.moved(els, dx, dy)).blockers), true);
   }
-  function turn(clockwise) { if (!sel.size) return; if (plan.rotate([...sel], clockwise)) refresh(); else say('There is no room to rotate it here. Move it to a free spot first.', true); }
-  function addSpace(dx, dy) { const els = visible(); if (els.length) { plan.move(els, dx, dy); refresh(); say(`Everything on this level moved ${dx ? `${dx} columns right` : `${dy} rows down`}`); } }
+  function turn(clockwise) { if (!sel.size) return; if (plan.rotate([...sel], clockwise)) refresh(); else say(tr('rotate.noRoom'), true); }
+  function addSpace(dx, dy) { const els = visible(); if (els.length) { plan.move(els, dx, dy); refresh(); say(tr(dx ? 'space.columns' : 'space.rows', { n: dx || dy })); } }
   function removeSelection() {
     const els = [...sel], used = els.filter((i) => plan.els[i].tag !== 'st' && plan.mentions(i) || plan.blockIdUsers(i).some((u) => !sel.has(u)));
-    if (used.length && !confirm(`${used.length === 1 ? `${plan.id(used[0])} is` : `${used.length} of these are`} still used by routes, blocks or Block IDs. Delete anyway? You can undo it.`)) return;
-    const n = plan.remove(els), routes = els.some((i) => plan.els[i].tag === 'st'); refresh(); say(`${n} element${n === 1 ? '' : 's'} deleted${routes ? '. Routes only left the plan and are still in the file' : ''}`);
+    if (used.length && !confirm(tr('delete.used', { n: used.length, id: plan.id(used[0]) }))) return;
+    const n = plan.remove(els), routes = els.some((i) => plan.els[i].tag === 'st'); refresh(); say([tr('delete.done', { n }), ...(routes ? [tr('delete.routes')] : [])].join('. '));
   }
 
   // ---------- properties ----------
@@ -1162,26 +1223,26 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   function openProperties(focus) { tab = 'all'; form = {}; renderProperties(); if (!$('properties').open) $('properties').showModal(); const f = (focus && $(focus)) || $('fields').querySelector('input:enabled, select') || $('apply'); f.focus(); if (focus) f.select(); }
   function renderProperties() {
     const kinds = byKind([...sel]), els = targets(), one = els.length === 1 && sel.size === 1, i0 = els[0]; newId = null;
-    $('p-title').textContent = one ? plan.id(i0) || 'No ID' : `Properties of ${els.length} elements`;
-    const b = plan.box(i0); $('p-sub').textContent = one ? `${cap(nameOf(i0))}${['tk', 'sw', 'x'].includes(plan.kind(i0)) && plan.shape(i0).type !== 'accessory' ? ` (${plan.shape(i0).type})` : ''}, column ${b.x}, row ${b.y}, facing ${plan.ori(i0)}` : 'Only shared properties are shown. IDs and positions stay as they are.';
+    $('p-title').textContent = one ? plan.id(i0) || tr('noId') : tr('props.title', { n: els.length });
+    const b = plan.box(i0); $('p-sub').textContent = one ? tr('props.position', { what: `${cap(nameOf(i0))}${['tk', 'sw', 'x'].includes(plan.kind(i0)) && plan.shape(i0).type !== 'accessory' ? ` (${tr(`type.${plan.shape(i0).type}`)})` : ''}`, x: b.x, y: b.y, facing: tr(`facing.${plan.ori(i0)}`) }) : tr('props.shared');
     $('tabs').hidden = kinds.length < 2;
-    $('tabs').replaceChildren(...[['all', `All (${sel.size})`], ...kinds.map(([k, e]) => [k, `${cap(NAMES[k][1])} (${e.length})`])].map(([k, t]) => { const x = el('button', { type: 'button', textContent: t }); x.setAttribute('aria-pressed', String(k === tab)); x.onclick = () => { tab = k; form = {}; renderProperties(); [...$('tabs').children].find((c) => c.textContent === t).focus(); }; return x; }));
+    $('tabs').replaceChildren(...[['all', tr('props.all', { n: sel.size })], ...kinds.map(([k, e]) => [k, `${cap(kindName(k, 2))} (${e.length})`])].map(([k, t]) => { const x = el('button', { type: 'button', textContent: t }); x.setAttribute('aria-pressed', String(k === tab)); x.onclick = () => { tab = k; form = {}; renderProperties(); [...$('tabs').children].find((c) => c.textContent === t).focus(); }; return x; }));
     const fields = commonFields(plan, els); $('fields').replaceChildren(...(one ? [idField(i0)] : []), ...fields.map((a) => field(a, els)));
-    if (!fields.length) $('fields').append(el('p', { textContent: 'These elements share no editable properties. Pick one type above.' }));
+    if (!fields.length) $('fields').append(el('p', { textContent: tr('props.noneShared') }));
     $('raw').hidden = !one;
-    if (one) $('raw-list').replaceChildren(...[...plan.els[i0].attrs.keys()].map((a) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: plan.get(i0, a) || '(empty)' }))));
+    if (one) $('raw-list').replaceChildren(...[...plan.els[i0].attrs.keys()].map((a) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: plan.get(i0, a) || tr('empty') }))));
     updatePlanned();
   }
   // The IDs to choose from, under the input. Browsers draw their own list too differently: Firefox leaves out the IDs.
   function refList(input) {
     const list = el('ul', { className: 'choices', id: `${input.id}-list`, hidden: true }), all = plan.references().sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })); let at = -1;
-    for (const [k, v] of Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': list.id })) input.setAttribute(k, v); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Blocks, sensors and outputs');
+    for (const [k, v] of Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': list.id })) input.setAttribute(k, v); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', tr('props.refs'));
     const close = () => { list.hidden = true; at = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
     const pick = (id) => { input.value = id; close(); input.dispatchEvent(new Event('input')); close(); };
     const mark = (n) => { at = n; [...list.children].forEach((o, i) => o.setAttribute('aria-selected', String(i === n))); const o = list.children[n]; if (o) { o.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', o.id); } };
     const open = (filter) => {
       const q = filter ? input.value.trim().toLowerCase() : '', found = all.filter((r) => r.id.toLowerCase().includes(q)); if (!found.length || (filter && found.some((r) => r.id === input.value.trim()) && found.length === 1)) { close(); return; }
-      list.replaceChildren(...found.map((r, n) => { const o = el('li', { id: `${list.id}-${n}` }, el('strong', { textContent: r.id }), el('span', { textContent: NAMES[r.tag][0] })); o.setAttribute('role', 'option'); o.onclick = () => pick(r.id); return o; }));
+      list.replaceChildren(...found.map((r, n) => { const o = el('li', { id: `${list.id}-${n}` }, el('strong', { textContent: r.id }), el('span', { textContent: kindName(r.tag, 1) })); o.setAttribute('role', 'option'); o.onclick = () => pick(r.id); return o; }));
       const b = input.getBoundingClientRect(), below = innerHeight - b.bottom - 12, up = below < 200 && b.top > below; list.hidden = false; input.setAttribute('aria-expanded', 'true');
       Object.assign(list.style, { left: `${b.left}px`, width: `${b.width}px`, maxHeight: `${Math.min(300, up ? b.top - 12 : below)}px`, top: up ? '' : `${b.bottom + 4}px`, bottom: up ? `${innerHeight - b.top + 4}px` : '' });
       mark(found.findIndex((r) => !filter && r.id === input.value));
@@ -1200,30 +1261,30 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     const wrap = el('div', { className: 'field' }), label = el('label', { htmlFor: id, textContent: f.label }); let input;
     const counting = f.count && n > 1, read = () => { form[attr] = { value: input.value, count: counting && $(`${id}-count`).checked }; if (!mixed && input.value === values[0] && !form[attr].count) delete form[attr]; if (f.type === 'bool' && !input.value) delete form[attr]; updatePlanned(); };
     if (f.type === 'colour') {
-      const now = [...new Set(els.map((i) => plan.colour(i)))], note = el('p', { className: 'note', id: `${id}-note` }); note.dataset.help = now.length > 1 ? 'Several colours' : now[0] ? `Now ${now[0]}` : 'No colour'; input = swatches(now.length > 1 ? null : now[0], (hex) => { form.bg = { value: hex }; note.dataset.help = hex ? `Will be ${hex}` : 'Will have no colour'; updatePlanned(); }); input.id = id; input.setAttribute('role', 'group'); input.setAttribute('aria-label', f.label);
+      const now = [...new Set(els.map((i) => plan.colour(i)))], note = el('p', { className: 'note', id: `${id}-note` }); note.dataset.help = now.length > 1 ? tr('colour.several') : now[0] ? tr('colour.now', { hex: now[0] }) : tr('colour.no'); input = swatches(now.length > 1 ? null : now[0], (hex) => { form.bg = { value: hex }; note.dataset.help = hex ? tr('colour.willBe', { hex }) : tr('colour.willBeNone'); updatePlanned(); }); input.id = id; input.setAttribute('role', 'group'); input.setAttribute('aria-label', f.label);
       wrap.classList.add('wide'); wrap.append(el('span', { className: 'title', textContent: f.label }), input, note); return wrap;
     }
     if (f.options) {
       const at = (i) => (attr === 'ori' ? plan.ori(i) : plan.get(i, attr) || Object.keys(f.options)[0]), now = [...new Set(els.map(at))]; input = el('select', { id });
-      if (now.length > 1) input.append(el('option', { value: '', textContent: 'Mixed, leave as is' })); for (const [v, t] of Object.entries(f.options)) input.append(el('option', { value: v, textContent: t }));
+      if (now.length > 1) input.append(el('option', { value: '', textContent: tr('props.mixed') })); for (const [v, t] of Object.entries(f.options)) input.append(el('option', { value: v, textContent: t }));
       input.value = now.length > 1 ? '' : now[0]; input.onchange = () => { if (!input.value || (now.length === 1 && input.value === now[0])) delete form[attr]; else form[attr] = { value: input.value }; updatePlanned(); };
     } else if (f.type === 'bool') {
       input = el('select', { id }); const v = values[0];
-      if (mixed || (v !== 'true' && v !== 'false')) input.append(el('option', { value: '', textContent: mixed ? 'Mixed, leave as is' : 'Not set' }));
-      input.append(el('option', { value: 'true', textContent: 'On' }), el('option', { value: 'false', textContent: 'Off' })); input.value = mixed ? '' : v === 'true' || v === 'false' ? v : ''; input.onchange = read;
+      if (mixed || (v !== 'true' && v !== 'false')) input.append(el('option', { value: '', textContent: mixed ? tr('props.mixed') : tr('props.notSet') }));
+      input.append(el('option', { value: 'true', textContent: tr('props.on') }), el('option', { value: 'false', textContent: tr('props.off') })); input.value = mixed ? '' : v === 'true' || v === 'false' ? v : ''; input.onchange = read;
     } else {
-      input = el('input', { id, type: 'text', value: mixed ? '' : values[0], placeholder: mixed ? 'Several values' : 'Empty', autocomplete: 'off', spellcheck: false });
+      input = el('input', { id, type: 'text', value: mixed ? '' : values[0], placeholder: mixed ? tr('props.several') : tr('props.empty'), autocomplete: 'off', spellcheck: false });
       if (f.type === 'int') input.inputMode = 'numeric'; input.oninput = read;
     }
-    const help = attr === 'addr1' && els.every((i) => plan.kind(i) === 'x') ? 'With an address or port this is a double slip with one motor. Both 0 is a plain crossing' : f.help || '', note = el('p', { className: 'note', id: `${id}-note`, textContent: help }); note.dataset.help = help; input.setAttribute('aria-describedby', note.id);
+    const help = attr === 'addr1' && els.every((i) => plan.kind(i) === 'x') ? tr('props.slipHelp') : f.help || '', note = el('p', { className: 'note', id: `${id}-note`, textContent: help }); note.dataset.help = help; input.setAttribute('aria-describedby', note.id);
     wrap.append(label, input); if (f.type === 'ref') wrap.append(refList(input));
-    if (counting) { const c = el('input', { type: 'checkbox', id: `${id}-count`, checked: true }); c.onchange = () => { if (form[attr]) read(); }; wrap.append(el('label', { className: 'check' }, c, 'Count up from this number, row by row')); }
+    if (counting) { const c = el('input', { type: 'checkbox', id: `${id}-count`, checked: true }); c.onchange = () => { if (form[attr]) read(); }; wrap.append(el('label', { className: 'check' }, c, tr('props.count'))); }
     wrap.append(note); return wrap;
   }
   function idField(i) {
     const used = plan.mentions(i), input = el('input', { id: 'f-id', type: 'text', value: plan.id(i), autocomplete: 'off', spellcheck: false, disabled: used > 0 }), note = el('p', { className: 'note', id: 'f-id-note' });
-    note.dataset.help = used ? 'Routes or other parts of the file use this ID. Rename it in Rocview.' : 'Block IDs that point here follow the new name'; input.setAttribute('aria-describedby', note.id);
-    input.oninput = () => { newId = input.value === plan.id(i) ? null : input.value; updatePlanned(); }; return el('div', { className: 'field' }, el('label', { htmlFor: 'f-id', textContent: 'ID' }), input, note);
+    note.dataset.help = used ? tr('id.used') : tr('id.follow'); input.setAttribute('aria-describedby', note.id);
+    input.oninput = () => { newId = input.value === plan.id(i) ? null : input.value; updatePlanned(); }; return el('div', { className: 'field' }, el('label', { htmlFor: 'f-id', textContent: tr('id') }), input, note);
   }
   function updatePlanned() {
     const els = targets(), { changes, errors, skipped } = plannedChanges(plan, els, form);
@@ -1231,14 +1292,14 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     const n = new Set(changes.map((c) => c.i)).size;
     for (const attr of commonFields(plan, els)) {
       const note = $(`f-${attr}-note`), err = errors[attr]; let t = err || note.dataset.help;
-      if (!err && attr === 'blockid' && skipped.length) t = `${form.blockid.value.trim()} itself is left out: a sensor cannot point to itself.`;
-      if (!err && form[attr]?.count) t = `Goes from ${parseInt(form[attr].value, 10)} to ${parseInt(form[attr].value, 10) + els.length - 1}`;
+      if (!err && attr === 'blockid' && skipped.length) t = tr('props.skipped', { id: form.blockid.value.trim() });
+      if (!err && form[attr]?.count) t = tr('props.range', { from: parseInt(form[attr].value, 10), to: parseInt(form[attr].value, 10) + els.length - 1 });
       note.textContent = t; note.classList.toggle('error', !!err); $(`f-${attr}`).setAttribute('aria-invalid', String(!!err));
     }
-    $('planned').textContent = Object.keys(errors).length ? 'Fix the fields marked in red' : n ? `${n} element${n === 1 ? '' : 's'} will change` : 'Nothing will change';
+    $('planned').textContent = Object.keys(errors).length ? tr('props.fix') : n ? tr('props.willChange', { n }) : tr('props.nothing');
     $('apply').disabled = !n || Object.keys(errors).length > 0; return changes;
   }
-  $('p-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('apply').disabled) return; const n = plan.apply(updatePlanned()); $('properties').close(); refresh(); say(`${n} element${n === 1 ? '' : 's'} changed`); });
+  $('p-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('apply').disabled) return; const n = plan.apply(updatePlanned()); $('properties').close(); refresh(); say(tr('props.changed', { n })); });
 
   // ---------- tooltips ----------
   // They open to the right of the left edge of a button, and move left when the plan area ends before they do. Esc hides them.
@@ -1256,23 +1317,23 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     return [...plan.levelDiff(), ...out];
   }
   function openChanges() {
-    const d = changeList(), label = { x: 'Column', y: 'Row', ori: 'Facing', id: 'ID', prev_id: 'Previous ID' }; $('c-empty').hidden = d.length > 0; $('c-table').hidden = !d.length;
-    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => (c.level ? el('tr', {}, el('td', { textContent: c.level.title || `Level ${c.level.z}` }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `Level ${c.whole}` })] : [el('td', { textContent: 'Name of the level' }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after })])) : el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })])))));
+    const d = changeList(), label = { x: tr('changes.column'), y: tr('changes.row'), ori: tr('field.ori'), id: tr('id'), prev_id: tr('changes.previousId') }; $('c-empty').hidden = d.length > 0; $('c-table').hidden = !d.length;
+    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => (c.level ? el('tr', {}, el('td', { textContent: c.level.title || `Level ${c.level.z}` }), ...(c.whole ? [el('td', { colSpan: 3, textContent: tr(c.whole === 'added' ? 'changes.levelAdded' : 'changes.levelRemoved') })] : [el('td', { textContent: tr('changes.levelName') }), el('td', { textContent: c.before || tr('empty') }), el('td', { textContent: c.after })])) : el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: tr(c.whole === 'added' ? 'changes.added' : 'changes.removed', { what: cap(kindName(plan.kind(c.i), 1)) }) })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || tr('empty') }), el('td', { textContent: c.after || tr('empty') })])))));
     $('changes').showModal();
   }
   // ---------- about, change log ----------
   for (const id of ['show-about', 'about-first']) $(id).onclick = () => $('about').showModal();
   $('show-news').onclick = () => $('news').showModal();
   $('copy-eth').onclick = async () => {
-    const b = $('copy-eth'); let t = 'Copied';
-    try { await navigator.clipboard.writeText($('eth').textContent); } catch (_) { getSelection().selectAllChildren($('eth')); t = 'Press Ctrl+C'; }
-    b.textContent = t; setTimeout(() => { b.textContent = 'Copy'; }, 2500);
+    const b = $('copy-eth'); let t = tr('about.copied');
+    try { await navigator.clipboard.writeText($('eth').textContent); } catch (_) { getSelection().selectAllChildren($('eth')); t = tr('about.pressCopy'); }
+    b.textContent = t; setTimeout(() => { b.textContent = tr('about.copy'); }, 2500);
   };
   document.querySelectorAll('dialog').forEach((d) => { d.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => d.close(); }); d.addEventListener('close', () => { if (plan) canvas.focus({ preventScroll: true }); }); });
 
   // ---------- checks panel ----------
   function renderChecks() {
-    checks = plan.check(); $('checks').replaceChildren(...checks.map((c) => { const b = el('button', { type: 'button', className: 'link', textContent: c.els.length === 1 ? 'Select it' : `Select these ${c.els.length}` }); b.onclick = () => showElements(c.els); return el('li', { className: c.level }, el('strong', { textContent: c.title }), el('span', { textContent: c.text }), ...(c.items || []).map((t) => el('span', { textContent: t })), ...(c.els.length ? [b] : [])); }));
+    checks = plan.check(); $('checks').replaceChildren(...checks.map((c) => { const b = el('button', { type: 'button', className: 'link', textContent: c.els.length === 1 ? tr('checks.selectOne') : tr('checks.selectMany', { n: c.els.length }) }); b.onclick = () => showElements(c.els); return el('li', { className: c.level }, el('strong', { textContent: c.title }), el('span', { textContent: c.text }), ...(c.items || []).map((t) => el('span', { textContent: t })), ...(c.els.length ? [b] : [])); }));
     $('no-checks').hidden = checks.length > 0;
   }
   function showElements(els) {
@@ -1284,10 +1345,10 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   // ---------- find ----------
   function renderFind() {
     const found = plan ? plan.search($('find').value, $('find-in').value) : [], max = 50, note = $('find-note'), here = found.filter((f) => plan.level(f.i) === level), group = here.length ? here : found.filter((f) => plan.level(f.i) === plan.level(found[0].i));
-    note.hidden = !$('find').value.trim(); note.textContent = found.length ? `${found.length} found${found.length > max ? `, the first ${max} are listed` : ''}` : 'Nothing found';
-    $('find-all').hidden = found.length < 2; $('find-all').textContent = `Select ${group.length < found.length ? `the ${group.length} on one level` : `all ${found.length}`}`; $('find-all').onclick = () => goTo(group.map((f) => f.i));
+    note.hidden = !$('find').value.trim(); note.textContent = found.length ? tr(found.length > max ? 'find.countMax' : 'find.count', { n: found.length, max }) : tr('find.none');
+    $('find-all').hidden = found.length < 2; $('find-all').textContent = tr(group.length < found.length ? 'find.selectLevel' : 'find.selectAll', { n: group.length }); $('find-all').onclick = () => goTo(group.map((f) => f.i));
     $('find-list').replaceChildren(...found.slice(0, max).map(({ i, attr, value }) => {
-      const b = el('button', { type: 'button' }, el('strong', { textContent: plan.id(i) || 'No ID' }), el('span', { textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}` })); b.onclick = () => goTo([i]); return el('li', {}, b);
+      const b = el('button', { type: 'button' }, el('strong', { textContent: plan.id(i) || tr('noId') }), el('span', { textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}` })); b.onclick = () => goTo([i]); return el('li', {}, b);
     }));
   }
   function goTo(els) { if (els.length) { setTool(null); showElements(els); } }
@@ -1305,51 +1366,55 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   // One dialog for a new level and for a new name. renaming: the number of the level, or null for a new one.
   let renaming = null;
   function askLevelName(z) {
-    renaming = z; $('l-title').textContent = z === null ? 'New level' : 'Rename level'; $('l-ok').textContent = z === null ? 'Add level' : 'Rename'; $('l-note').textContent = '';
+    renaming = z; $('l-title').textContent = z === null ? tr('levels.newTitle') : tr('levels.renameTitle'); $('l-ok').textContent = z === null ? tr('levels.add') : tr('levels.rename'); $('l-note').textContent = '';
     $('l-name').value = z === null ? `Level ${plan.freeLevel()}` : plan.levelList().find((l) => l.z === z).title; $('level-name').showModal(); $('l-name').focus(); $('l-name').select();
   }
-  $('level-new').onclick = () => { if (plan.freeLevel() === undefined) say('This plan already has ten levels, the most that Rocrail numbers.', true); else askLevelName(null); };
+  $('level-new').onclick = () => { if (plan.freeLevel() === undefined) say(tr('levels.full'), true); else askLevelName(null); };
   $('level-rename').onclick = () => askLevelName(level);
   $('l-name').oninput = () => { $('l-note').textContent = ''; };
   $('l-form').onsubmit = (e) => {
     e.preventDefault(); const name = $('l-name').value.trim(), problem = plan.levelNameProblem(renaming, name); if (problem) { $('l-note').textContent = problem; $('l-name').focus(); return; }
-    $('level-name').close(); if (renaming === null) { setLevel(plan.addLevel(name)); refresh(); say(`${name} added`); } else { plan.renameLevel(renaming, name); refresh(); }
+    $('level-name').close(); if (renaming === null) { setLevel(plan.addLevel(name)); refresh(); say(tr('levels.added', { name })); } else { plan.renameLevel(renaming, name); refresh(); }
   };
   $('level-delete').onclick = () => {
     const all = plan.levelList(), n = all.findIndex((l) => l.z === level), { title, count } = all[n];
-    if (all.length < 2) { say('A plan needs at least one level.', true); return; }
-    if (count) { say(`Only an empty level can be deleted. ${title} still has ${count} ${count === 1 ? 'element' : 'elements'}.`, true); return; }
-    plan.removeLevel(level); setLevel((all[n - 1] || all[n + 1]).z); refresh(); say(`${title} deleted. You can undo it.`);
+    if (all.length < 2) { say(tr('levels.last'), true); return; }
+    if (count) { say(tr('levels.notEmpty', { name: title, n: count }), true); return; }
+    plan.removeLevel(level); setLevel((all[n - 1] || all[n + 1]).z); refresh(); say(tr('levels.deleted', { name: title }));
   };
   function refresh() {
     if ($('toast').classList.contains('bad')) $('toast').hidden = true;
     // Undo, or deleting the last element, can take the level away.
     const zs = plan.levelList().map((l) => l.z); if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]); else renderLevels();
-    sel = new Set([...sel].filter((i) => !plan.els[i].gone)); draw(); renderChecks(); renderFind(); const n = changeList().length; $('undo').disabled = !plan.past.length; $('redo').disabled = !plan.future.length;
-    $('show-changes').textContent = `Changes (${n})`; $('file').textContent = plan.name + (plan.dirty ? ', not downloaded yet' : ''); document.title = `${plan.dirty ? '• ' : ''}${plan.name} - Layout editor`;
+    sel = new Set([...sel].filter((i) => !plan.els[i].gone)); draw(); renderChecks(); renderFind(); $('undo').disabled = !plan.past.length; $('redo').disabled = !plan.future.length;
+    renderFile();
+  }
+  function renderFile() {
+    const dirty = !!plan?.dirty; $('show-changes').textContent = tr('file.changes', { n: plan ? changeList().length : 0 }); $('file-name').textContent = plan ? plan.name : ''; $('file-name').title = plan ? plan.name : ''; $('file-state').textContent = dirty ? tr('file.dirty') : '';
+    document.title = plan ? `${dirty ? '• ' : ''}${plan.name} - ${tr('app.name')}` : tr('app.name');
   }
   const undo = () => { if (plan.undo()) refresh(); }, redo = () => { if (plan.redo()) refresh(); };
   let timer; function say(t, bad) { const s = $('toast'); s.textContent = t; s.classList.toggle('bad', !!bad); s.hidden = false; clearTimeout(timer); timer = setTimeout(() => { s.hidden = true; }, bad ? 9000 : 3500); }
   // Stops: the plan in use stays as it is, and the new one is not opened.
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ''}>`, shown = list.slice(0, 200);
-    $('u-name').textContent = name; $('u-body').replaceChildren(...shown.map((u) => el('tr', {}, el('td', { textContent: what(u) }), el('td', { textContent: u.id || '(no ID)' }), el('td', { textContent: `column ${u.x}, row ${u.y}` }))));
-    $('u-more').hidden = list.length <= shown.length; $('u-more').textContent = `And ${list.length - shown.length} more.`; $('unknown').showModal();
+    $('u-text').textContent = tr('unknown.text', { name }); $('u-body').replaceChildren(...shown.map((u) => el('tr', {}, el('td', { textContent: what(u) }), el('td', { textContent: u.id || tr('unknown.noId') }), el('td', { textContent: tr('unknown.position', { x: u.x, y: u.y }) }))));
+    $('u-more').hidden = list.length <= shown.length; $('u-more').textContent = tr('unknown.more', { n: list.length - shown.length }); $('unknown').showModal();
   }
   function load(bytes, name) {
-    let next; try { next = new Plan(bytes, name); } catch (e) { if (e.unknown) { openUnknown(e.unknown, name); return; } say(`${name} could not be opened. ${e.message}`, true); return; }
+    let next; try { next = new Plan(bytes, name); } catch (e) { if (e.unknown) { openUnknown(e.unknown, name); return; } say(tr('file.notOpened', { name, reason: e.message }), true); return; }
     setTool(null);
     plan = next; sel = new Set(); $('find').value = ''; $('toast').hidden = true; document.body.classList.add('loaded');
     const all = plan.levelList(); level = (all.find((l) => l.count) || all[0]).z;
     ['download', 'show-changes'].forEach((id) => { $(id).disabled = false; }); refresh(); fit(); canvas.focus({ preventScroll: true });
   }
   // ---------- tile colours ----------
-  const COLOURS = [['Yellow', '#ffe066'], ['Orange', '#ffb35c'], ['Red', '#ff8577'], ['Pink', '#ff9fc6'], ['Purple', '#cdb4f5'], ['Blue', '#9cc4ff'], ['Teal', '#8fd8d2'], ['Green', '#a4dc97'], ['Grey', '#c0c6c2'], ['White', '#ffffff']];
+  const COLOURS = [['yellow', '#ffe066'], ['orange', '#ffb35c'], ['red', '#ff8577'], ['pink', '#ff9fc6'], ['purple', '#cdb4f5'], ['blue', '#9cc4ff'], ['teal', '#8fd8d2'], ['green', '#a4dc97'], ['grey', '#c0c6c2'], ['white', '#ffffff']];
   function swatches(current, pickColour) {
-    const box = el('div', { className: 'swatches' }), other = el('input', { type: 'color', value: current || '#ffe066' }), none = el('button', { type: 'button', className: 'none', textContent: 'None' }), mark = (hex) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hex ?? '') === hex)));
-    for (const [name, hex] of COLOURS) { const b = el('button', { type: 'button', title: name }); b.setAttribute('aria-label', name); b.dataset.hex = hex; b.style.setProperty('--c', hex); b.onclick = () => { mark(hex); pickColour(hex); }; box.append(b); }
+    const box = el('div', { className: 'swatches' }), other = el('input', { type: 'color', value: current || '#ffe066' }), none = el('button', { type: 'button', className: 'none', textContent: tr('colour.none') }), mark = (hex) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hex ?? '') === hex)));
+    for (const [key, hex] of COLOURS) { const name = tr(`colour.${key}`), b = el('button', { type: 'button', title: name }); b.setAttribute('aria-label', name); b.dataset.hex = hex; b.style.setProperty('--c', hex); b.onclick = () => { mark(hex); pickColour(hex); }; box.append(b); }
     none.onclick = () => { mark(''); pickColour(''); }; other.onchange = () => { mark(other.value); pickColour(other.value); };
-    box.append(el('label', {}, 'Other ', other), none); if (current !== null) mark(current); return box;
+    box.append(el('label', {}, `${tr('colour.other')} `, other), none); if (current !== null) mark(current); return box;
   }
   function openColours() {
     const p = $('colours'); if (!p.hidden) { p.hidden = true; return; } const now = [...new Set([...sel].map((i) => plan.colour(i)))];
@@ -1357,18 +1422,18 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   }
   $('sel-colour').onclick = openColours; $('colours').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('colours').hidden = true; canvas.focus({ preventScroll: true }); } });
 
-  const mayReplace = (what = 'Open another file') => !plan?.dirty || confirm(`You have changes you have not downloaded. ${what} and lose them?`);
+  const mayReplace = (closing) => !plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen'));
   async function openFile(file) { if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name); }
   function closePlan() {
-    if (!mayReplace('Close this plan')) return;
+    if (!mayReplace(true)) return;
     setTool(null); select([]); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     plan = null; sel = new Set(); document.body.classList.remove('loaded');
     ['download', 'show-changes', 'undo', 'redo'].forEach((id) => { $(id).disabled = true; });
-    $('show-changes').textContent = 'Changes (0)'; $('file').textContent = ''; document.title = 'Layout editor'; $('toast').hidden = true;
+    renderFile(); $('toast').hidden = true;
   }
   function download() {
     const a = el('a', { href: URL.createObjectURL(new Blob([plan.serialize()], { type: 'application/xml' })), download: plan.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    plan.markSaved(); refresh(); say(`${plan.name} downloaded. Stop the Rocrail server before you replace the file.`);
+    plan.markSaved(); refresh(); say(tr('file.downloaded', { name: plan.name }));
   }
   const pick = () => $('picker').click();
   $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
@@ -1378,7 +1443,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); });
   for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
   window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });
-  setTool(null);
+  setTool(null); renderFile();
   let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); let light = ''; try { light = localStorage.getItem('layout-editor-light-up'); } catch (_) { /* not available */ } showLit(light === '1'); showTrackIds(trackIds !== '0');
   let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground([...document.querySelectorAll('#swatches button')].some((b) => b.dataset.hex === saved) ? saved : bg);
 })();

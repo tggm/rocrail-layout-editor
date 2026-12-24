@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 const Core = (() => {
+  const { tr, has } = typeof module !== 'undefined' ? require('./i18n.js') : I18n;
   // ---------- bytes <-> text. Text always maps back to the same bytes. ----------
   function decode(bytes) {
     try { return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), encoding: 'utf-8' }; } catch (_) { /* not UTF-8 */ }
@@ -115,7 +116,7 @@ const Core = (() => {
   const ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
 
   // Thrown when a plan has elements that the editor cannot draw. Opening it anyway could damage it.
-  class UnknownElements extends Error { constructor(unknown) { super('This plan has elements that this editor does not know.'); this.unknown = unknown; } }
+  class UnknownElements extends Error { constructor(unknown) { super('Unknown elements'); this.unknown = unknown; } }
 
   class Plan {
     constructor(bytes, name = 'layout.xml') {
@@ -129,13 +130,13 @@ const Core = (() => {
         if (!m[2]) continue;
         const after = m.index + m[0].length;
         if (m[1]) {
-          const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error('This file is not well formed: a closing tag does not match.');
+          const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error(tr('error.closingTag'));
           if (open.el) open.el.end = after; if (open.level) open.level.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
           if (stack.length && stack[stack.length - 1].list) stack[stack.length - 1].list.last = after;
           continue;
         }
         const depth = stack.length, tag = m[2], entry = { tag };
-        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
+        if (!depth) { if (root) throw new Error(tr('error.roots')); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
         const attrs = this._attrs(m);
         if (depth === 1) {
           // Elements point to a level by its number z. Rocview leaves z out for level 0.
@@ -155,9 +156,9 @@ const Core = (() => {
         if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value) stack[2].route.commands.push(attrs.get('id').value);
         if (!m[4]) stack.push(entry); else if (depth && stack[depth - 1].list) stack[depth - 1].list.last = after;
       }
-      if (stack.length) throw new Error('This file is not well formed: it ends too early.');
-      if (root === 'plan' && this.rootEnd === null) throw new Error('This plan is empty.');
-      if (root !== 'plan') throw new Error(root ? `This is not a plan file: it starts with <${root}>, not <plan>.` : 'This file has no XML in it.');
+      if (stack.length) throw new Error(tr('error.endsEarly'));
+      if (root === 'plan' && this.rootEnd === null) throw new Error(tr('error.empty'));
+      if (root !== 'plan') throw new Error(root ? tr('error.notPlan', { root }) : tr('error.noXml'));
       for (const { i, tag } of this.els) { const s = this.shape(i), b = this.box(i); if (!s.known) strange.push({ tag, type: s.type, id: this.id(i), x: b.x, y: b.y }); }
       if (strange.length) throw new UnknownElements(strange);
     }
@@ -254,7 +255,7 @@ const Core = (() => {
     }
     // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
     freeLevel() { const used = new Set(this.levelList().map((l) => l.z)), next = Math.max(...used) + 1; return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z)); }
-    levelNameProblem(z, name) { if (!name.trim()) return 'A level needs a name.'; return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? 'Another level has this name.' : ''; }
+    levelNameProblem(z, name) { if (!name.trim()) return tr('levels.needsName'); return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr('levels.sameName') : ''; }
     // Returns the number of the new level, or undefined when all ten are in use.
     addLevel(name) { const z = this.freeLevel(); if (z === undefined) return undefined; this._levelStep([...(this.levels.some((l) => !l.gone) ? [] : this._unlisted()), this._newLevel(z, name.trim())]); return z; }
     renameLevel(z, name) {
@@ -269,6 +270,7 @@ const Core = (() => {
       const gone = this.levels.filter((q) => !q.gone && q.z === z).map((level) => ({ level, before: { gone: false }, after: { gone: true } }));
       this._levelStep([...gone, ...(this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z))]); return true;
     }
+    // The name Level 0 goes into the file, so it is the same in every language.
     // A plan without any level entry works, but once it has one, the others need one too.
     _unlisted(except) { return this.levelList().filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z)).map((l) => this._newLevel(l.z, l.title)); }
     _newLevel(z, title) { const level = { z, title, attrs: new Map(), gone: true, added: true }; this.levels.push(level); return { level, before: { gone: true }, after: { gone: false } }; }
@@ -352,7 +354,7 @@ const Core = (() => {
     }
     // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
-    idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
+    idProblem(i, name) { if (!name) return tr('id.empty'); return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? tr('id.taken') : ''; }
 
     get dirty() { return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0; }
     markSaved() { this.savedAt = this.past.length; }
@@ -438,70 +440,75 @@ const Core = (() => {
     }
     check() {
       const out = [], add = (level, title, text, els) => { if (els.length) out.push({ level, title: title(els.length), text, els }); };
-      const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
       const of = (tag) => this.live().filter((e) => e.tag === tag).map((e) => e.i);
       const zero = (i, ...a) => a.every((k) => int(this.get(i, k)) === 0);
       const groups = (els, key) => { const m = new Map(); els.forEach((i) => { const k = key(i); if (k !== null) m.set(k, [...(m.get(k) || []), i]); }); return [...m.values()].filter((g) => g.length > 1).flat(); };
       const wire = (i) => [this.get(i, 'iid') || '', this.get(i, 'uidname') || '', int(this.get(i, 'bus'))].join('|');
       const motor = this.live().filter((e) => this.kind(e.i) === 'sw').map((e) => e.i);
 
-      add('error', (n) => `${n} elements share an ID`, 'IDs must be unique within each type.', groups(this.live().filter((e) => this.id(e.i)).map((e) => e.i), (i) => `${this.els[i].tag}|${this.id(i)}`));
+      add('error', (n) => tr('check.sameId', { n }), tr('check.sameId.text'), groups(this.live().filter((e) => this.id(e.i)).map((e) => e.i), (i) => `${this.els[i].tag}|${this.id(i)}`));
       const fb = of('fb');
-      add('error', (n) => `${n} sensors share an address`, 'They switch on and off together.', groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)));
+      add('error', (n) => tr('check.sameAddress', { n }), tr('check.sameAddress.text'), groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)));
       const refs = new Set(this.references().map((r) => r.id));
-      add('error', (n) => `${s(n, 'element')} with a Block ID that does not exist`, 'The name matches no block, sensor or output.', this.live().filter((e) => { const b = this.get(e.i, 'blockid'); return b && !refs.has(b); }).map((e) => e.i));
+      add('error', (n) => tr('check.noSuchBlock', { n }), tr('check.noSuchBlock.text'), this.live().filter((e) => { const b = this.get(e.i, 'blockid'); return b && !refs.has(b); }).map((e) => e.i));
       const occ = new Map(), over = new Set();
       for (const { i, tag } of this.live()) {
         if (this.hidden(i) || tag === 'tx') continue;
         const b = this.box(i), z = this.level(i);
         for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) { const k = `${z}:${x}:${y}`; if (occ.has(k)) { over.add(i); over.add(occ.get(k)); } else occ.set(k, i); }
       }
-      add('error', (n) => `${n} elements overlap`, 'Two elements sit on the same tile.', [...over].sort((a, b) => a - b));
-      const broken = this.brokenRoutes(), shown = broken.slice(0, 5).map((r) => `${r.id || 'No ID'}: ${r.missing.join(', ')}`);
-      if (broken.length) out.push({ level: 'warning', title: `${broken.length} ${broken.length === 1 ? 'route uses' : 'routes use'} something that does not exist`, text: 'These names are not in the plan. Correct the routes in Rocview.', items: broken.length > 5 ? [...shown, `and ${broken.length - 5} more`] : shown, els: [] });
-      add('warning', (n) => `${s(n, 'turnout')} without an address`, 'Address and port are both 0, so no command is sent.', motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
-      add('warning', (n) => `${s(n, 'slip')} without a second address`, 'This kind of slip has two motors. Address 2 and port 2 are both 0, so the second motor gets no command. For a slip with one motor, use a crossing with an address.', motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
-      add('warning', (n) => `${s(n, 'sensor')} without an address`, 'Address 0 means not used.', fb.filter((i) => zero(i, 'addr')));
+      add('error', (n) => tr('check.overlap', { n }), tr('check.overlap.text'), [...over].sort((a, b) => a - b));
+      const broken = this.brokenRoutes(), shown = broken.slice(0, 5).map((r) => `${r.id || tr('noId')}: ${r.missing.join(', ')}`);
+      if (broken.length) out.push({ level: 'warning', title: tr('check.routes', { n: broken.length }), text: tr('check.routes.text'), items: broken.length > 5 ? [...shown, tr('check.routes.more', { n: broken.length - 5 })] : shown, els: [] });
+      add('warning', (n) => tr('check.turnoutAddress', { n }), tr('check.turnoutAddress.text'), motor.filter((i) => this.shape(i).type !== 'accessory' && zero(i, 'addr1', 'port1')));
+      add('warning', (n) => tr('check.slipAddress', { n }), tr('check.slipAddress.text'), motor.filter((i) => this.shape(i).type === 'dcrossing' && zero(i, 'addr2', 'port2')));
+      add('warning', (n) => tr('check.sensorAddress', { n }), tr('check.sensorAddress.text'), fb.filter((i) => zero(i, 'addr')));
       const map = this.cellMap();
-      add('warning', (n) => `${s(n, 'dead-end block')} without Terminal station`, 'The track ends there, so trains have to leave in reverse.', of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
-      add('warning', (n) => `${s(n, 'track piece')} of type accessory`, 'Rocview shows a yellow error tile here, unless your theme has a drawing for it. To repair it, place a Straight on top. The Block ID is kept.', of('tk').filter((i) => this.get(i, 'type') === 'accessory'));
-      add('note', (n) => `${n} turnouts share an address`, 'Fine if they are wired to move together.', groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
-      add('note', (n) => `${s(n, 'symbol')} from your own theme`, 'The plan only has the number or name of the symbol, not its drawing. It shows here as one tile, so a larger symbol needs room. To see it, choose your SVG folder under Your symbols.', this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
+      add('warning', (n) => tr('check.deadEnd', { n }), tr('check.deadEnd.text'), of('bk').filter((i) => !this.hidden(i) && this.get(i, 'terminalstation') !== 'true' && this.deadEnd(i, map)));
+      add('warning', (n) => tr('check.trackAccessory', { n }), tr('check.trackAccessory.text'), of('tk').filter((i) => this.get(i, 'type') === 'accessory'));
+      add('note', (n) => tr('check.turnoutsTogether', { n }), tr('check.turnoutsTogether.text'), groups(this.live().map((e) => e.i).filter((i) => this.kind(i) === 'sw' || this.shape(i).motor), (i) => (zero(i, 'addr1', 'port1') ? null : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(this.get(i, k))).join('|')}`)));
+      add('note', (n) => tr('check.ownSymbols', { n }), tr('check.ownSymbols.text'), this.live().filter((e) => this.shape(e.i).custom).map((e) => e.i));
       return out;
     }
   }
 
   // ---------- properties ----------
+  // The names and help texts are in lang/: field.addr, field.addr.help, option.ori.west.
   const FIELDS = {
-    blockid: { label: 'Block ID', type: 'ref', help: 'Lights up red when this block or sensor is occupied' },
-    desc: { label: 'Description', type: 'text' },
-    text: { label: 'Text', type: 'text' },
-    iid: { label: 'Interface ID', type: 'text', help: 'The command station. Leave empty for the first one' },
-    bus: { label: 'Bus', type: 'int', help: 'For BiDiB, the node' },
-    addr: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
-    addr1: { label: 'Address', type: 'int', count: true, help: '0 means not used' },
-    port: { label: 'Port', type: 'int' },
-    port1: { label: 'Port', type: 'int' },
-    addr2: { label: 'Address 2', type: 'int', help: 'Second motor' },
-    port2: { label: 'Port 2', type: 'int', help: 'Second motor' },
-    inv: { label: 'Invert', type: 'bool' },
-    activelow: { label: 'Active low', type: 'bool' },
-    len: { label: 'Length', type: 'int' },
-    terminalstation: { label: 'Terminal station', type: 'bool', help: 'Dead-end track: trains leave in reverse' },
-    allowchgdir: { label: 'Allow change of direction', type: 'bool' },
-    electrified: { label: 'Electrified', type: 'bool' },
-    show: { label: 'Show on the plan', type: 'bool' },
-    bg: { label: 'Tile colour', type: 'colour' },
-    tknr: { label: 'Track number', type: 'int', count: true },
-    cx: { label: 'Width in tiles', type: 'int', min: 1 },
-    cy: { label: 'Height in tiles', type: 'int', min: 1 },
-    ori: { label: 'Facing', type: 'facing', options: { west: 'West', north: 'North', east: 'East', south: 'South' }, help: 'West is the normal position. Each element rotates on its own tile' },
-    accnr: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 10 is accessory-10' },
-    svgtype: { label: 'Symbol number', type: 'int', help: 'The number in the SVG name: 4 is button-4' },
-    type: { label: 'Signal type', type: 'choice', options: { light: 'Light', semaphore: 'Semaphore' } },
-    signal: { label: 'Signal kind', type: 'choice', options: { main: 'Main', distant: 'Distant', shunting: 'Shunting', blockstate: 'Block state' } },
-    symbolsize: { label: 'Size in tiles', type: 'int', min: 1 },
+    blockid: { type: 'ref' },
+    desc: { type: 'text' },
+    text: { type: 'text' },
+    iid: { type: 'text' },
+    bus: { type: 'int' },
+    addr: { type: 'int', count: true },
+    addr1: { type: 'int', count: true },
+    port: { type: 'int' },
+    port1: { type: 'int' },
+    addr2: { type: 'int' },
+    port2: { type: 'int' },
+    inv: { type: 'bool' },
+    activelow: { type: 'bool' },
+    len: { type: 'int' },
+    terminalstation: { type: 'bool' },
+    allowchgdir: { type: 'bool' },
+    electrified: { type: 'bool' },
+    show: { type: 'bool' },
+    bg: { type: 'colour' },
+    tknr: { type: 'int', count: true },
+    cx: { type: 'int', min: 1 },
+    cy: { type: 'int', min: 1 },
+    ori: { type: 'facing', options: ['west', 'north', 'east', 'south'] },
+    accnr: { type: 'int' },
+    svgtype: { type: 'int' },
+    type: { type: 'choice', options: ['light', 'semaphore'] },
+    signal: { type: 'choice', options: ['main', 'distant', 'shunting', 'blockstate'] },
+    symbolsize: { type: 'int', min: 1 },
   };
+  for (const [attr, f] of Object.entries(FIELDS)) {
+    const values = f.options;
+    Object.defineProperties(f, { label: { get: () => tr(`field.${attr}`) }, help: { get: () => (has(`field.${attr}.help`) ? tr(`field.${attr}.help`) : '') } });
+    if (values) Object.defineProperty(f, 'options', { get: () => Object.fromEntries(values.map((v) => [v, tr(`option.${attr}.${v}`)])) });
+  }
   const BY_KIND = {
     tk: ['blockid'],
     sw: ['blockid', 'desc', 'iid', 'bus', 'addr1', 'port1', 'inv', 'show'],
@@ -531,12 +538,12 @@ const Core = (() => {
     for (const [attr, { value, count }] of Object.entries(form)) {
       const { type, min = 0 } = FIELDS[attr], v = value.trim();
       if (type === 'colour') { changes.push(...plan.colourChanges(order, v).filter((c) => (plan.get(c.i, c.attr) ?? '0') !== c.value)); continue; }
-      if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) { errors[attr] = `Enter a whole number, ${min} or more.`; continue; }
-      if (type === 'ref' && v && !refs.has(v)) { errors[attr] = 'No block, sensor or output has this ID.'; continue; }
+      if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) { errors[attr] = tr('error.number', { min }); continue; }
+      if (type === 'ref' && v && !refs.has(v)) { errors[attr] = tr('error.noSuchId'); continue; }
       if (type === 'facing') {
         const turned = order.filter((i) => plan.ori(i) !== v), t = order.map((i) => { const { x, y } = plan.box(i); return { i, x, y, ...footprint(plan.shape(i), v) }; }), used = new Set(); let total = 0;
         for (const q of t) if (!plan.hidden(q.i) && plan.els[q.i].tag !== 'tx') for (let n = 0; n < q.w * q.h; n++) { used.add(`${plan.level(q.i)}:${q.x + (n % q.w)}:${q.y + Math.floor(n / q.w)}`); total++; }
-        if (turned.length && (plan.obstacles(t).blockers.length || used.size < total)) errors[attr] = 'There is no room to face this way. Move them apart first.';
+        if (turned.length && (plan.obstacles(t).blockers.length || used.size < total)) errors[attr] = tr('error.noRoomToFace');
         else turned.forEach((i) => changes.push({ i, attr, value: v }));
         continue;
       }

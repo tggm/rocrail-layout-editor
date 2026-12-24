@@ -20,72 +20,78 @@
 </head>
 <body>
 <header>
-  <h1>Layout editor</h1><span id="file"></span>
+  <h1 data-t="app.name"></h1><span id="file"><span id="file-name"></span><span id="file-state"></span></span>
   <div class="actions">
-    <button type="button" id="show-about">About</button>
-    <button type="button" id="show-news">Change log</button>
-    <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
-    <button type="button" id="show-changes" disabled>Changes (0)</button><button type="button" id="close">Close</button><button type="button" id="open">Open file</button>
-    <button type="button" id="download" class="primary" disabled>Download</button>
+    <div id="language" role="group" data-t-aria-label="top.language" hidden><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="de" lang="de" aria-label="Deutsch">DE</button></div>
+    <button type="button" id="show-about" data-t="top.about"></button>
+    <button type="button" id="show-news" data-t="top.news"></button>
+    <button type="button" id="undo" disabled data-t="top.undo"></button><button type="button" id="redo" disabled data-t="top.redo"></button>
+    <button type="button" id="show-changes" disabled></button><button type="button" id="close" data-t="top.close"></button><button type="button" id="open" data-t="top.open"></button>
+    <button type="button" id="download" class="primary" disabled data-t="top.download"></button>
   </div>
 </header>
 <div class="work">
-  <nav id="palette" aria-label="Pieces"></nav>
+  <nav id="palette" data-t-aria-label="area.pieces"></nav>
   <div class="middle">
-  <div id="levels" role="group" aria-label="Levels"><div id="level-tabs"></div><button type="button" id="level-new">+ New level</button><button type="button" id="level-rename">Rename</button><button type="button" id="level-delete">Delete</button></div>
+  <div id="levels" role="group" data-t-aria-label="area.levels"><div id="level-tabs"></div><button type="button" id="level-new" data-t="levels.new"></button><button type="button" id="level-rename" data-t="levels.rename"></button><button type="button" id="level-delete" data-t="levels.delete"></button></div>
   <main id="stage">
-    <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
+    <div id="canvas" tabindex="0" role="application" data-t-aria-label="area.plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
-    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><span id="lit-note" role="status" hidden></span><div id="colours" hidden></div></div>
+    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props" data-t="selection.properties"></button><button type="button" id="sel-rotate" data-t-title="selection.rotateTip" data-t="menu.rotate"></button><button type="button" id="sel-colour" data-t="selection.colour"></button><button type="button" id="sel-clear" data-t="selection.clear"></button><span id="lit-note" role="status" hidden></span><div id="colours" hidden></div></div>
     <div class="bar">
-      <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
-      <div><span class="has-tip"><button type="button" id="show-ids" aria-pressed="false" aria-describedby="tip-ids">Show IDs</button><span class="tip" role="tooltip" id="tip-ids">Writes the ID of every element on the plan. Key: I</span></span><span class="has-tip" id="track-ids-wrap" hidden><label><input type="checkbox" id="track-ids" aria-describedby="tip-track" checked>Track too</label><span class="tip" role="tooltip" id="tip-track">Also shows the IDs of track pieces. Clear it for a calmer plan.</span></span></div>
-      <div><span class="has-tip"><button type="button" id="light-up" aria-pressed="false" aria-describedby="tip-light">Light up Block ID</button><span class="tip" role="tooltip" id="tip-light">Select a block or sensor to light up every element that has it as Block ID. Or select a piece of track to see its section.</span></span></div>
-      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div></div>
+      <div><button type="button" class="sq" id="zoom-out" data-t-aria-label="bar.zoomOut">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" data-t-aria-label="bar.zoomIn">+</button><button type="button" id="fit" data-t="bar.fit"></button></div>
+      <div><span class="has-tip"><button type="button" id="show-ids" aria-pressed="false" aria-describedby="tip-ids" data-t="bar.ids"></button><span class="tip" role="tooltip" id="tip-ids" data-t="bar.ids.tip"></span></span><span class="has-tip" id="track-ids-wrap" hidden><label><input type="checkbox" id="track-ids" aria-describedby="tip-track" checked><span data-t="bar.track"></span></label><span class="tip" role="tooltip" id="tip-track" data-t="bar.track.tip"></span></span></div>
+      <div><span class="has-tip"><button type="button" id="light-up" aria-pressed="false" aria-describedby="tip-light" data-t="bar.light"></button><span class="tip" role="tooltip" id="tip-light" data-t="bar.light.tip"></span></span></div>
+      <div class="pad"><span data-t="bar.background"></span><div id="swatches"><button type="button" data-hex="#ffffff" data-t-aria-label="background.white"></button><button type="button" data-hex="#dfe4e0" data-t-aria-label="background.grey"></button><button type="button" data-hex="#c5d4c6" data-t-aria-label="background.green"></button><button type="button" data-hex="#2b3431" data-t-aria-label="background.slate"></button><button type="button" data-hex="#0f1413" data-t-aria-label="background.night"></button></div></div>
     </div>
     <div id="menu" role="menu" hidden></div>
-    <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
+    <div id="welcome"><div><h2 data-t="welcome.title"></h2><p data-t="welcome.text"></p><div class="row"><button type="button" id="open-first" class="primary" data-t="top.open"></button><button type="button" id="new-plan" data-t="welcome.new"></button><button type="button" id="example" data-t="welcome.example"></button></div><p><button type="button" class="link" id="about-first" data-t="welcome.about"></button></p></div></div>
   </main>
   </div>
-  <aside aria-label="Find and checks">
-    <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
-    <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
+  <aside data-t-aria-label="area.side">
+    <div id="finder" role="search"><h2><label for="find" data-t="find.title"></label></h2><input id="find" type="search" data-t-placeholder="find.hint" autocomplete="off" spellcheck="false"><label><span data-t="find.in"></span> <select id="find-in"><option value="" data-t="find.usual"></option><option value="id" data-t="field.id"></option><option value="blockid" data-t="field.blockid"></option><option value="addr" data-t="field.addr"></option><option value="desc" data-t="find.desc"></option><option value="all" data-t="find.all"></option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
+    <h2 data-t="checks.title"></h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden data-t="checks.none"></p><p class="muted last" data-t="checks.dot"></p></aside>
 </div>
-<footer id="legend" aria-label="Controls"></footer>
+<footer id="legend" data-t-aria-label="area.keys"></footer>
 <dialog id="properties" aria-labelledby="p-title"><form id="p-form" novalidate>
-  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
-  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
+  <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary data-t="props.raw"></summary><dl id="raw-list"></dl></details></div>
+  <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close data-t="dialog.cancel"></button><button type="submit" id="apply" class="primary" data-t="props.apply"></button></div></div>
 </form></dialog>
 <dialog id="level-name" aria-labelledby="l-title"><form id="l-form" novalidate>
-  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><div class="field"><label for="l-name">Name</label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
-  <div class="end"><div><button type="button" data-close>Cancel</button><button type="submit" id="l-ok" class="primary"></button></div></div>
+  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><div class="field"><label for="l-name" data-t="levels.name"></label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.cancel"></button><button type="submit" id="l-ok" class="primary"></button></div></div>
 </form></dialog>
 <dialog id="changes" aria-labelledby="c-title"><div class="in">
-  <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><p id="c-empty">You have not changed anything yet.</p><table id="c-table"><thead><tr><th scope="col">Element</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="c-body"></tbody></table></div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="top"><div><h2 id="c-title" data-t="changes.title"></h2><p data-t="changes.rest"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><p id="c-empty" data-t="changes.none"></p><table id="c-table"><thead><tr><th scope="col" data-t="changes.element"></th><th scope="col" data-t="changes.property"></th><th scope="col" data-t="changes.before"></th><th scope="col" data-t="changes.after"></th></tr></thead><tbody id="c-body"></tbody></table></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version /*VERSION*/</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="a-title" data-t="app.name"></h2><p data-t="about.version" data-v="/*VERSION*/"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll">
-    <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
-    <h3>Support</h3>
-    <p>If it saves you time, you can buy me a coffee.</p>
-    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p data-t="about.intro"></p>
+    <h3 data-t="about.support"></h3>
+    <p data-t="about.coffeeText"></p>
+    <p><a class="coffee" href="https://buymeacoffee.com/tggm" target="_blank" rel="noopener noreferrer" data-t="about.coffee"></a></p>
     <p>ETH / ERC20</p>
-    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth">Copy</button></div>
-    <h3>Licence</h3>
-    <p>Copyright (C) 2026 Tiago Matias and contributors. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a>, version 3 or later. It comes with no warranty. If you share a changed version, share its source too.</p>
-    <p>The symbols are redrawn after the ones in Rocrail's open source release of December 2014, Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, under the GNU GPL, version 2 or later. They were changed for this editor in 2026.</p>
-    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
+    <div class="eth"><code id="eth">0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446</code><button type="button" id="copy-eth" data-t="about.copy"></button></div>
+    <h3 data-t="about.licence"></h3>
+    <p data-t="about.licenceText"><a data-slot="gpl" href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL</a></p>
+    <p data-t="about.symbols"></p>
+    <p><a href="https://github.com/tggm/rocrail-layout-editor" target="_blank" rel="noopener noreferrer" data-t="about.source"></a></p>
   </div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version /*VERSION*/</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll">
+  <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="/*VERSION*/"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll" lang="en">
+    <h3>0.4.0</h3>
+    <ul>
+      <li>New: the editor is also in German. It follows the language of your browser. The EN / DE buttons at the top change it at any time, and your choice is remembered.</li>
+      <li>Fixed: the plan no longer jumps down at the first change in a window about 1280 pixels wide. The note "not downloaded yet" is now below the file name.</li>
+    </ul>
     <h3>0.3.1</h3>
     <ul>
       <li>New: turn on Light up Block ID, below the plan, and select a block or sensor. It lights up in yellow together with every element that has it as Block ID. The number of elements is shown, also those on other levels.</li>
@@ -111,12 +117,12 @@
     <h3>0.1.0</h3>
     <ul><li>First public version.</li></ul>
   </div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="unknown" aria-labelledby="u-title"><div class="in">
-  <div class="top"><div><h2 id="u-title">This plan was not opened</h2><p><span id="u-name"></span> has elements that this editor does not know. It stops here so that nothing is drawn wrong or damaged. Your file was not changed.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
-  <div class="scroll"><table><thead><tr><th scope="col">Element</th><th scope="col">ID</th><th scope="col">Position</th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
-  <div class="end"><div><button type="button" data-close>Close</button></div></div>
+  <div class="top"><div><h2 id="u-title" data-t="unknown.title"></h2><p id="u-text"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="scroll"><table><thead><tr><th scope="col" data-t="changes.element"></th><th scope="col" data-t="field.id"></th><th scope="col" data-t="unknown.positionTitle"></th></tr></thead><tbody id="u-body"></tbody></table><p id="u-more" hidden></p></div>
+  <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
 <div id="toast" role="status" hidden></div>

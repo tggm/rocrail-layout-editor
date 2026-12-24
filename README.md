@@ -47,6 +47,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.
 - 🟡 **Light up Block ID:** select a block or sensor to see every element that has it as Block ID, or a piece of track to see the rest of its section.
+- 🌍 **English and German:** the editor follows the language of your browser, and **EN / DE** at the top changes it. Is a German word wrong? Please open an issue.
 - 🔍 **Find:** search by ID, Block ID, address or text, and show the IDs on the plan.
 - ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps, routes that use something that does not exist, and more.
 - 🖼️ **Your own symbols:** choose the folder with your SVG files to see them on the plan.
@@ -106,7 +107,7 @@ To test with plans of your own, put them in a folder `docs/samples` next to the 
 
 | Path | What it has |
 |---|---|
-| `src` | `core.js` reads, checks and edits plans. `ui.js` is the interface. `example-station.xml` is the example plan |
+| `src` | `core.js` reads, checks and edits plans. `ui.js` is the interface. `lang` has every text in English and German. `example-station.xml` is the example plan |
 | `dist` | The built page |
 | `test` | Tests, and the scripts that write the example and a plan with every type |
 
@@ -116,7 +117,7 @@ GPL-3.0-or-later. See `LICENSE`. If you share a changed version, you must share 
 
 ### Credits
 
-The symbols are redrawn after the ones in Rocrail's open source release of December 2014, and much of what this editor knows about the file format comes from its source code. Rocrail is Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, and that release is under the GNU GPL, version 2 or later. The drawings were changed for this editor in 2026. No files from Rocrail are included, and nothing was taken from later versions except names and sizes of symbols.
+The symbols are redrawn after the ones in Rocrail's open source release of December 2014, and much of what this editor knows about the file format comes from its source code. Rocrail is Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, and that release is under the GNU GPL, version 2 or later. The drawings were changed for this editor in 2026. No files from Rocrail are included, and nothing was taken from later versions except names and sizes of symbols, and German terms.
 
 ## ☕ Support
 

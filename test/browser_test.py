@@ -1,5 +1,5 @@
 # Drives the built page in Chrome. Run with: python test/browser_test.py [folder for screenshots]
-import os, pathlib, re, sys, traceback
+import json, os, pathlib, re, sys, traceback
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
@@ -27,9 +27,9 @@ with sync_playwright() as p:
     page.click('#copy-eth'); page.wait_for_selector('#copy-eth:not(:text-is("Copy"))'); page.evaluate('getSelection().removeAllRanges()'); shot('1-about'); page.keyboard.press('Escape'); page.wait_for_selector('#about', state='hidden')
     page.click('#show-news'); assert 'version 0' in text('#news') and 'Route IDs' in text('#news') and '/*' not in text('#news'); shot('1-news'); page.keyboard.press('Escape'); page.wait_for_selector('#news', state='hidden')
     for f in [x for x in ('gbert-railroad.xml', 'microsrcp-raspberrypi.xml', 'all-elements.xml', 'all-types.xml', 'rocrail-2014-demo.xml') if os.path.exists(os.path.join(PLANS, x))]:
-        page.set_input_files('#picker', os.path.join(PLANS, f)); page.wait_for_selector(f'#file:text-is("{f}")'); assert save() == raw(f), f; shot('2-' + f[:5])
+        page.set_input_files('#picker', os.path.join(PLANS, f)); page.wait_for_selector(f'#file-name:text-is("{f}")'); assert save() == raw(f), f; shot('2-' + f[:5])
     page.set_input_files('#picker', os.path.join(ROOT, 'README.md')); page.wait_for_selector('#toast.bad'); assert 'could not be opened' in text('#toast')
-    page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file:text-is("example-station.xml")')
+    page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file-name:text-is("example-station.xml")')
     x0, y0 = mid('Track tk', 0); z = page.locator('#layer').get_attribute('transform')
     # marquee over the junction
     ax, ay = mid('Turnout sw1'); bx, by = mid('Turnout sw4'); w = mid('Sensor fbSwitches')[0] - ax
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     page.keyboard.press('f'); page.click('#swatches button[aria-label=Slate]'); page.mouse.click(*mid('Block bkStationWest1')); shot('9-dark'); page.keyboard.press('Enter'); page.click('#raw summary'); shot('10-single'); page.keyboard.press('Escape')
     page.click('#swatches button[aria-label=Grey]'); page.set_viewport_size({'width': 800, 'height': 900}); page.click('#fit'); shot('11-narrow')
     # building
-    page.set_viewport_size({'width': 1440, 'height': 900}); page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file:text-is("example-station.xml")')
+    page.set_viewport_size({'width': 1440, 'height': 900}); page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', EXAMPLE); page.wait_for_selector('#file-name:text-is("example-station.xml")')
     k = mid('Sensor fbWest1')[0] - mid('Sensor fbEast1')[0]; k /= 25; ex, ey = mid('Sensor fbEast1'); ey -= top(); at = lambda c, r: (ex + (c - 1) * k, top() + ey + (r - 3) * k); n0 = page.locator('#layer .el').count(); tool = lambda n: page.click(f'#palette .tools button:has(span:text-is("{n}"))')
     tool('Straight'); assert 'lay a line' in text('#legend'); page.mouse.move(*at(3, 9)); page.mouse.down(); page.mouse.move(*at(9, 9.2), steps=4); shot('12-line'); page.mouse.up(); assert page.locator('#layer .el').count() == n0 + 7
     page.click('#palette .tools >> nth=1 >> button >> nth=0'); page.mouse.move(*at(5, 9)); page.mouse.click(*at(5, 9)); assert page.locator('#layer .el').count() == n0 + 7, 'a turnout replaces plain track'
@@ -77,7 +77,7 @@ with sync_playwright() as p:
     page.reload(); page.click('#new-plan'); tool('Straight'); page.mouse.move(600, 300); page.mouse.down(); page.mouse.move(600, 560, steps=4); page.mouse.up(); out = save(); assert out.count(b'<tk ') > 3 and out.count(b'ori="north"') == out.count(b'<tk '), out; shot('17-new')
     import tempfile; mix = os.path.join(tempfile.mkdtemp(), 'mix.xml'); open(mix, 'w').write('<plan><swlist><sw id="sw35" type="accessory" accnr="54" x="2" y="2"/><sw id="sw39" type="left" road="true" x="8" y="2"/></swlist><declist><dec id="dec1" x="12" y="6"/></declist></plan>')
     # accessories, road and decoders: turning, facing, road, and the stop on unknown elements
-    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', mix); page.wait_for_selector('#file:text-is("mix.xml")'); assert save() == open(mix, 'rb').read()
+    page.once('dialog', lambda d: d.accept()); page.set_input_files('#picker', mix); page.wait_for_selector('#file-name:text-is("mix.xml")'); assert save() == open(mix, 'rb').read()
     size = lambda t: (lambda q: round(q['width'] / q['height'], 1))(page.locator('g.el', has=page.locator('title', has_text=t)).first.locator('.hit').bounding_box())
     assert size('Accessory sw35') == 1.5; page.mouse.click(*mid('Accessory sw35')); page.click('#sel-rotate'); assert size('Accessory sw35') == 0.7, size('Accessory sw35'); page.keyboard.press('Shift+R'); assert size('Accessory sw35') == 1.5; shot('23-all')
     page.mouse.click(*mid('Road turnout sw39')); page.keyboard.press('Enter'); page.select_option('#f-ori', 'south'); page.click('#apply'); assert b'id="sw39"' in save(); page.keyboard.press('Control+z')
@@ -88,15 +88,15 @@ with sync_playwright() as p:
     own = tempfile.mkdtemp(); os.mkdir(os.path.join(own, 'mine')); put = lambda n, t: open(os.path.join(own, 'mine', n), 'w').write(t)
     put('accessory-60-off.svg', '<svg width="100%" viewBox="0 0 160 64" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="64" fill="#c00"/></svg>'); put('accessory-60-on.svg', '<svg viewBox="0 0 32 32"/>'); put('button-9-off.svg', '<svg width="64" height="32"><circle cx="32" cy="16" r="14" fill="#080"/><script>document.title="bad"</script></svg>'); put('accessory-61-off.svg', 'not svg'); put('notes.txt', 'x')
     plan9 = os.path.join(own, 'own.xml'); open(plan9, 'w').write('<plan><swlist><sw id="sw1" type="accessory" accnr="60" x="1" y="1"/><sw id="sw2" type="accessory" accnr="60" x="8" y="1" ori="south"/></swlist><colist><co id="co1" svgtype="9" x="1" y="5"/></colist></plan>')
-    page.set_input_files('#picker', plan9); page.wait_for_selector('#file:text-is("own.xml")'); assert '3 symbols from your own theme' in text('#checks') and size('Accessory sw1') == 1
+    page.set_input_files('#picker', plan9); page.wait_for_selector('#file-name:text-is("own.xml")'); assert '3 symbols from your own theme' in text('#checks') and size('Accessory sw1') == 1
     page.click('#own summary'); page.set_input_files('#folder', os.path.join(own, 'mine')); page.wait_for_selector('#toast:has-text("2 symbols loaded, 1 could not be read")'); assert 'own theme' not in text('#checks') and size('Accessory sw1') == 2.5 and size('Accessory sw2') == 0.4; page.wait_for_timeout(200); shot('26-own')
-    assert page.locator('#own .tools button').count() == 2 and page.title() != 'bad'; page.reload(); page.set_input_files('#picker', plan9); page.wait_for_selector('#file:text-is("own.xml")'); assert size('Accessory sw1') == 2.5; assert save() == open(plan9, 'rb').read()
+    assert page.locator('#own .tools button').count() == 2 and page.title() != 'bad'; page.reload(); page.set_input_files('#picker', plan9); page.wait_for_selector('#file-name:text-is("own.xml")'); assert size('Accessory sw1') == 2.5; assert save() == open(plan9, 'rb').read()
     page.click('#own summary'); page.click('#own-remove'); assert size('Accessory sw1') == 1 and 'own theme' in text('#checks')
     page.click('#palette summary:has-text("Road")'); page.click('#palette details:has(summary:text-is("Road")) button >> nth=0'); shot('25-road'); page.keyboard.press('Escape')
     # Close empties the editor and returns to the welcome screen, where the start options still work
     page.mouse.click(*mid('Accessory sw1')); page.keyboard.press('r'); assert int(text('#show-changes').split('(')[1][:-1]) >= 1; page.keyboard.press('Control+z')
     page.click('#close'); page.wait_for_selector('#welcome', state='visible'); assert text('#file') == '' and page.is_disabled('#download') and page.is_disabled('#show-changes') and page.is_hidden('#close')
-    page.click('#new-plan'); page.wait_for_selector('#file:text-is("plan.xml")'); assert page.is_hidden('#welcome')
+    page.click('#new-plan'); page.wait_for_selector('#file-name:text-is("plan.xml")'); assert page.is_hidden('#welcome')
     # a new page, because some dialog handlers above are still waiting
     q = b.new_page(); q.on('pageerror', lambda e: errors.append(str(e))); q.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); q.click('#example')
     # a crossing with an address is drawn as a double slip, and as a plain crossing again without it
@@ -123,7 +123,7 @@ with sync_playwright() as p:
     # deleting a turnout that a route uses asks first, then Checks lists the route until it is undone
     r = b.new_page(viewport={'width': 1440, 'height': 900}); r.on('pageerror', lambda e: errors.append(str(e))); r.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
     r.set_input_files('#picker', {'name': 'routes.xml', 'mimeType': 'text/xml', 'buffer': b'<plan><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="10" y="1"/></bklist><swlist><sw id="w1" type="left" addr1="1" x="7" y="1"/></swlist><stlist><st id="[b1-]-[b2+]" bka="b1" bkb="b2"><swcmd id="w1" cmd="turnout"/></st></stlist></plan>'})
-    r.wait_for_selector('#file:text-is("routes.xml")'); row = r.locator('#checks li', has_text='1 route uses something that does not exist'); asked = []; assert row.count() == 0
+    r.wait_for_selector('#file-name:text-is("routes.xml")'); row = r.locator('#checks li', has_text='1 route uses something that does not exist'); asked = []; assert row.count() == 0
     h = r.locator('g.el', has=r.locator('title', has_text='w1')).locator('.hit').bounding_box(); r.mouse.click(h['x'] + h['width'] / 2, h['y'] + h['height'] / 2)
     r.once('dialog', lambda d: (asked.append(d.message), d.accept())); r.keyboard.press('Delete'); row.wait_for(); assert 'Delete anyway?' in asked[0]
     assert '[b1-]-[b2+]: w1' in row.inner_text() and row.locator('button').count() == 0, 'nothing to select'; SHOTS and r.screenshot(path=os.path.join(SHOTS, '32-routes.png'))
@@ -147,7 +147,7 @@ with sync_playwright() as p:
     # light up Block ID: both ways, other levels, every background, and the choice is remembered
     u = b.new_page(viewport={'width': 1280, 'height': 800}); u.set_default_timeout(8000); u.on('pageerror', lambda e: errors.append(str(e))); u.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
     u.set_input_files('#picker', {'name': 'lit.xml', 'mimeType': 'text/xml', 'buffer': b'<plan><zlevel title="Main"/><zlevel title="Yard" z="1"/><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="1" y="3"/></bklist><fblist><fb id="f1" x="5" y="1" blockid="b1"/></fblist><tklist><tk id="t1" x="6" y="1" blockid="f1"/><tk id="t2" x="7" y="1" blockid="f1" bgred="255" bggreen="133" bgblue="119"/><tk id="t3" x="8" y="1"/><tk id="t4" x="1" y="1" z="1" blockid="f1"/></tklist><swlist><sw id="w1" type="left" addr1="1" x="9" y="1" blockid="f1"/></swlist><colist><co id="c1" x="6" y="3" blockid="f1"/></colist></plan>'})
-    u.wait_for_selector('#file:text-is("lit.xml")'); node = lambda i: u.locator('g.el', has=u.locator('title', has_text=re.compile(rf'^\w+ {i}\b')))
+    u.wait_for_selector('#file-name:text-is("lit.xml")'); node = lambda i: u.locator('g.el', has=u.locator('title', has_text=re.compile(rf'^\w+ {i}\b')))
     def pick(i): h = node(i).locator('.hit').bounding_box(); u.mouse.click(h['x'] + h['width'] / 2, h['y'] + h['height'] / 2)
     lit = lambda: u.locator('#layer .lit').count(); note = lambda: u.inner_text('#lit-note')
     pick('f1'); assert lit() == 0 and u.is_hidden('#lit-note'); u.click('#light-up'); assert lit() == 5 and u.locator('.glow').count() == 1 and u.locator('.lit-box').count() == 1 and note() == '5 elements have Block ID f1, 1 on Yard', note()
@@ -172,4 +172,41 @@ with sync_playwright() as p:
     u.keyboard.press('Escape'); assert u.is_hidden('#tip-light'); u.click('#show-ids'); u.mouse.move(600, 400); u.keyboard.press('i'); u.wait_for_timeout(400); assert u.is_hidden('#tip-ids')
     # a background from an older version that is no longer offered falls back to grey
     u.evaluate("localStorage.setItem('layout-editor-bg', '#123456')"); u.reload(); assert u.get_attribute('#light-up', 'aria-pressed') == 'true' and u.get_attribute('#swatches button[aria-label=Grey]', 'aria-pressed') == 'true'; u.close()
+    # languages. Until German is complete there is no switch. A stand-in for German marks every text, so that a text outside lang/ shows up
+    html = open(os.path.join(ROOT, 'dist', 'layout-editor.html'), encoding='utf-8').read(); line = re.search(r'const TEXTS = (.*);\n', html); texts = json.loads(line.group(1)); full = lambda v: v != '' if isinstance(v, str) else bool(v['one'] and v['other']); ready = all(full(v) for v in texts['de'].values())
+    v = b.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); assert v.is_visible('#language') == ready; v.close()
+    # the real German at 1280 px: the top bar stays on one row, and no word in the palette breaks without a hyphen
+    if ready:
+        ctx = b.new_context(locale='de-DE', viewport={'width': 1280, 'height': 800}); v = ctx.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); v.click('#example'); assert v.locator('header').bounding_box()['height'] < 80
+        broken = v.evaluate('''() => { const out = []; document.querySelectorAll('#palette details').forEach(d => { d.open = true; });
+          const walk = document.createTreeWalker(document.querySelector('#palette'), NodeFilter.SHOW_TEXT);
+          while (walk.nextNode()) { const n = walk.currentNode; if (n.parentElement.closest('svg')) continue;
+            for (const m of n.data.matchAll(/[^\\s\\u00ad-]+/g)) { const top = at => { const r = document.createRange(); r.setStart(n, at); r.setEnd(n, at + 1); return Math.round([...r.getClientRects()].pop()?.top ?? 0); }; if (top(m.index) !== top(m.index + m[0].length - 1)) out.push(n.data); } }
+          return out; }'''); assert not broken, broken; ctx.close()
+    mark = lambda s: '⟦' + s + 'ä' * round(len(s) * .3) + '⟧'; texts['de'] = {k: mark(s) if isinstance(s, str) else {f: mark(x) for f, x in s.items()} for k, s in texts['en'].items()}
+    trial = os.path.join(own, 'trial.html'); open(trial, 'w', encoding='utf-8').write(html[:line.start(1)] + json.dumps(texts).replace('<', '\\u003c') + html[line.end(1):])
+    # Texts without a mark: what is visible outside the drawing, except names, numbers, IDs and the change log
+    UNMARKED = '''() => { const out = [], all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let open = 0;
+      const names = /^([A-Z]|EN|DE|GNU GPL|ETH \\/ ERC20|0x\\w+|[-+−×✕0-9 %.,:#()]*|.*\\.xml)$/;
+      while (all.nextNode()) { const n = all.currentNode, p = n.parentElement, s = n.textContent; if (p.closest('script, style, svg, [lang=en], #level-tabs, .choices strong, #find-list strong, #raw-list, #sel-title, #p-title, td:first-child, #c-body td:nth-child(n+3), dt, dd') || !p.checkVisibility()) continue; const box = p.closest('p, button, label, span, h1, h2, h3, li, td, th, option, summary') || p; if (!names.test(s.trim()) && !box.textContent.includes('⟦')) out.push(s.trim()); }
+      for (const n of document.querySelectorAll('[title], [aria-label], [placeholder]')) for (const a of ['title', 'aria-label', 'placeholder']) { const s = n.getAttribute(a); if (s && !s.includes('⟦') && !n.closest('#language, #level-tabs, #file')) out.push(a + ': ' + s); }
+      return out; }'''
+    ctx = b.new_context(locale='de-DE', viewport={'width': 1440, 'height': 900}, accept_downloads=True); g = ctx.new_page(); g.set_default_timeout(8000); g.on('pageerror', lambda e: errors.append(str(e))); g.goto(pathlib.Path(trial).as_uri())
+    clean = lambda where: (lambda left: (_ for _ in ()).throw(AssertionError((where, left))) if left else None)(g.evaluate(UNMARKED)); de = lambda: g.get_attribute('html', 'lang') == 'de'
+    assert de() and g.is_visible('#language'), 'a German browser starts in German'; clean('welcome'); g.click('#about-first'); clean('about'); assert g.locator('#about a[href*=gpl]').inner_text() == 'GNU GPL' and '{' not in g.inner_text('#about'); SHOTS and g.screenshot(path=os.path.join(SHOTS, '50-about.png')); g.keyboard.press('Escape'); g.click('#show-news'); clean('change log'); g.keyboard.press('Escape')
+    g.click('#example'); g.wait_for_selector('#layer .el'); clean('plan'); SHOTS and g.screenshot(path=os.path.join(SHOTS, '51-plan.png'))
+    def element(i): r = g.locator('g.el', has=g.locator('title', has_text=re.compile(rf' {i}\b'))).first.locator('.hit').bounding_box(); return r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+    for i in ('bkStationWest1', 'fbSwitches', 'sw1', 'x1'): g.mouse.click(*element(i)); clean(i); g.keyboard.press('Enter'); clean('properties of ' + i); g.keyboard.press('Escape')
+    g.mouse.click(*element('sw1'), button='right'); clean('menu'); g.keyboard.press('Escape'); g.click('#light-up'); clean('light up'); g.keyboard.press('Control+a'); clean('all'); g.keyboard.press('Enter'); clean('mass edit'); SHOTS and g.screenshot(path=os.path.join(SHOTS, '52-mass.png')); g.keyboard.press('Escape'); g.click('#sel-colour'); clean('colours'); g.click('#sel-colour')
+    g.fill('#find', 'st'); clean('find'); g.fill('#find', ''); g.click('#level-new'); clean('new level'); assert g.input_value('#l-name') == 'Level 1', 'a name that goes into the file is not translated'; g.keyboard.press('Escape'); g.click('#level-delete'); clean('toast')
+    # switching keeps the plan, the selection and the undo history, and the language does not change the file
+    def edit(): g.keyboard.press('Escape'); g.mouse.click(*element('bkStationWest1')); g.keyboard.press('Enter'); g.fill('#f-desc', 'Gleis 1'); g.click('#apply')
+    def save_g():
+        with g.expect_download() as d: g.click('#download')
+        return open(d.value.path(), 'rb').read()
+    edit(); g.click('#show-changes'); clean('changes'); g.keyboard.press('Escape'); title = g.inner_text('#sel-title'); g.click('#language button[data-lang=en]'); assert not de() and g.inner_text('#sel-title') == title and g.is_enabled('#undo') and g.inner_text('#undo') == 'Undo' and '⟦' not in g.inner_text('body') and 'not downloaded' in g.inner_text('#file')
+    first = save_g(); g.keyboard.press('Control+z'); assert save_g() == raw('example-station.xml'); edit(); assert save_g() == first; g.click('#language button[data-lang=de]'); g.keyboard.press('Control+z'); assert de() and save_g() == raw('example-station.xml'); edit(); assert save_g() == first, 'the same bytes in both languages'
+    g.reload(); assert de(), 'the choice is remembered'; g.click('#language button[data-lang=en]'); g.reload(); assert not de() and g.is_visible('#welcome'); g.click('#show-about'); assert 'Version 0' in g.inner_text('#about'); ctx.close()
+    # the top bar keeps its height when the plan changes
+    v = b.new_page(viewport={'width': 1280, 'height': 800}); v.goto(pathlib.Path(trial).as_uri()); v.click('#example'); h = v.locator('header').bounding_box()['height']; v.click('#level-new'); v.click('#l-ok'); assert 'not downloaded' in v.inner_text('#file') and v.locator('header').bounding_box()['height'] == h, h; SHOTS and v.screenshot(path=os.path.join(SHOTS, '53-header.png')); v.close()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'); assert not errors, errors; print('browser test ok'); b.close()

@@ -1,5 +1,15 @@
 # Change log
 
+## 0.4.0
+
+### Added
+
+- The editor is also in **German**. It follows the language of your browser. The **EN / DE** buttons at the top change it at any time, and your choice is remembered.
+
+### Fixed
+
+- The plan no longer jumps down at the first change in a window about 1280 pixels wide. The note "not downloaded yet" is now below the file name.
+
 ## 0.3.1
 
 ### Added
