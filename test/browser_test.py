@@ -1,5 +1,5 @@
 # Drives the built page in Chrome. Run with: python test/browser_test.py [folder for screenshots]
-import os, pathlib, sys, traceback
+import os, pathlib, re, sys, traceback
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
@@ -144,4 +144,32 @@ with sync_playwright() as p:
     v.keyboard.press('Control+z'); assert tabs.count() == 2; v.keyboard.press('Control+z'); assert tabs.count() == 1 and now() == 'Level 0'
     for i in range(9): v.click('#level-new'); v.fill('#l-name', f'A level with a long name {i}'); v.click('#l-ok'); v.wait_for_selector('#level-name', state='hidden')
     v.click('#level-new'); assert 'ten levels' in v.inner_text('#toast'); v.set_viewport_size({'width': 1000, 'height': 800}); assert v.evaluate('document.documentElement.scrollWidth <= innerWidth'); SHOTS and v.screenshot(path=os.path.join(SHOTS, '35-many-levels.png')); v.close()
+    # light up Block ID: both ways, other levels, every background, and the choice is remembered
+    u = b.new_page(viewport={'width': 1280, 'height': 800}); u.set_default_timeout(8000); u.on('pageerror', lambda e: errors.append(str(e))); u.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
+    u.set_input_files('#picker', {'name': 'lit.xml', 'mimeType': 'text/xml', 'buffer': b'<plan><zlevel title="Main"/><zlevel title="Yard" z="1"/><bklist><bk id="b1" x="1" y="1"/><bk id="b2" x="1" y="3"/></bklist><fblist><fb id="f1" x="5" y="1" blockid="b1"/></fblist><tklist><tk id="t1" x="6" y="1" blockid="f1"/><tk id="t2" x="7" y="1" blockid="f1" bgred="255" bggreen="133" bgblue="119"/><tk id="t3" x="8" y="1"/><tk id="t4" x="1" y="1" z="1" blockid="f1"/></tklist><swlist><sw id="w1" type="left" addr1="1" x="9" y="1" blockid="f1"/></swlist><colist><co id="c1" x="6" y="3" blockid="f1"/></colist></plan>'})
+    u.wait_for_selector('#file:text-is("lit.xml")'); node = lambda i: u.locator('g.el', has=u.locator('title', has_text=re.compile(rf'^\w+ {i}\b')))
+    def pick(i): h = node(i).locator('.hit').bounding_box(); u.mouse.click(h['x'] + h['width'] / 2, h['y'] + h['height'] / 2)
+    lit = lambda: u.locator('#layer .lit').count(); note = lambda: u.inner_text('#lit-note')
+    pick('f1'); assert lit() == 0 and u.is_hidden('#lit-note'); u.click('#light-up'); assert lit() == 5 and u.locator('.glow').count() == 1 and u.locator('.lit-box').count() == 1 and note() == '5 elements have Block ID f1, 1 on Yard', note()
+    for c, t in (('#show-ids', '#tip-ids'), ('#light-up', '#tip-light')): u.hover(c); u.wait_for_selector(t, state='visible')
+    SHOTS and u.screenshot(path=os.path.join(SHOTS, '38-tip.png')); u.click('#show-ids'); u.hover('#track-ids'); u.wait_for_selector('#tip-track', state='visible'); assert u.is_hidden('#tip-light'); SHOTS and u.screenshot(path=os.path.join(SHOTS, '39-tip-track.png')); u.click('#show-ids')
+    for name in ('White', 'Grey', 'Night'): u.click(f'#swatches button[aria-label={name}]'); SHOTS and u.screenshot(path=os.path.join(SHOTS, f'36-lit-{name}.png'))
+    pick('t1'); assert lit() == 5 and u.locator('.owner').count() == 1 and u.locator('.glow').count() == 2; u.click('#zoom-out'); u.click('#zoom-out'); u.click('#zoom-out'); u.click('#zoom-out'); u.click('#zoom-out'); SHOTS and u.screenshot(path=os.path.join(SHOTS, '37-lit-track.png'))
+    pick('b1'); assert lit() == 2 and note() == '1 element has Block ID b1'; pick('b2'); assert lit() == 0 and note() == 'No element has Block ID b2'; pick('t3'); assert note() == 'This element has no Block ID'
+    u.click('#level-tabs button >> nth=1'); pick('t4'); assert lit() == 1 and 'Sensor f1 is on Main' in note() and '4 on Main' in note(), note(); u.keyboard.press('Escape'); assert lit() == 0 and u.locator('.glow').count() == 0 and u.inner_text('#show-changes') == 'Changes (0)' and u.is_disabled('#undo')
+    # delete, undo and move while lit
+    u.click('#level-tabs button >> nth=0'); pick('f1'); u.keyboard.down('Shift'); pick('t2'); u.keyboard.up('Shift'); pick('t2'); u.once('dialog', lambda d: d.accept()); u.keyboard.press('Delete'); pick('f1'); assert lit() == 4; u.keyboard.press('Control+z'); assert lit() == 5
+    pick('c1'); u.keyboard.press('ArrowDown'); assert lit() == 5 and u.locator('.owner').count() == 1; u.keyboard.press('Control+z'); assert u.inner_text('#show-changes') == 'Changes (0)'
+    # Find does not leave the element under the selection panel
+    u.keyboard.press('Escape'); box = lambda s: u.locator(s).bounding_box(); y0 = node('b1').locator('.hit').bounding_box()['y'] - box('#canvas')['y']; u.mouse.move(600, 500); u.mouse.down(button='middle'); u.mouse.move(600, 500 + 74 - y0, steps=3); u.mouse.up(button='middle')
+    u.fill('#find', 'b1'); u.press('#find', 'Enter'); e, s = node('b1').locator('.hit').bounding_box(), box('#selection'); assert u.inner_text('#sel-title') == 'b1' and e['y'] >= s['y'] + s['height'], (e, s)
+    # tooltips stay inside the plan area at every width, Esc hides them, and a click does not leave one open
+    u.click('#show-ids')
+    for w in (800, 850, 900, 950, 1000, 1100, 1180, 1280):
+        u.set_viewport_size({'width': w, 'height': 800})
+        for c, t in (('#show-ids', '#tip-ids'), ('#track-ids', '#tip-track'), ('#light-up', '#tip-light')): u.hover(c); u.wait_for_selector(t, state='visible'); s, g = box(t), box('#stage'); assert s['x'] >= g['x'] and s['x'] + s['width'] <= g['x'] + g['width'], (w, t, s, g)
+        if w == 900 and SHOTS: u.screenshot(path=os.path.join(SHOTS, '40-tip-900.png'))
+    u.keyboard.press('Escape'); assert u.is_hidden('#tip-light'); u.click('#show-ids'); u.mouse.move(600, 400); u.keyboard.press('i'); u.wait_for_timeout(400); assert u.is_hidden('#tip-ids')
+    # a background from an older version that is no longer offered falls back to grey
+    u.evaluate("localStorage.setItem('layout-editor-bg', '#123456')"); u.reload(); assert u.get_attribute('#light-up', 'aria-pressed') == 'true' and u.get_attribute('#swatches button[aria-label=Grey]', 'aria-pressed') == 'true'; u.close()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'); assert not errors, errors; print('browser test ok'); b.close()

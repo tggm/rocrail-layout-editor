@@ -106,6 +106,8 @@ const Core = (() => {
   const CLOCKWISE = { west: 'south', south: 'east', east: 'north', north: 'west' };
   const ANTICLOCKWISE = { west: 'north', north: 'east', east: 'south', south: 'west' };
   const PREFIX = { seltab: 'st' };
+  // Elements whose ID a Block ID may name.
+  const REFERENCED = ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'];
   const BG = ['bgred', 'bggreen', 'bgblue'];
 
   // ---------- plan ----------
@@ -337,6 +339,17 @@ const Core = (() => {
       return this.uses.filter((u) => u.owner !== i && !(u.owner !== undefined && this.els[u.owner].gone) && !(u.name === 'blockid' && DRAWN.has(u.tag)) && u.name !== 'routeids' && !(numeric && !/(^id|ids?|^bk[abc]|signal|block)$/.test(u.name)) && token.test(u.value)).length;
     }
     blockIdUsers(i) { const id = this.id(i); return id ? this.live().filter((e) => e.i !== i && this.get(e.i, 'blockid') === id).map((e) => e.i) : []; }
+    // What lights up with a selection: { ids, lit, owners }. A block or sensor lights up the elements that have it as Block ID.
+    // Any other element, or a sensor that nothing points to, stands for its own Block ID. owners are the blocks and sensors with those IDs. Links are not followed further.
+    lightUp(els) {
+      const live = this.live(), used = new Set(live.map((e) => this.get(e.i, 'blockid')).filter(Boolean)), ids = new Set();
+      for (const i of els) {
+        const id = this.id(i), block = this.get(i, 'blockid'), target = REFERENCED.includes(this.els[i].tag) && id;
+        if (block && !(target && used.has(id))) ids.add(block); else if (target) ids.add(id);
+      }
+      const lit = live.filter((e) => ids.has(this.get(e.i, 'blockid'))).map((e) => e.i);
+      return { ids: [...ids], lit, owners: live.filter((e) => used.has(this.id(e.i)) && REFERENCED.includes(e.tag) && ids.has(this.id(e.i))).map((e) => e.i) };
+    }
     // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
     idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
@@ -396,7 +409,7 @@ const Core = (() => {
 
     // ---------- checks ----------
     // Elements whose ID a Block ID may point to.
-    references() { return this.live().filter((e) => ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'].includes(e.tag)).map((e) => ({ id: this.id(e.i), tag: e.tag })).filter((r) => r.id); }
+    references() { return this.live().filter((e) => REFERENCED.includes(e.tag)).map((e) => ({ id: this.id(e.i), tag: e.tag })).filter((r) => r.id); }
     cellMap() {
       const map = new Map();
       for (const { i, tag } of this.live()) { if (this.hidden(i) || tag === 'tx') continue; const z = this.level(i); for (const c of this.cells(i)) map.set(`${z}:${c.x}:${c.y}`, { i, sides: c.sides }); }

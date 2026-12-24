@@ -46,6 +46,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 - ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.
+- 🟡 **Light up Block ID:** select a block or sensor to see every element that has it as Block ID, or a piece of track to see the rest of its section.
 - 🔍 **Find:** search by ID, Block ID, address or text, and show the IDs on the plan.
 - ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps, routes that use something that does not exist, and more.
 - 🖼️ **Your own symbols:** choose the folder with your SVG files to see them on the plan.

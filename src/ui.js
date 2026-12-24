@@ -79,7 +79,7 @@
   const path = (ls, n) => ls.map((l) => LEG[l][n] || '').join('');
 
   // ---------- state ----------
-  let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [];
+  let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [], lighting = false, litShown = false;
   const canvas = $('canvas'), layer = $('layer');
   const visible = () => plan.live().filter((e) => plan.level(e.i) === level).map((e) => e.i);
 
@@ -87,13 +87,13 @@
   const isDark = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 < 120; };
   function setBackground(hex) {
     bg = hex; const dark = isDark(hex), set = (k, v) => document.documentElement.style.setProperty(k, v);
-    set('--plan-bg', hex); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-box', dark ? '#3a4541' : '#ffffff'); set('--plan-road', dark ? '#6f7a76' : '#b4bbb7'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); set('--plan-sel-fill', dark ? 'rgba(141,187,255,.24)' : 'rgba(11,87,194,.15)');
+    set('--plan-bg', hex); set('--plan-lit', dark ? '#5f6d67' : '#18201d'); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-box', dark ? '#3a4541' : '#ffffff'); set('--plan-road', dark ? '#6f7a76' : '#b4bbb7'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); set('--plan-sel-fill', dark ? 'rgba(141,187,255,.24)' : 'rgba(11,87,194,.15)');
     document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === hex)));
-    $('custom-bg').value = hex;
     try { localStorage.setItem('layout-editor-bg', hex); } catch (_) { /* not available */ }
   }
   function showIds(on) { canvas.classList.toggle('ids', on); $('show-ids').setAttribute('aria-pressed', String(on)); $('track-ids-wrap').hidden = !on; try { localStorage.setItem('layout-editor-ids', on ? '1' : ''); } catch (_) { /* not available */ } }
   function showTrackIds(on) { canvas.classList.toggle('no-track-ids', !on); $('track-ids').checked = on; try { localStorage.setItem('layout-editor-track-ids', on ? '1' : '0'); } catch (_) { /* not available */ } }
+  function showLit(on) { lighting = on; $('light-up').setAttribute('aria-pressed', String(on)); if (plan) paintSelection(); try { localStorage.setItem('layout-editor-light-up', on ? '1' : ''); } catch (_) { /* not available */ } }
   const toggleIds = () => showIds(!canvas.classList.contains('ids'));
   // What an element is, in words: "level crossing" reads better than "turnout" for accessories.
   const nameOf = (i) => { const k = plan.kind(i), s = plan.shape(i); return (s.road ? 'road ' : '') + (s.type === 'accessory' ? 'accessory' : s.type === 'traverser' ? s.type : NAMES[k][0]); };
@@ -109,7 +109,7 @@
   }
   function drawElement(i) {
     const { tag } = plan.els[i], b = plan.box(i), g = drawSymbol(tag, (a) => plan.get(i, a), plan.ori(i), b, plan.id(i)), tint = plan.colour(i);
-    if (tint) { const dark = isDark(tint), set = (k, v) => g.style.setProperty(k, v); g.classList.add('tinted'); g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` })); set('--plan-bg', tint); set('--plan-box', tint); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); }
+    if (tint) { const dark = isDark(tint), set = (k, v) => g.style.setProperty(k, v); g.classList.add('tinted'); g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` })); set('--plan-bg', tint); set('--plan-lit', dark ? '#5f6d67' : '#18201d'); set('--plan-box', tint); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); }
     if (plan.hidden(i)) g.classList.add('hidden');
     if (plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
     if (plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag)) g.append(...idLabel(plan.id(i), b.w * T, b.h * T, tag === 'tk'));
@@ -165,6 +165,24 @@
     const n = sel.size, kinds = byKind([...sel]);
     $('selection').hidden = !n;
     if (n) { const [f] = sel; $('sel-title').textContent = n === 1 ? plan.id(f) || 'No ID' : `${n} selected`; $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', '); }
+    paintLit();
+  }
+  // Shows which elements have the selected block or sensor as Block ID. Only on the screen: the plan does not change.
+  function paintLit() {
+    const on = lighting && sel.size > 0; $('lit-note').hidden = !on; if (!on && !litShown) return; litShown = on;
+    layer.querySelectorAll('.glow').forEach((n) => n.remove()); const { ids, lit, owners } = on ? plan.lightUp([...sel]) : { ids: [], lit: [], owners: [] }, shine = new Set([...lit, ...owners]), named = new Set(owners);
+    nodes.forEach((n, i) => {
+      const s = shine.has(i) && plan.shape(i), track = s && (n.querySelector('.road-fill') || (n.querySelector('.core[d*=M]') && ['tk', 'sw', 'fb', 'sg'].includes(plan.els[i].tag) && s.type !== 'accessory' && s.signal !== 'blockstate' && !s.custom)); n.classList.toggle('lit', shine.has(i)); n.classList.toggle('lit-box', shine.has(i) && !track); n.classList.toggle('owner', named.has(i) && !sel.has(i));
+      // Pieces without a line inside, and the block or sensor that is named, get an outline.
+      if (n.matches('.lit-box, .owner')) { const h = n.querySelector('.hit'), c = h.cloneNode(); c.setAttribute('class', 'glow'); h.before(c); }
+    });
+    if (on) $('lit-note').textContent = litText(ids, lit, owners);
+  }
+  function litText(ids, lit, owners) {
+    if (!ids.length) return sel.size === 1 ? 'This element has no Block ID' : 'These elements have no Block ID';
+    const which = ids.length === 1 ? `Block ID ${ids[0]}` : `one of these ${ids.length} Block IDs`, away = (els) => plan.levelList().map(({ z, title }) => ({ title, n: z === level ? 0 : els.filter((i) => plan.level(i) === z).length })).filter((l) => l.n);
+    const others = away(lit).map(({ title, n }) => `${n} on ${title}`), far = ids.length === 1 ? owners.filter((i) => plan.level(i) !== level).map((i) => `${cap(nameOf(i))} ${plan.id(i)} is on ${plan.levelList().find((l) => l.z === plan.level(i)).title}`) : [];
+    return [`${lit.length || 'No'} ${lit.length === 1 ? 'element has' : lit.length ? 'elements have' : 'element has'} ${which}${others.length ? `, ${others.join(', ')}` : ''}`, ...far, ...(ids.length === 1 && lit.length && !owners.length ? [`Nothing in the plan has the ID ${ids[0]}`] : [])].join('. ');
   }
   const byKind = (els) => Object.keys(NAMES).map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
   function select(els) { sel = new Set(els); $('colours').hidden = true; paintSelection(); }
@@ -172,9 +190,11 @@
   // ---------- view ----------
   const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
   function bounds(els) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const i of els) { const q = plan.box(i); a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x + q.w); d = Math.max(d, q.y + q.h); } return a === Infinity ? null : { x: a * T, y: b * T, w: (c - a) * T, h: (d - b) * T }; }
+  const panelEnd = () => { const p = $('selection'); return p.hidden ? 0 : p.offsetTop + p.offsetHeight; };
   function fit(els = visible(), max = 2) {
     const b = bounds(els), { w, h } = size(); if (!b) { view = { x: MARGIN, y: MARGIN, k: 1 }; paintView(); return; }
-    const k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - 170) / b.h)));
+    // Room for the bar below and for the selection panel above, which can have two rows.
+    const k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - Math.min(h * 0.6, Math.max(170, 2 * panelEnd() + 16))) / b.h)));
     view = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k }; paintView();
   }
   function zoomAt(k, x, y) { k = Math.min(6, Math.max(0.05, k)); view = { k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k }; paintView(); }
@@ -445,6 +465,14 @@
   }
   $('p-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('apply').disabled) return; const n = plan.apply(updatePlanned()); $('properties').close(); refresh(); say(`${n} element${n === 1 ? '' : 's'} changed`); });
 
+  // ---------- tooltips ----------
+  // They open to the right of the left edge of a button, and move left when the plan area ends before they do. Esc hides them.
+  document.querySelectorAll('.has-tip').forEach((t) => {
+    const tip = t.querySelector('.tip'), place = () => { tip.style.left = `${Math.min(0, $('stage').getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`; };
+    for (const e of ['pointerenter', 'focusin']) t.addEventListener(e, place); for (const e of ['pointerleave', 'focusout']) t.addEventListener(e, () => t.classList.remove('quiet'));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && t.matches(':hover, :focus-within')) t.classList.add('quiet'); });
+  });
+
   // ---------- changes ----------
   // The three colour numbers of a tile count as one change.
   function changeList() {
@@ -475,7 +503,7 @@
   function showElements(els) {
     const z = plan.level(els[0]); if (z !== level && !els.some((i) => plan.level(i) === level)) setLevel(z);
     select(els.filter((i) => plan.level(i) === level)); const b = bounds(sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
-    if (x < 0 || y < 70 || x + b.w * view.k > w || y + b.h * view.k > h - 70) fit([...sel], view.k > 1 ? view.k : 1); canvas.focus({ preventScroll: true });
+    if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70) fit([...sel], view.k > 1 ? view.k : 1); canvas.focus({ preventScroll: true });
   }
 
   // ---------- find ----------
@@ -571,11 +599,11 @@
   $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
   $('open').onclick = pick; $('open-first').onclick = pick; $('close').onclick = closePlan; $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml'); $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
   $('download').onclick = download; $('undo').onclick = undo; $('redo').onclick = redo; $('show-changes').onclick = openChanges; $('sel-props').onclick = () => openProperties(); $('sel-rotate').onclick = () => turn(true); $('sel-clear').onclick = () => select([]);
-  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
-  document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); }); $('custom-bg').oninput = (e) => setBackground(e.target.value);
+  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = () => { toggleIds(); canvas.focus({ preventScroll: true }); }; $('light-up').onclick = () => { showLit(!lighting); canvas.focus({ preventScroll: true }); }; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
+  document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); });
   for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
   window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });
   setTool(null);
-  let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); showTrackIds(trackIds !== '0');
-  let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground(/^#[0-9a-f]{6}$/i.test(saved || '') ? saved : bg);
+  let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); let light = ''; try { light = localStorage.getItem('layout-editor-light-up'); } catch (_) { /* not available */ } showLit(light === '1'); showTrackIds(trackIds !== '0');
+  let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground([...document.querySelectorAll('#swatches button')].some((b) => b.dataset.hex === saved) ? saved : bg);
 })();

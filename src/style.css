@@ -33,6 +33,12 @@ header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .el circle.tag { fill: #e08a00; }
 .el text { fill: currentColor; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 .el.on .hit { fill: var(--plan-sel-fill); stroke: var(--plan-sel); stroke-width: 1.5; }
+/* Light up Block ID: a yellow line inside dark track, or grey track on a dark background. Outlines have a dark edge. */
+.el.lit .body { stroke: var(--plan-lit); } .el.lit.on .body { stroke: #0b57c2; } .el.lit .core { stroke: #ffd400; stroke-width: 7; } .el.lit .lamp { fill: #ffd400; stroke: #18201d; } .el.lit .road-fill { stroke: #ffd400; }
+.el .glow { stroke: #18201d; stroke-width: 9; } .el.lit-box .hit, .el.owner .hit { stroke: #ffd400; stroke-width: 5; }
+#lit-note { width: 0; min-width: 100%; padding: 0 12px 6px 0; font-weight: 600; }
+.has-tip { position: relative; display: flex; } .tip { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 4; width: 290px; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; visibility: hidden; }
+.has-tip:hover .tip, .has-tip:has(:focus-visible) .tip { visibility: visible; transition: visibility 0s .3s; } .has-tip.quiet .tip { visibility: hidden; transition: none; }
 #marquee { position: absolute; border: 2px dashed var(--plan-sel); background: var(--plan-sel-fill); pointer-events: none; }
 #selection { position: absolute; left: 16px; top: 16px; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
 #selection #sel-detail { color: #c3ccc7; margin-right: 6px; }
@@ -45,7 +51,6 @@ header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .bar button { border: 0; background: none; } #zoom { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; } .bar .sq { width: 44px; padding: 0; font-size: 22px; }
 .bar .pad { padding-left: 14px; gap: 2px; } .bar label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; } .bar select { min-height: 36px; }
 #swatches { display: flex; } #swatches button { width: 38px; padding: 0; display: grid; place-items: center; } #swatches button::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #6b7671; background: var(--c); } #swatches button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); }
-#custom-bg { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
 #menu { position: absolute; width: 290px; padding: 6px; border: 1px solid #aeb8b2; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }
 #menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; text-align: left; } #menu .hint { color: var(--muted); } #menu button:first-child { font-weight: 600; } #menu button:first-child .hint { font-weight: 400; }
 aside { width: 320px; flex: none; padding: 20px; background: #fff; border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -86,7 +91,7 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
 .coffee { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 8px; background: #ffdd00; color: #18201d; font-weight: 700; text-decoration: none; } .coffee:hover { background: #f2d000; }
 .eth { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .eth code { font-size: 16px; overflow-wrap: anywhere; user-select: all; }
 /* IDs on the plan, and find */
-.el .id { font-weight: 600; stroke: var(--plan-bg); stroke-width: 2.5; paint-order: stroke; } #canvas:not(.ids) .id, #canvas.no-track-ids .id.track { display: none; } #show-ids[aria-pressed=true] { background: var(--accent); color: #fff; }
+.el .id { font-weight: 600; stroke: var(--plan-bg); stroke-width: 2.5; paint-order: stroke; } #canvas:not(.ids) .id, #canvas.no-track-ids .id.track { display: none; } #show-ids[aria-pressed=true], #light-up[aria-pressed=true] { background: var(--accent); color: #fff; }
 #finder { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 8px; } #finder input, #finder select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #6b7671; border-radius: 6px; background: #fff; } #finder label:not([for]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; } #find-all { align-self: flex-start; }
 #find-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; flex: none; } #find-list button { display: block; width: 100%; padding: 6px 8px; border-width: 1px 0 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; } #find-list strong, #find-list span { display: block; } #find-list span { color: var(--muted); font-size: 16px; }
 .choices { position: fixed; z-index: 3; margin: 0; padding: 4px; list-style: none; overflow: auto; border: 1px solid #6b7671; border-radius: 6px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }

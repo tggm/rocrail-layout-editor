@@ -1,5 +1,17 @@
 # Change log
 
+## 0.3.1
+
+### Added
+
+- **Light up Block ID**, a button below the plan. Select a block or sensor, and it lights up in yellow together with every element that has it as Block ID. The number of elements is shown, also those on other levels.
+- Select a piece of track or a turnout instead to light up the block or sensor its Block ID names, and the rest of that section.
+
+### Changed
+
+- **Show IDs**, **Track too** and **Light up Block ID** explain what they do when you point at them.
+- The background has five colours to choose from. The box for any other colour is gone.
+
 ## 0.3.0
 
 ### Added

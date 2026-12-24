@@ -51,6 +51,12 @@ header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .el circle.tag { fill: #e08a00; }
 .el text { fill: currentColor; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 .el.on .hit { fill: var(--plan-sel-fill); stroke: var(--plan-sel); stroke-width: 1.5; }
+/* Light up Block ID: a yellow line inside dark track, or grey track on a dark background. Outlines have a dark edge. */
+.el.lit .body { stroke: var(--plan-lit); } .el.lit.on .body { stroke: #0b57c2; } .el.lit .core { stroke: #ffd400; stroke-width: 7; } .el.lit .lamp { fill: #ffd400; stroke: #18201d; } .el.lit .road-fill { stroke: #ffd400; }
+.el .glow { stroke: #18201d; stroke-width: 9; } .el.lit-box .hit, .el.owner .hit { stroke: #ffd400; stroke-width: 5; }
+#lit-note { width: 0; min-width: 100%; padding: 0 12px 6px 0; font-weight: 600; }
+.has-tip { position: relative; display: flex; } .tip { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 4; width: 290px; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; visibility: hidden; }
+.has-tip:hover .tip, .has-tip:has(:focus-visible) .tip { visibility: visible; transition: visibility 0s .3s; } .has-tip.quiet .tip { visibility: hidden; transition: none; }
 #marquee { position: absolute; border: 2px dashed var(--plan-sel); background: var(--plan-sel-fill); pointer-events: none; }
 #selection { position: absolute; left: 16px; top: 16px; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
 #selection #sel-detail { color: #c3ccc7; margin-right: 6px; }
@@ -63,7 +69,6 @@ header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .bar button { border: 0; background: none; } #zoom { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; } .bar .sq { width: 44px; padding: 0; font-size: 22px; }
 .bar .pad { padding-left: 14px; gap: 2px; } .bar label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; } .bar select { min-height: 36px; }
 #swatches { display: flex; } #swatches button { width: 38px; padding: 0; display: grid; place-items: center; } #swatches button::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #6b7671; background: var(--c); } #swatches button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); }
-#custom-bg { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
 #menu { position: absolute; width: 290px; padding: 6px; border: 1px solid #aeb8b2; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }
 #menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; text-align: left; } #menu .hint { color: var(--muted); } #menu button:first-child { font-weight: 600; } #menu button:first-child .hint { font-weight: 400; }
 aside { width: 320px; flex: none; padding: 20px; background: #fff; border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -104,7 +109,7 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
 .coffee { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 8px; background: #ffdd00; color: #18201d; font-weight: 700; text-decoration: none; } .coffee:hover { background: #f2d000; }
 .eth { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .eth code { font-size: 16px; overflow-wrap: anywhere; user-select: all; }
 /* IDs on the plan, and find */
-.el .id { font-weight: 600; stroke: var(--plan-bg); stroke-width: 2.5; paint-order: stroke; } #canvas:not(.ids) .id, #canvas.no-track-ids .id.track { display: none; } #show-ids[aria-pressed=true] { background: var(--accent); color: #fff; }
+.el .id { font-weight: 600; stroke: var(--plan-bg); stroke-width: 2.5; paint-order: stroke; } #canvas:not(.ids) .id, #canvas.no-track-ids .id.track { display: none; } #show-ids[aria-pressed=true], #light-up[aria-pressed=true] { background: var(--accent); color: #fff; }
 #finder { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 8px; } #finder input, #finder select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #6b7671; border-radius: 6px; background: #fff; } #finder label:not([for]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; } #find-all { align-self: flex-start; }
 #find-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; flex: none; } #find-list button { display: block; width: 100%; padding: 6px 8px; border-width: 1px 0 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; } #find-list strong, #find-list span { display: block; } #find-list span { color: var(--muted); font-size: 16px; }
 .choices { position: fixed; z-index: 3; margin: 0; padding: 4px; list-style: none; overflow: auto; border: 1px solid #6b7671; border-radius: 6px; background: #fff; box-shadow: 0 8px 24px rgba(16,24,20,.24); }
@@ -129,11 +134,12 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   <main id="stage">
     <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
-    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><div id="colours" hidden></div></div>
+    <div id="selection" hidden><strong id="sel-title"></strong><span id="sel-detail"></span><button type="button" id="sel-props">Properties</button><button type="button" id="sel-rotate" title="R, or Shift + R the other way">Rotate</button><button type="button" id="sel-colour">Colour</button><button type="button" id="sel-clear">Clear</button><span id="lit-note" role="status" hidden></span><div id="colours" hidden></div></div>
     <div class="bar">
       <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
-      <div><button type="button" id="show-ids" aria-pressed="false" title="Show the ID of every element (I)">Show IDs</button><label id="track-ids-wrap" title="Straight track, curves and other track pieces" hidden><input type="checkbox" id="track-ids" checked>Track too</label></div>
-      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div><label>Other <input type="color" id="custom-bg"></label></div>
+      <div><span class="has-tip"><button type="button" id="show-ids" aria-pressed="false" aria-describedby="tip-ids">Show IDs</button><span class="tip" role="tooltip" id="tip-ids">Writes the ID of every element on the plan. Key: I</span></span><span class="has-tip" id="track-ids-wrap" hidden><label><input type="checkbox" id="track-ids" aria-describedby="tip-track" checked>Track too</label><span class="tip" role="tooltip" id="tip-track">Also shows the IDs of track pieces. Clear it for a calmer plan.</span></span></div>
+      <div><span class="has-tip"><button type="button" id="light-up" aria-pressed="false" aria-describedby="tip-light">Light up Block ID</button><span class="tip" role="tooltip" id="tip-light">Select a block or sensor to light up every element that has it as Block ID. Or select a piece of track to see its section.</span></span></div>
+      <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div></div>
     </div>
     <div id="menu" role="menu" hidden></div>
     <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
@@ -160,7 +166,7 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   <div class="end"><div><button type="button" data-close>Close</button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.3.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.3.1</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll">
     <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
     <h3>Support</h3>
@@ -176,8 +182,15 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   <div class="end"><div><button type="button" data-close>Close</button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version 0.3.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version 0.3.1</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll">
+    <h3>0.3.1</h3>
+    <ul>
+      <li>New: turn on Light up Block ID, below the plan, and select a block or sensor. It lights up in yellow together with every element that has it as Block ID. The number of elements is shown, also those on other levels.</li>
+      <li>Select a piece of track or a turnout instead to light up the block or sensor its Block ID names, and the rest of that section.</li>
+      <li>Show IDs, Track too and Light up Block ID explain what they do when you point at them.</li>
+      <li>The background has five colours to choose from. The box for any other colour is gone.</li>
+    </ul>
     <h3>0.3.0</h3>
     <ul>
       <li>New: levels have tabs above the plan. Click a tab to see and edit that level. The tabs replace the Level list below the plan.</li>
@@ -313,6 +326,8 @@ const Core = (() => {
   const CLOCKWISE = { west: 'south', south: 'east', east: 'north', north: 'west' };
   const ANTICLOCKWISE = { west: 'north', north: 'east', east: 'south', south: 'west' };
   const PREFIX = { seltab: 'st' };
+  // Elements whose ID a Block ID may name.
+  const REFERENCED = ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'];
   const BG = ['bgred', 'bggreen', 'bgblue'];
 
   // ---------- plan ----------
@@ -544,6 +559,17 @@ const Core = (() => {
       return this.uses.filter((u) => u.owner !== i && !(u.owner !== undefined && this.els[u.owner].gone) && !(u.name === 'blockid' && DRAWN.has(u.tag)) && u.name !== 'routeids' && !(numeric && !/(^id|ids?|^bk[abc]|signal|block)$/.test(u.name)) && token.test(u.value)).length;
     }
     blockIdUsers(i) { const id = this.id(i); return id ? this.live().filter((e) => e.i !== i && this.get(e.i, 'blockid') === id).map((e) => e.i) : []; }
+    // What lights up with a selection: { ids, lit, owners }. A block or sensor lights up the elements that have it as Block ID.
+    // Any other element, or a sensor that nothing points to, stands for its own Block ID. owners are the blocks and sensors with those IDs. Links are not followed further.
+    lightUp(els) {
+      const live = this.live(), used = new Set(live.map((e) => this.get(e.i, 'blockid')).filter(Boolean)), ids = new Set();
+      for (const i of els) {
+        const id = this.id(i), block = this.get(i, 'blockid'), target = REFERENCED.includes(this.els[i].tag) && id;
+        if (block && !(target && used.has(id))) ids.add(block); else if (target) ids.add(id);
+      }
+      const lit = live.filter((e) => ids.has(this.get(e.i, 'blockid'))).map((e) => e.i);
+      return { ids: [...ids], lit, owners: live.filter((e) => used.has(this.id(e.i)) && REFERENCED.includes(e.tag) && ids.has(this.id(e.i))).map((e) => e.i) };
+    }
     // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
     idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
@@ -603,7 +629,7 @@ const Core = (() => {
 
     // ---------- checks ----------
     // Elements whose ID a Block ID may point to.
-    references() { return this.live().filter((e) => ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'].includes(e.tag)).map((e) => ({ id: this.id(e.i), tag: e.tag })).filter((r) => r.id); }
+    references() { return this.live().filter((e) => REFERENCED.includes(e.tag)).map((e) => ({ id: this.id(e.i), tag: e.tag })).filter((r) => r.id); }
     cellMap() {
       const map = new Map();
       for (const { i, tag } of this.live()) { if (this.hidden(i) || tag === 'tx') continue; const z = this.level(i); for (const c of this.cells(i)) map.set(`${z}:${c.x}:${c.y}`, { i, sides: c.sides }); }
@@ -828,7 +854,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   const path = (ls, n) => ls.map((l) => LEG[l][n] || '').join('');
 
   // ---------- state ----------
-  let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [];
+  let files = new Map(), plan = null, sel = new Set(), level = 0, view = { x: 0, y: 0, k: 1 }, nodes = new Map(), drag = null, space = false, tool = null, hover = null, bg = '#dfe4e0', checks = [], lighting = false, litShown = false;
   const canvas = $('canvas'), layer = $('layer');
   const visible = () => plan.live().filter((e) => plan.level(e.i) === level).map((e) => e.i);
 
@@ -836,13 +862,13 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   const isDark = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 < 120; };
   function setBackground(hex) {
     bg = hex; const dark = isDark(hex), set = (k, v) => document.documentElement.style.setProperty(k, v);
-    set('--plan-bg', hex); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-box', dark ? '#3a4541' : '#ffffff'); set('--plan-road', dark ? '#6f7a76' : '#b4bbb7'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); set('--plan-sel-fill', dark ? 'rgba(141,187,255,.24)' : 'rgba(11,87,194,.15)');
+    set('--plan-bg', hex); set('--plan-lit', dark ? '#5f6d67' : '#18201d'); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-box', dark ? '#3a4541' : '#ffffff'); set('--plan-road', dark ? '#6f7a76' : '#b4bbb7'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); set('--plan-sel-fill', dark ? 'rgba(141,187,255,.24)' : 'rgba(11,87,194,.15)');
     document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === hex)));
-    $('custom-bg').value = hex;
     try { localStorage.setItem('layout-editor-bg', hex); } catch (_) { /* not available */ }
   }
   function showIds(on) { canvas.classList.toggle('ids', on); $('show-ids').setAttribute('aria-pressed', String(on)); $('track-ids-wrap').hidden = !on; try { localStorage.setItem('layout-editor-ids', on ? '1' : ''); } catch (_) { /* not available */ } }
   function showTrackIds(on) { canvas.classList.toggle('no-track-ids', !on); $('track-ids').checked = on; try { localStorage.setItem('layout-editor-track-ids', on ? '1' : '0'); } catch (_) { /* not available */ } }
+  function showLit(on) { lighting = on; $('light-up').setAttribute('aria-pressed', String(on)); if (plan) paintSelection(); try { localStorage.setItem('layout-editor-light-up', on ? '1' : ''); } catch (_) { /* not available */ } }
   const toggleIds = () => showIds(!canvas.classList.contains('ids'));
   // What an element is, in words: "level crossing" reads better than "turnout" for accessories.
   const nameOf = (i) => { const k = plan.kind(i), s = plan.shape(i); return (s.road ? 'road ' : '') + (s.type === 'accessory' ? 'accessory' : s.type === 'traverser' ? s.type : NAMES[k][0]); };
@@ -858,7 +884,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   }
   function drawElement(i) {
     const { tag } = plan.els[i], b = plan.box(i), g = drawSymbol(tag, (a) => plan.get(i, a), plan.ori(i), b, plan.id(i)), tint = plan.colour(i);
-    if (tint) { const dark = isDark(tint), set = (k, v) => g.style.setProperty(k, v); g.classList.add('tinted'); g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` })); set('--plan-bg', tint); set('--plan-box', tint); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); }
+    if (tint) { const dark = isDark(tint), set = (k, v) => g.style.setProperty(k, v); g.classList.add('tinted'); g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` })); set('--plan-bg', tint); set('--plan-lit', dark ? '#5f6d67' : '#18201d'); set('--plan-box', tint); set('--plan-ink', dark ? '#e8edea' : '#18201d'); set('--plan-sel', dark ? '#8dbbff' : '#0b57c2'); }
     if (plan.hidden(i)) g.classList.add('hidden');
     if (plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
     if (plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag)) g.append(...idLabel(plan.id(i), b.w * T, b.h * T, tag === 'tk'));
@@ -914,6 +940,24 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     const n = sel.size, kinds = byKind([...sel]);
     $('selection').hidden = !n;
     if (n) { const [f] = sel; $('sel-title').textContent = n === 1 ? plan.id(f) || 'No ID' : `${n} selected`; $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', '); }
+    paintLit();
+  }
+  // Shows which elements have the selected block or sensor as Block ID. Only on the screen: the plan does not change.
+  function paintLit() {
+    const on = lighting && sel.size > 0; $('lit-note').hidden = !on; if (!on && !litShown) return; litShown = on;
+    layer.querySelectorAll('.glow').forEach((n) => n.remove()); const { ids, lit, owners } = on ? plan.lightUp([...sel]) : { ids: [], lit: [], owners: [] }, shine = new Set([...lit, ...owners]), named = new Set(owners);
+    nodes.forEach((n, i) => {
+      const s = shine.has(i) && plan.shape(i), track = s && (n.querySelector('.road-fill') || (n.querySelector('.core[d*=M]') && ['tk', 'sw', 'fb', 'sg'].includes(plan.els[i].tag) && s.type !== 'accessory' && s.signal !== 'blockstate' && !s.custom)); n.classList.toggle('lit', shine.has(i)); n.classList.toggle('lit-box', shine.has(i) && !track); n.classList.toggle('owner', named.has(i) && !sel.has(i));
+      // Pieces without a line inside, and the block or sensor that is named, get an outline.
+      if (n.matches('.lit-box, .owner')) { const h = n.querySelector('.hit'), c = h.cloneNode(); c.setAttribute('class', 'glow'); h.before(c); }
+    });
+    if (on) $('lit-note').textContent = litText(ids, lit, owners);
+  }
+  function litText(ids, lit, owners) {
+    if (!ids.length) return sel.size === 1 ? 'This element has no Block ID' : 'These elements have no Block ID';
+    const which = ids.length === 1 ? `Block ID ${ids[0]}` : `one of these ${ids.length} Block IDs`, away = (els) => plan.levelList().map(({ z, title }) => ({ title, n: z === level ? 0 : els.filter((i) => plan.level(i) === z).length })).filter((l) => l.n);
+    const others = away(lit).map(({ title, n }) => `${n} on ${title}`), far = ids.length === 1 ? owners.filter((i) => plan.level(i) !== level).map((i) => `${cap(nameOf(i))} ${plan.id(i)} is on ${plan.levelList().find((l) => l.z === plan.level(i)).title}`) : [];
+    return [`${lit.length || 'No'} ${lit.length === 1 ? 'element has' : lit.length ? 'elements have' : 'element has'} ${which}${others.length ? `, ${others.join(', ')}` : ''}`, ...far, ...(ids.length === 1 && lit.length && !owners.length ? [`Nothing in the plan has the ID ${ids[0]}`] : [])].join('. ');
   }
   const byKind = (els) => Object.keys(NAMES).map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
   function select(els) { sel = new Set(els); $('colours').hidden = true; paintSelection(); }
@@ -921,9 +965,11 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   // ---------- view ----------
   const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
   function bounds(els) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const i of els) { const q = plan.box(i); a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x + q.w); d = Math.max(d, q.y + q.h); } return a === Infinity ? null : { x: a * T, y: b * T, w: (c - a) * T, h: (d - b) * T }; }
+  const panelEnd = () => { const p = $('selection'); return p.hidden ? 0 : p.offsetTop + p.offsetHeight; };
   function fit(els = visible(), max = 2) {
     const b = bounds(els), { w, h } = size(); if (!b) { view = { x: MARGIN, y: MARGIN, k: 1 }; paintView(); return; }
-    const k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - 170) / b.h)));
+    // Room for the bar below and for the selection panel above, which can have two rows.
+    const k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - Math.min(h * 0.6, Math.max(170, 2 * panelEnd() + 16))) / b.h)));
     view = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k }; paintView();
   }
   function zoomAt(k, x, y) { k = Math.min(6, Math.max(0.05, k)); view = { k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k }; paintView(); }
@@ -1194,6 +1240,14 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   }
   $('p-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('apply').disabled) return; const n = plan.apply(updatePlanned()); $('properties').close(); refresh(); say(`${n} element${n === 1 ? '' : 's'} changed`); });
 
+  // ---------- tooltips ----------
+  // They open to the right of the left edge of a button, and move left when the plan area ends before they do. Esc hides them.
+  document.querySelectorAll('.has-tip').forEach((t) => {
+    const tip = t.querySelector('.tip'), place = () => { tip.style.left = `${Math.min(0, $('stage').getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`; };
+    for (const e of ['pointerenter', 'focusin']) t.addEventListener(e, place); for (const e of ['pointerleave', 'focusout']) t.addEventListener(e, () => t.classList.remove('quiet'));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && t.matches(':hover, :focus-within')) t.classList.add('quiet'); });
+  });
+
   // ---------- changes ----------
   // The three colour numbers of a tile count as one change.
   function changeList() {
@@ -1224,7 +1278,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   function showElements(els) {
     const z = plan.level(els[0]); if (z !== level && !els.some((i) => plan.level(i) === level)) setLevel(z);
     select(els.filter((i) => plan.level(i) === level)); const b = bounds(sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
-    if (x < 0 || y < 70 || x + b.w * view.k > w || y + b.h * view.k > h - 70) fit([...sel], view.k > 1 ? view.k : 1); canvas.focus({ preventScroll: true });
+    if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70) fit([...sel], view.k > 1 ? view.k : 1); canvas.focus({ preventScroll: true });
   }
 
   // ---------- find ----------
@@ -1320,13 +1374,13 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
   $('open').onclick = pick; $('open-first').onclick = pick; $('close').onclick = closePlan; $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml'); $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
   $('download').onclick = download; $('undo').onclick = undo; $('redo').onclick = redo; $('show-changes').onclick = openChanges; $('sel-props').onclick = () => openProperties(); $('sel-rotate').onclick = () => turn(true); $('sel-clear').onclick = () => select([]);
-  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
-  document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); }); $('custom-bg').oninput = (e) => setBackground(e.target.value);
+  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = () => { toggleIds(); canvas.focus({ preventScroll: true }); }; $('light-up').onclick = () => { showLit(!lighting); canvas.focus({ preventScroll: true }); }; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
+  document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); });
   for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
   window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });
   setTool(null);
-  let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); showTrackIds(trackIds !== '0');
-  let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground(/^#[0-9a-f]{6}$/i.test(saved || '') ? saved : bg);
+  let ids = '', trackIds = ''; try { ids = localStorage.getItem('layout-editor-ids'); trackIds = localStorage.getItem('layout-editor-track-ids'); } catch (_) { /* not available */ } showIds(ids === '1'); let light = ''; try { light = localStorage.getItem('layout-editor-light-up'); } catch (_) { /* not available */ } showLit(light === '1'); showTrackIds(trackIds !== '0');
+  let saved; try { saved = localStorage.getItem('layout-editor-bg'); } catch (_) { /* not available */ } setBackground([...document.querySelectorAll('#swatches button')].some((b) => b.dataset.hex === saved) ? saved : bg);
 })();
 </script>
 </body>
