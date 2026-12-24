@@ -31,6 +31,8 @@
 </header>
 <div class="work">
   <nav id="palette" aria-label="Pieces"></nav>
+  <div class="middle">
+  <div id="levels" role="group" aria-label="Levels"><div id="level-tabs"></div><button type="button" id="level-new">+ New level</button><button type="button" id="level-rename">Rename</button><button type="button" id="level-delete">Delete</button></div>
   <main id="stage">
     <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
@@ -38,12 +40,12 @@
     <div class="bar">
       <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
       <div><button type="button" id="show-ids" aria-pressed="false" title="Show the ID of every element (I)">Show IDs</button><label id="track-ids-wrap" title="Straight track, curves and other track pieces" hidden><input type="checkbox" id="track-ids" checked>Track too</label></div>
-      <div id="level-wrap" hidden><label>Level <select id="level"></select></label></div>
       <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div><label>Other <input type="color" id="custom-bg"></label></div>
     </div>
     <div id="menu" role="menu" hidden></div>
     <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
   </main>
+  </div>
   <aside aria-label="Find and checks">
     <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
     <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
@@ -53,6 +55,11 @@
   <div class="top"><div><h2 id="p-title"></h2><p id="p-sub"></p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
   <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
+</form></dialog>
+<dialog id="level-name" aria-labelledby="l-title"><form id="l-form" novalidate>
+  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><div class="field"><label for="l-name">Name</label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
+  <div class="end"><div><button type="button" data-close>Cancel</button><button type="submit" id="l-ok" class="primary"></button></div></div>
 </form></dialog>
 <dialog id="changes" aria-labelledby="c-title"><div class="in">
   <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
@@ -78,6 +85,14 @@
 <dialog id="news" aria-labelledby="n-title"><div class="in">
   <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version /*VERSION*/</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll">
+    <h3>0.3.0</h3>
+    <ul>
+      <li>New: levels have tabs above the plan. Click a tab to see and edit that level. The tabs replace the Level list below the plan.</li>
+      <li>New: add a level, up to ten in a plan, or rename the one you are on.</li>
+      <li>New: delete the level you are on. It must be empty, and a plan always keeps at least one level.</li>
+      <li>You can undo all of these, and they are listed in Changes.</li>
+      <li>Fixed: a level without a number in the file is now read as level 0, as in Rocview.</li>
+    </ul>
     <h3>0.2.0</h3>
     <ul>
       <li>Fixed: a piece placed on track now keeps the track's Route IDs. Before, they were lost.</li>

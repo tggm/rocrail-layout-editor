@@ -120,7 +120,7 @@ const Core = (() => {
       const { text, encoding } = decode(bytes);
       this.name = name; this.text = text; this.encoding = encoding;
       this.els = []; this.levels = []; this.edits = new Map(); this.past = []; this.future = []; this.savedAt = 0;
-      this.lists = new Map(); this.uses = []; this.routes = []; this.rootEnd = null;
+      this.lists = new Map(); this.uses = []; this.routes = []; this.rootEnd = null; this.rootOpen = 0;
       const stack = [], strange = []; let root = null, m;
       TAG.lastIndex = 0;
       while ((m = TAG.exec(text))) {
@@ -128,15 +128,16 @@ const Core = (() => {
         const after = m.index + m[0].length;
         if (m[1]) {
           const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error('This file is not well formed: a closing tag does not match.');
-          if (open.el) open.el.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
+          if (open.el) open.el.end = after; if (open.level) open.level.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
           if (stack.length && stack[stack.length - 1].list) stack[stack.length - 1].list.last = after;
           continue;
         }
         const depth = stack.length, tag = m[2], entry = { tag };
-        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; if (m[4]) this.rootEnd = null; }
+        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
         const attrs = this._attrs(m);
         if (depth === 1) {
-          if (tag === 'zlevel') this.levels.push(attrs);
+          // Elements point to a level by its number z. Rocview leaves z out for level 0.
+          if (tag === 'zlevel') { entry.level = { attrs, z: int(attrs.get('z')?.value), title: attrs.get('title')?.value ?? '', start: m.index, end: after, insertAt: after - 1 - m[4].length, gone: false, added: false }; this.levels.push(entry.level); }
           if (!this.lists.has(tag)) { entry.list = { start: m.index, open: after, close: null, last: null, selfClosing: !!m[4] }; this.lists.set(tag, entry.list); }
         }
         // A route is only on the plan when it says so. Other elements are when they have a position.
@@ -232,13 +233,44 @@ const Core = (() => {
       if (value === was || (attr === 'ori' && value === 'west' && was === undefined)) delete e[attr]; else e[attr] = value;
       if (Object.keys(e).length) this.edits.set(i, e); else this.edits.delete(i);
     }
-    _run(step, back) { for (const c of back ? [...step].reverse() : step) if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone; else this._set(c.i, c.attr, back ? c.before : c.after); }
+    _run(step, back) { for (const c of back ? [...step].reverse() : step) if (c.level) Object.assign(c.level, back ? c.before : c.after); else if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone; else this._set(c.i, c.attr, back ? c.before : c.after); }
     undo() { const s = this.past.pop(); if (!s) return false; this._run(s, true); this.future.push(s); return true; }
     redo() { const s = this.future.pop(); if (!s) return false; this._run(s, false); this.past.push(s); return true; }
     freeId(tag) {
       const p = PREFIX[tag] || tag, used = new Set(this.els.map((e) => this.id(e.i))); let n = (this.counters ||= {})[tag] || 1;
       while (used.has(p + n)) n++; this.counters[tag] = n; return p + n;
     }
+
+    // ---------- levels ----------
+    // Every level that has an entry in the file or an element on it: [{ z, title, count }], by number.
+    levelList() {
+      const m = new Map(), at = (z, title) => { if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 }); return m.get(z); };
+      for (const l of this.levels) if (!l.gone) at(l.z, l.title);
+      for (const { i } of this.live()) at(this.level(i)).count++;
+      if (!m.size) at(0);
+      return [...m.values()].sort((a, b) => a.z - b.z);
+    }
+    // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
+    freeLevel() { const used = new Set(this.levelList().map((l) => l.z)), next = Math.max(...used) + 1; return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z)); }
+    levelNameProblem(z, name) { if (!name.trim()) return 'A level needs a name.'; return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? 'Another level has this name.' : ''; }
+    // Returns the number of the new level, or undefined when all ten are in use.
+    addLevel(name) { const z = this.freeLevel(); if (z === undefined) return undefined; this._levelStep([...(this.levels.some((l) => !l.gone) ? [] : this._unlisted()), this._newLevel(z, name.trim())]); return z; }
+    renameLevel(z, name) {
+      const title = name.trim(), l = this.levels.find((q) => !q.gone && q.z === z);
+      if (l) { if (l.title !== title) this._levelStep([{ level: l, before: { title: l.title }, after: { title } }]); return; }
+      if (this.levelList().find((q) => q.z === z)?.title === title) return;
+      this._levelStep([...(this.levels.some((q) => !q.gone) ? [] : this._unlisted(z)), this._newLevel(z, title)]);
+    }
+    // Only an empty level can go, and never the last one. The other levels keep their numbers.
+    removeLevel(z) {
+      const all = this.levelList(), l = all.find((q) => q.z === z); if (!l || l.count || all.length < 2) return false;
+      const gone = this.levels.filter((q) => !q.gone && q.z === z).map((level) => ({ level, before: { gone: false }, after: { gone: true } }));
+      this._levelStep([...gone, ...(this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z))]); return true;
+    }
+    // A plan without any level entry works, but once it has one, the others need one too.
+    _unlisted(except) { return this.levelList().filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z)).map((l) => this._newLevel(l.z, l.title)); }
+    _newLevel(z, title) { const level = { z, title, attrs: new Map(), gone: true, added: true }; this.levels.push(level); return { level, before: { gone: true }, after: { gone: false } }; }
+    _levelStep(step) { this._run(step, false); if (this.savedAt > this.past.length) this.savedAt = -1; this.past.push(step); this.future = []; }
 
     // ---------- building ----------
     // Cells in use on a level: "x:y" -> element. Texts and hidden elements do not count.
@@ -309,7 +341,7 @@ const Core = (() => {
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
     idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
 
-    get dirty() { return this.savedAt !== this.past.length && this.diff().length > 0; }
+    get dirty() { return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0; }
     markSaved() { this.savedAt = this.past.length; }
     // Net changes against the file: edited values, plus whole elements added or removed.
     diff() {
@@ -319,6 +351,10 @@ const Core = (() => {
         const ed = this.edits.get(e.i); if (ed) for (const attr of Object.keys(ed)) out.push({ i: e.i, attr, before: this.original(e.i, attr), after: ed[attr] });
       }
       return out;
+    }
+
+    levelDiff() {
+      return this.levels.flatMap((l) => { const before = l.attrs.get('title')?.value ?? ''; return l.added || l.gone ? (l.added !== l.gone ? [{ level: l, whole: l.added ? 'added' : 'removed' }] : []) : l.title !== before ? [{ level: l, before, after: l.title }] : []; });
     }
 
     // Only the changes are written. Everything else keeps its exact bytes.
@@ -333,7 +369,17 @@ const Core = (() => {
         if (a) patches.push([a.start, a.end, escapeXml(after ?? '', a.quote, this.encoding)]);
         else if (after !== undefined) { let at = el.insertAt; while (/\s/.test(t[at - 1])) at--; patches.push([at, at, attr(k, after)]); }
       }
+      const first = indent(this.levels.find((l) => !l.added)?.start ?? 0);
       const fileIndent = [...this.lists.values()].map((l) => indent(l.start)).find(Boolean) || `${nl}  `, missing = [];
+      const entries = [];
+      for (const { level: l, whole, after } of this.levelDiff()) {
+        const a = l.attrs.get('title');
+        if (whole === 'added') entries.push(`<zlevel${attr('title', l.title)}${attr('z', String(l.z))}/>`);
+        else if (whole) patches.push([l.start - (indent(l.start) || '').length, l.end, '']);
+        else if (a) patches.push([a.start, a.end, escapeXml(after, a.quote, this.encoding)]);
+        else { let at = l.insertAt; while (/\s/.test(t[at - 1])) at--; patches.push([at, at, attr('title', after)]); }
+      }
+      if (entries.length) { const at = Math.max(this.rootOpen, ...this.levels.filter((l) => !l.added).map((l) => l.end)); patches.push([at, at, entries.map((x) => (first || fileIndent) + x).join('')]); }
       for (const [tag, rows] of fresh) {
         const l = this.lists.get(`${tag}list`), sep = (l && l.last && indent(this.els.find((e) => e.tag === tag && !e.added)?.start ?? 0)) || `${(l && indent(l.start)) || fileIndent}  `, body = rows.map((x) => sep + x).join('');
         if (!l) missing.push(`${fileIndent}<${tag}list>${body}${fileIndent}</${tag}list>`);

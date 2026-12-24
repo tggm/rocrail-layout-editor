@@ -45,7 +45,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 - 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
 - ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
 - 🎨 **Colours:** set the tile colour of one or many elements.
-- 🗂️ **Levels:** if your plan has more than one level, choose which one to see and edit. You cannot add or rename levels here.
+- 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.
 - 🔍 **Find:** search by ID, Block ID, address or text, and show the IDs on the plan.
 - ✅ **Checks:** find repeated IDs, sensors that share an address, missing addresses, overlaps, routes that use something that does not exist, and more.
 - 🖼️ **Your own symbols:** choose the folder with your SVG files to see them on the plan.

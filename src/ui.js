@@ -450,11 +450,11 @@
   function changeList() {
     const out = [], seen = new Map(), hex = (v) => (v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, '0')).join('')}` : '');
     for (const c of plan.diff()) { if (!/^bg(red|green|blue)$/.test(c.attr || '')) { out.push(c); continue; } if (seen.has(c.i)) continue; seen.set(c.i, 1); out.push({ i: c.i, attr: 'bg', before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => plan.original(c.i, a))), after: plan.colour(c.i) }); }
-    return out;
+    return [...plan.levelDiff(), ...out];
   }
   function openChanges() {
     const d = changeList(), label = { x: 'Column', y: 'Row', ori: 'Facing', id: 'ID', prev_id: 'Previous ID' }; $('c-empty').hidden = d.length > 0; $('c-table').hidden = !d.length;
-    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })]))));
+    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => (c.level ? el('tr', {}, el('td', { textContent: c.level.title || `Level ${c.level.z}` }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `Level ${c.whole}` })] : [el('td', { textContent: 'Name of the level' }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after })])) : el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })])))));
     $('changes').showModal();
   }
   // ---------- about, change log ----------
@@ -494,9 +494,34 @@
   });
 
   // ---------- levels, undo, files ----------
-  function setLevel(z) { setTool(null); level = z; sel = new Set(); $('level').value = String(z); draw(); fit(); renderFind(); }
+  function setLevel(z) { setTool(null); level = z; sel = new Set(); renderLevels(); draw(); fit(); renderFind(); }
+  function renderLevels() {
+    $('level-tabs').replaceChildren(...plan.levelList().map(({ z, title }) => { const b = el('button', { type: 'button', textContent: title, title }); b.setAttribute('aria-pressed', String(z === level)); b.onclick = () => { if (z !== level) setLevel(z); canvas.focus({ preventScroll: true }); }; return b; }));
+    $('level-tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  // One dialog for a new level and for a new name. renaming: the number of the level, or null for a new one.
+  let renaming = null;
+  function askLevelName(z) {
+    renaming = z; $('l-title').textContent = z === null ? 'New level' : 'Rename level'; $('l-ok').textContent = z === null ? 'Add level' : 'Rename'; $('l-note').textContent = '';
+    $('l-name').value = z === null ? `Level ${plan.freeLevel()}` : plan.levelList().find((l) => l.z === z).title; $('level-name').showModal(); $('l-name').focus(); $('l-name').select();
+  }
+  $('level-new').onclick = () => { if (plan.freeLevel() === undefined) say('This plan already has ten levels, the most that Rocrail numbers.', true); else askLevelName(null); };
+  $('level-rename').onclick = () => askLevelName(level);
+  $('l-name').oninput = () => { $('l-note').textContent = ''; };
+  $('l-form').onsubmit = (e) => {
+    e.preventDefault(); const name = $('l-name').value.trim(), problem = plan.levelNameProblem(renaming, name); if (problem) { $('l-note').textContent = problem; $('l-name').focus(); return; }
+    $('level-name').close(); if (renaming === null) { setLevel(plan.addLevel(name)); refresh(); say(`${name} added`); } else { plan.renameLevel(renaming, name); refresh(); }
+  };
+  $('level-delete').onclick = () => {
+    const all = plan.levelList(), n = all.findIndex((l) => l.z === level), { title, count } = all[n];
+    if (all.length < 2) { say('A plan needs at least one level.', true); return; }
+    if (count) { say(`Only an empty level can be deleted. ${title} still has ${count} ${count === 1 ? 'element' : 'elements'}.`, true); return; }
+    plan.removeLevel(level); setLevel((all[n - 1] || all[n + 1]).z); refresh(); say(`${title} deleted. You can undo it.`);
+  };
   function refresh() {
     if ($('toast').classList.contains('bad')) $('toast').hidden = true;
+    // Undo, or deleting the last element, can take the level away.
+    const zs = plan.levelList().map((l) => l.z); if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]); else renderLevels();
     sel = new Set([...sel].filter((i) => !plan.els[i].gone)); draw(); renderChecks(); renderFind(); const n = changeList().length; $('undo').disabled = !plan.past.length; $('redo').disabled = !plan.future.length;
     $('show-changes').textContent = `Changes (${n})`; $('file').textContent = plan.name + (plan.dirty ? ', not downloaded yet' : ''); document.title = `${plan.dirty ? '• ' : ''}${plan.name} - Layout editor`;
   }
@@ -512,8 +537,7 @@
     let next; try { next = new Plan(bytes, name); } catch (e) { if (e.unknown) { openUnknown(e.unknown, name); return; } say(`${name} could not be opened. ${e.message}`, true); return; }
     setTool(null);
     plan = next; sel = new Set(); $('find').value = ''; $('toast').hidden = true; document.body.classList.add('loaded');
-    const zs = [...new Set([...plan.els.map((e) => plan.level(e.i)), ...plan.levels.map((l, n) => parseInt(l.get('z')?.value ?? n, 10) || 0), ...(plan.els.length || plan.levels.length ? [] : [0])])].sort((a, b) => a - b), titles = new Map(plan.levels.map((l, n) => [parseInt(l.get('z')?.value ?? n, 10), l.get('title')?.value]));
-    level = zs.find((z) => plan.els.some((e) => plan.level(e.i) === z)) ?? zs[0]; $('level').replaceChildren(...zs.map((z) => el('option', { value: String(z), textContent: titles.get(z) || `Level ${z}` }))); $('level').value = String(level); $('level-wrap').hidden = zs.length < 2;
+    const all = plan.levelList(); level = (all.find((l) => l.count) || all[0]).z;
     ['download', 'show-changes'].forEach((id) => { $(id).disabled = false; }); refresh(); fit(); canvas.focus({ preventScroll: true });
   }
   // ---------- tile colours ----------
@@ -547,7 +571,7 @@
   $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
   $('open').onclick = pick; $('open-first').onclick = pick; $('close').onclick = closePlan; $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml'); $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
   $('download').onclick = download; $('undo').onclick = undo; $('redo').onclick = redo; $('show-changes').onclick = openChanges; $('sel-props').onclick = () => openProperties(); $('sel-rotate').onclick = () => turn(true); $('sel-clear').onclick = () => select([]);
-  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); }; $('level').onchange = (e) => setLevel(parseInt(e.target.value, 10));
+  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
   document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); }); $('custom-bg').oninput = (e) => setBackground(e.target.value);
   for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
   window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });

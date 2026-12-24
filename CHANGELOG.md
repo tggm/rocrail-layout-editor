@@ -1,5 +1,23 @@
 # Change log
 
+## 0.3.0
+
+### Added
+
+- **Levels** have tabs above the plan. Click a tab to see and edit that level.
+- **New level** adds a level, up to ten in a plan.
+- **Rename** changes the name of the level you are on.
+- **Delete** removes the level you are on. It must be empty, and a plan always keeps at least one level.
+- You can undo all of these, and they are listed in **Changes**.
+
+### Changed
+
+- The tabs replace the Level list below the plan.
+
+### Fixed
+
+- A level without a number in the file is now read as level 0, as in Rocview.
+
 ## 0.2.0
 
 ### Added

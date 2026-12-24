@@ -128,4 +128,20 @@ with sync_playwright() as p:
     r.once('dialog', lambda d: (asked.append(d.message), d.accept())); r.keyboard.press('Delete'); row.wait_for(); assert 'Delete anyway?' in asked[0]
     assert '[b1-]-[b2+]: w1' in row.inner_text() and row.locator('button').count() == 0, 'nothing to select'; SHOTS and r.screenshot(path=os.path.join(SHOTS, '32-routes.png'))
     r.keyboard.press('Control+z'); row.wait_for(state='detached'); r.close()
+    # levels: tabs, a new one, names, building on it, and only an empty level can be deleted
+    v = b.new_page(viewport={'width': 1440, 'height': 900}); v.on('pageerror', lambda e: errors.append(str(e))); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); assert v.is_hidden('#levels'); v.click('#example')
+    tabs = v.locator('#level-tabs button'); now = lambda: v.inner_text('#level-tabs [aria-pressed=true]'); count = lambda: v.locator('#layer .el').count(); n = count(); assert tabs.count() == 1 and now() == 'Level 0'
+    v.click('#level-delete'); assert 'at least one level' in v.inner_text('#toast')
+    v.click('#level-new'); assert v.input_value('#l-name') == 'Level 1'; v.keyboard.type('level 0'); v.keyboard.press('Enter'); assert 'Another level' in v.inner_text('#l-note'); SHOTS and v.screenshot(path=os.path.join(SHOTS, '33-level-name.png'))
+    v.fill('#l-name', 'Hidden yard'); v.keyboard.press('Enter'); v.wait_for_selector('#level-name', state='hidden'); assert tabs.count() == 2 and now() == 'Hidden yard' and count() == 0 and v.inner_text('#show-changes') == 'Changes (1)'
+    v.click('#palette .tools button:has(span:text-is("Block"))'); v.mouse.click(700, 450); v.keyboard.press('Escape'); assert count() == 1; SHOTS and v.screenshot(path=os.path.join(SHOTS, '34-levels.png'))
+    v.click('#level-delete'); assert 'Hidden yard still has 1 element.' in v.inner_text('#toast') and tabs.count() == 2
+    v.click('#level-rename'); assert v.input_value('#l-name') == 'Hidden yard'; v.keyboard.type('Yard'); v.click('#l-ok'); assert now() == 'Yard'; v.click('#show-changes'); assert 'Level added' in v.inner_text('#c-body'); v.keyboard.press('Escape')
+    tabs.first.click(); assert now() == 'Level 0' and count() == n
+    with v.expect_download() as d: v.click('#download')
+    out = open(d.value.path(), 'rb').read(); assert b'<zlevel title="Yard" z="1"/>' in out and b' z="1"' in out.split(b'<bklist>')[1].split(b'</bklist>')[0]
+    tabs.nth(1).click(); v.keyboard.press('Control+z'); v.keyboard.press('Control+z'); assert count() == 0 and now() == 'Hidden yard'; v.click('#level-delete'); assert tabs.count() == 1 and now() == 'Level 0' and count() == n
+    v.keyboard.press('Control+z'); assert tabs.count() == 2; v.keyboard.press('Control+z'); assert tabs.count() == 1 and now() == 'Level 0'
+    for i in range(9): v.click('#level-new'); v.fill('#l-name', f'A level with a long name {i}'); v.click('#l-ok'); v.wait_for_selector('#level-name', state='hidden')
+    v.click('#level-new'); assert 'ten levels' in v.inner_text('#toast'); v.set_viewport_size({'width': 1000, 'height': 800}); assert v.evaluate('document.documentElement.scrollWidth <= innerWidth'); SHOTS and v.screenshot(path=os.path.join(SHOTS, '35-many-levels.png')); v.close()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'); assert not errors, errors; print('browser test ok'); b.close()

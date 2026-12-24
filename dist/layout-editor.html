@@ -34,7 +34,10 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; pad
 #file { color: var(--muted); overflow-wrap: anywhere; }
 header .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .work { flex: 1; min-height: 0; display: flex; }
-#stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--plan-bg); }
+.middle { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); } #levels > button { flex: none; } #level-tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-height: 158px; overflow-y: auto; padding: 4px; margin: -4px; }
+#level-tabs button { flex: none; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #level-tabs [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; } #level-new { margin-left: 8px; } #l-note { margin: 0; min-height: 24px; color: var(--danger); font-weight: 600; }
+#stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--plan-bg); }
 #canvas { position: absolute; inset: 0; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 #canvas svg.root { display: block; width: 100%; height: 100%; }
 #canvas.pan { cursor: grab; } #canvas.panning { cursor: grabbing; }
@@ -70,7 +73,7 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); tex
 aside p { margin: 0; } aside .last { margin-top: auto; font-size: 16px; }
 footer { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); color: var(--muted); } footer b { color: var(--ink); font-weight: 600; }
 #welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto; background: #f3f5f2; } #welcome > div { max-width: 560px; } #welcome h2 { font-size: 30px; line-height: 1.2; } #welcome p { margin: 12px 0 20px; } #welcome .row { display: flex; flex-wrap: wrap; gap: 10px; }
-.loaded #welcome, body:not(.loaded) aside, body:not(.loaded) .bar, body:not(.loaded) #palette, body:not(.loaded) footer, body:not(.loaded) #close { display: none; }
+.loaded #welcome, body:not(.loaded) aside, body:not(.loaded) .bar, body:not(.loaded) #levels, body:not(.loaded) #palette, body:not(.loaded) footer, body:not(.loaded) #close { display: none; }
 dialog { width: 660px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 10px; color: inherit; box-shadow: 0 16px 48px rgba(16,24,20,.35); } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: rgba(16,24,20,.45); }
 dialog form, dialog .in { display: flex; flex-direction: column; min-height: 0; } dialog .top { display: flex; justify-content: space-between; gap: 16px; padding: 22px 24px 12px; } dialog h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; } dialog .top p { margin: 4px 0 0; color: var(--muted); } dialog .x { flex: none; width: 44px; padding: 0; border: 0; font-size: 26px; line-height: 1; margin: -6px -8px 0 0; }
 dialog .scroll { overflow: auto; padding: 4px 24px 20px; display: flex; flex-direction: column; gap: 18px; } dialog .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid #e1e6e2; } dialog .end > div { display: flex; gap: 8px; margin-left: auto; }
@@ -121,6 +124,8 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
 </header>
 <div class="work">
   <nav id="palette" aria-label="Pieces"></nav>
+  <div class="middle">
+  <div id="levels" role="group" aria-label="Levels"><div id="level-tabs"></div><button type="button" id="level-new">+ New level</button><button type="button" id="level-rename">Rename</button><button type="button" id="level-delete">Delete</button></div>
   <main id="stage">
     <div id="canvas" tabindex="0" role="application" aria-label="Track plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
@@ -128,12 +133,12 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
     <div class="bar">
       <div><button type="button" class="sq" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button type="button" class="sq" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
       <div><button type="button" id="show-ids" aria-pressed="false" title="Show the ID of every element (I)">Show IDs</button><label id="track-ids-wrap" title="Straight track, curves and other track pieces" hidden><input type="checkbox" id="track-ids" checked>Track too</label></div>
-      <div id="level-wrap" hidden><label>Level <select id="level"></select></label></div>
       <div class="pad"><span>Background</span><div id="swatches"><button type="button" data-hex="#ffffff" aria-label="White"></button><button type="button" data-hex="#dfe4e0" aria-label="Grey"></button><button type="button" data-hex="#c5d4c6" aria-label="Panel green"></button><button type="button" data-hex="#2b3431" aria-label="Slate"></button><button type="button" data-hex="#0f1413" aria-label="Night"></button></div><label>Other <input type="color" id="custom-bg"></label></div>
     </div>
     <div id="menu" role="menu" hidden></div>
     <div id="welcome"><div><h2>Open your Rocrail plan</h2><p>It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary">Open file</button><button type="button" id="new-plan">New plan</button><button type="button" id="example">Try the example</button></div><p><button type="button" class="link" id="about-first">About this editor</button></p></div></div>
   </main>
+  </div>
   <aside aria-label="Find and checks">
     <div id="finder" role="search"><h2><label for="find">Find</label></h2><input id="find" type="search" placeholder="ID, address or text" autocomplete="off" spellcheck="false"><label>Look in <select id="find-in"><option value="">Usual fields</option><option value="id">ID</option><option value="blockid">Block ID</option><option value="addr">Address</option><option value="desc">Description and text</option><option value="all">Everything in the file</option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
     <h2>Checks</h2><ul id="checks"></ul><p id="no-checks" class="muted" hidden>No problems found.</p><p class="muted last">An orange dot marks elements that have a Block ID.</p></aside>
@@ -144,13 +149,18 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   <div class="scroll"><div id="tabs"></div><div id="fields"></div><details id="raw"><summary>All attributes in the file</summary><dl id="raw-list"></dl></details></div>
   <div class="end"><span id="planned" role="status"></span><div><button type="button" data-close>Cancel</button><button type="submit" id="apply" class="primary">Apply</button></div></div>
 </form></dialog>
+<dialog id="level-name" aria-labelledby="l-title"><form id="l-form" novalidate>
+  <div class="top"><h2 id="l-title"></h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="scroll"><div class="field"><label for="l-name">Name</label><input id="l-name" type="text" autocomplete="off" spellcheck="false" aria-describedby="l-note"><p id="l-note" role="status"></p></div></div>
+  <div class="end"><div><button type="button" data-close>Cancel</button><button type="submit" id="l-ok" class="primary"></button></div></div>
+</form></dialog>
 <dialog id="changes" aria-labelledby="c-title"><div class="in">
   <div class="top"><div><h2 id="c-title">Changes to this file</h2><p>Everything else stays exactly as it was.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll"><p id="c-empty">You have not changed anything yet.</p><table id="c-table"><thead><tr><th scope="col">Element</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="c-body"></tbody></table></div>
   <div class="end"><div><button type="button" data-close>Close</button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.2.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="a-title">Layout editor</h2><p>Version 0.3.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll">
     <p>An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
     <h3>Support</h3>
@@ -166,8 +176,16 @@ dialog .x { align-self: flex-start; height: 44px; flex: none; }
   <div class="end"><div><button type="button" data-close>Close</button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version 0.2.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="n-title">Change log</h2><p>You are using version 0.3.0</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
   <div class="scroll">
+    <h3>0.3.0</h3>
+    <ul>
+      <li>New: levels have tabs above the plan. Click a tab to see and edit that level. The tabs replace the Level list below the plan.</li>
+      <li>New: add a level, up to ten in a plan, or rename the one you are on.</li>
+      <li>New: delete the level you are on. It must be empty, and a plan always keeps at least one level.</li>
+      <li>You can undo all of these, and they are listed in Changes.</li>
+      <li>Fixed: a level without a number in the file is now read as level 0, as in Rocview.</li>
+    </ul>
     <h3>0.2.0</h3>
     <ul>
       <li>Fixed: a piece placed on track now keeps the track's Route IDs. Before, they were lost.</li>
@@ -309,7 +327,7 @@ const Core = (() => {
       const { text, encoding } = decode(bytes);
       this.name = name; this.text = text; this.encoding = encoding;
       this.els = []; this.levels = []; this.edits = new Map(); this.past = []; this.future = []; this.savedAt = 0;
-      this.lists = new Map(); this.uses = []; this.routes = []; this.rootEnd = null;
+      this.lists = new Map(); this.uses = []; this.routes = []; this.rootEnd = null; this.rootOpen = 0;
       const stack = [], strange = []; let root = null, m;
       TAG.lastIndex = 0;
       while ((m = TAG.exec(text))) {
@@ -317,15 +335,16 @@ const Core = (() => {
         const after = m.index + m[0].length;
         if (m[1]) {
           const open = stack.pop(); if (!open || open.tag !== m[2]) throw new Error('This file is not well formed: a closing tag does not match.');
-          if (open.el) open.el.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
+          if (open.el) open.el.end = after; if (open.level) open.level.end = after; if (open.list) open.list.close = m.index; if (!stack.length) this.rootEnd = m.index;
           if (stack.length && stack[stack.length - 1].list) stack[stack.length - 1].list.last = after;
           continue;
         }
         const depth = stack.length, tag = m[2], entry = { tag };
-        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; if (m[4]) this.rootEnd = null; }
+        if (!depth) { if (root) throw new Error('This file is not well formed: it has more than one root element.'); root = tag; this.rootOpen = after; if (m[4]) this.rootEnd = null; }
         const attrs = this._attrs(m);
         if (depth === 1) {
-          if (tag === 'zlevel') this.levels.push(attrs);
+          // Elements point to a level by its number z. Rocview leaves z out for level 0.
+          if (tag === 'zlevel') { entry.level = { attrs, z: int(attrs.get('z')?.value), title: attrs.get('title')?.value ?? '', start: m.index, end: after, insertAt: after - 1 - m[4].length, gone: false, added: false }; this.levels.push(entry.level); }
           if (!this.lists.has(tag)) { entry.list = { start: m.index, open: after, close: null, last: null, selfClosing: !!m[4] }; this.lists.set(tag, entry.list); }
         }
         // A route is only on the plan when it says so. Other elements are when they have a position.
@@ -421,13 +440,44 @@ const Core = (() => {
       if (value === was || (attr === 'ori' && value === 'west' && was === undefined)) delete e[attr]; else e[attr] = value;
       if (Object.keys(e).length) this.edits.set(i, e); else this.edits.delete(i);
     }
-    _run(step, back) { for (const c of back ? [...step].reverse() : step) if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone; else this._set(c.i, c.attr, back ? c.before : c.after); }
+    _run(step, back) { for (const c of back ? [...step].reverse() : step) if (c.level) Object.assign(c.level, back ? c.before : c.after); else if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone; else this._set(c.i, c.attr, back ? c.before : c.after); }
     undo() { const s = this.past.pop(); if (!s) return false; this._run(s, true); this.future.push(s); return true; }
     redo() { const s = this.future.pop(); if (!s) return false; this._run(s, false); this.past.push(s); return true; }
     freeId(tag) {
       const p = PREFIX[tag] || tag, used = new Set(this.els.map((e) => this.id(e.i))); let n = (this.counters ||= {})[tag] || 1;
       while (used.has(p + n)) n++; this.counters[tag] = n; return p + n;
     }
+
+    // ---------- levels ----------
+    // Every level that has an entry in the file or an element on it: [{ z, title, count }], by number.
+    levelList() {
+      const m = new Map(), at = (z, title) => { if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 }); return m.get(z); };
+      for (const l of this.levels) if (!l.gone) at(l.z, l.title);
+      for (const { i } of this.live()) at(this.level(i)).count++;
+      if (!m.size) at(0);
+      return [...m.values()].sort((a, b) => a.z - b.z);
+    }
+    // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
+    freeLevel() { const used = new Set(this.levelList().map((l) => l.z)), next = Math.max(...used) + 1; return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z)); }
+    levelNameProblem(z, name) { if (!name.trim()) return 'A level needs a name.'; return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? 'Another level has this name.' : ''; }
+    // Returns the number of the new level, or undefined when all ten are in use.
+    addLevel(name) { const z = this.freeLevel(); if (z === undefined) return undefined; this._levelStep([...(this.levels.some((l) => !l.gone) ? [] : this._unlisted()), this._newLevel(z, name.trim())]); return z; }
+    renameLevel(z, name) {
+      const title = name.trim(), l = this.levels.find((q) => !q.gone && q.z === z);
+      if (l) { if (l.title !== title) this._levelStep([{ level: l, before: { title: l.title }, after: { title } }]); return; }
+      if (this.levelList().find((q) => q.z === z)?.title === title) return;
+      this._levelStep([...(this.levels.some((q) => !q.gone) ? [] : this._unlisted(z)), this._newLevel(z, title)]);
+    }
+    // Only an empty level can go, and never the last one. The other levels keep their numbers.
+    removeLevel(z) {
+      const all = this.levelList(), l = all.find((q) => q.z === z); if (!l || l.count || all.length < 2) return false;
+      const gone = this.levels.filter((q) => !q.gone && q.z === z).map((level) => ({ level, before: { gone: false }, after: { gone: true } }));
+      this._levelStep([...gone, ...(this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z))]); return true;
+    }
+    // A plan without any level entry works, but once it has one, the others need one too.
+    _unlisted(except) { return this.levelList().filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z)).map((l) => this._newLevel(l.z, l.title)); }
+    _newLevel(z, title) { const level = { z, title, attrs: new Map(), gone: true, added: true }; this.levels.push(level); return { level, before: { gone: true }, after: { gone: false } }; }
+    _levelStep(step) { this._run(step, false); if (this.savedAt > this.past.length) this.savedAt = -1; this.past.push(step); this.future = []; }
 
     // ---------- building ----------
     // Cells in use on a level: "x:y" -> element. Texts and hidden elements do not count.
@@ -498,7 +548,7 @@ const Core = (() => {
     renameChanges(i, name) { return [{ i, attr: 'id', value: name }, ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []), ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name }))]; }
     idProblem(i, name) { if (!name) return 'An ID cannot be empty.'; return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name) ? 'Another element of this kind has this ID.' : ''; }
 
-    get dirty() { return this.savedAt !== this.past.length && this.diff().length > 0; }
+    get dirty() { return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0; }
     markSaved() { this.savedAt = this.past.length; }
     // Net changes against the file: edited values, plus whole elements added or removed.
     diff() {
@@ -508,6 +558,10 @@ const Core = (() => {
         const ed = this.edits.get(e.i); if (ed) for (const attr of Object.keys(ed)) out.push({ i: e.i, attr, before: this.original(e.i, attr), after: ed[attr] });
       }
       return out;
+    }
+
+    levelDiff() {
+      return this.levels.flatMap((l) => { const before = l.attrs.get('title')?.value ?? ''; return l.added || l.gone ? (l.added !== l.gone ? [{ level: l, whole: l.added ? 'added' : 'removed' }] : []) : l.title !== before ? [{ level: l, before, after: l.title }] : []; });
     }
 
     // Only the changes are written. Everything else keeps its exact bytes.
@@ -522,7 +576,17 @@ const Core = (() => {
         if (a) patches.push([a.start, a.end, escapeXml(after ?? '', a.quote, this.encoding)]);
         else if (after !== undefined) { let at = el.insertAt; while (/\s/.test(t[at - 1])) at--; patches.push([at, at, attr(k, after)]); }
       }
+      const first = indent(this.levels.find((l) => !l.added)?.start ?? 0);
       const fileIndent = [...this.lists.values()].map((l) => indent(l.start)).find(Boolean) || `${nl}  `, missing = [];
+      const entries = [];
+      for (const { level: l, whole, after } of this.levelDiff()) {
+        const a = l.attrs.get('title');
+        if (whole === 'added') entries.push(`<zlevel${attr('title', l.title)}${attr('z', String(l.z))}/>`);
+        else if (whole) patches.push([l.start - (indent(l.start) || '').length, l.end, '']);
+        else if (a) patches.push([a.start, a.end, escapeXml(after, a.quote, this.encoding)]);
+        else { let at = l.insertAt; while (/\s/.test(t[at - 1])) at--; patches.push([at, at, attr('title', after)]); }
+      }
+      if (entries.length) { const at = Math.max(this.rootOpen, ...this.levels.filter((l) => !l.added).map((l) => l.end)); patches.push([at, at, entries.map((x) => (first || fileIndent) + x).join('')]); }
       for (const [tag, rows] of fresh) {
         const l = this.lists.get(`${tag}list`), sep = (l && l.last && indent(this.els.find((e) => e.tag === tag && !e.added)?.start ?? 0)) || `${(l && indent(l.start)) || fileIndent}  `, body = rows.map((x) => sep + x).join('');
         if (!l) missing.push(`${fileIndent}<${tag}list>${body}${fileIndent}</${tag}list>`);
@@ -1135,11 +1199,11 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   function changeList() {
     const out = [], seen = new Map(), hex = (v) => (v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, '0')).join('')}` : '');
     for (const c of plan.diff()) { if (!/^bg(red|green|blue)$/.test(c.attr || '')) { out.push(c); continue; } if (seen.has(c.i)) continue; seen.set(c.i, 1); out.push({ i: c.i, attr: 'bg', before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => plan.original(c.i, a))), after: plan.colour(c.i) }); }
-    return out;
+    return [...plan.levelDiff(), ...out];
   }
   function openChanges() {
     const d = changeList(), label = { x: 'Column', y: 'Row', ori: 'Facing', id: 'ID', prev_id: 'Previous ID' }; $('c-empty').hidden = d.length > 0; $('c-table').hidden = !d.length;
-    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })]))));
+    $('c-body').replaceChildren(...d.slice(0, 2000).map((c) => (c.level ? el('tr', {}, el('td', { textContent: c.level.title || `Level ${c.level.z}` }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `Level ${c.whole}` })] : [el('td', { textContent: 'Name of the level' }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after })])) : el('tr', {}, el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }), ...(c.whole ? [el('td', { colSpan: 3, textContent: `${cap(NAMES[plan.kind(c.i)][0])} ${c.whole}` })] : [el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }), el('td', { textContent: c.before || '(empty)' }), el('td', { textContent: c.after || '(empty)' })])))));
     $('changes').showModal();
   }
   // ---------- about, change log ----------
@@ -1179,9 +1243,34 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   });
 
   // ---------- levels, undo, files ----------
-  function setLevel(z) { setTool(null); level = z; sel = new Set(); $('level').value = String(z); draw(); fit(); renderFind(); }
+  function setLevel(z) { setTool(null); level = z; sel = new Set(); renderLevels(); draw(); fit(); renderFind(); }
+  function renderLevels() {
+    $('level-tabs').replaceChildren(...plan.levelList().map(({ z, title }) => { const b = el('button', { type: 'button', textContent: title, title }); b.setAttribute('aria-pressed', String(z === level)); b.onclick = () => { if (z !== level) setLevel(z); canvas.focus({ preventScroll: true }); }; return b; }));
+    $('level-tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  // One dialog for a new level and for a new name. renaming: the number of the level, or null for a new one.
+  let renaming = null;
+  function askLevelName(z) {
+    renaming = z; $('l-title').textContent = z === null ? 'New level' : 'Rename level'; $('l-ok').textContent = z === null ? 'Add level' : 'Rename'; $('l-note').textContent = '';
+    $('l-name').value = z === null ? `Level ${plan.freeLevel()}` : plan.levelList().find((l) => l.z === z).title; $('level-name').showModal(); $('l-name').focus(); $('l-name').select();
+  }
+  $('level-new').onclick = () => { if (plan.freeLevel() === undefined) say('This plan already has ten levels, the most that Rocrail numbers.', true); else askLevelName(null); };
+  $('level-rename').onclick = () => askLevelName(level);
+  $('l-name').oninput = () => { $('l-note').textContent = ''; };
+  $('l-form').onsubmit = (e) => {
+    e.preventDefault(); const name = $('l-name').value.trim(), problem = plan.levelNameProblem(renaming, name); if (problem) { $('l-note').textContent = problem; $('l-name').focus(); return; }
+    $('level-name').close(); if (renaming === null) { setLevel(plan.addLevel(name)); refresh(); say(`${name} added`); } else { plan.renameLevel(renaming, name); refresh(); }
+  };
+  $('level-delete').onclick = () => {
+    const all = plan.levelList(), n = all.findIndex((l) => l.z === level), { title, count } = all[n];
+    if (all.length < 2) { say('A plan needs at least one level.', true); return; }
+    if (count) { say(`Only an empty level can be deleted. ${title} still has ${count} ${count === 1 ? 'element' : 'elements'}.`, true); return; }
+    plan.removeLevel(level); setLevel((all[n - 1] || all[n + 1]).z); refresh(); say(`${title} deleted. You can undo it.`);
+  };
   function refresh() {
     if ($('toast').classList.contains('bad')) $('toast').hidden = true;
+    // Undo, or deleting the last element, can take the level away.
+    const zs = plan.levelList().map((l) => l.z); if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]); else renderLevels();
     sel = new Set([...sel].filter((i) => !plan.els[i].gone)); draw(); renderChecks(); renderFind(); const n = changeList().length; $('undo').disabled = !plan.past.length; $('redo').disabled = !plan.future.length;
     $('show-changes').textContent = `Changes (${n})`; $('file').textContent = plan.name + (plan.dirty ? ', not downloaded yet' : ''); document.title = `${plan.dirty ? '• ' : ''}${plan.name} - Layout editor`;
   }
@@ -1197,8 +1286,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
     let next; try { next = new Plan(bytes, name); } catch (e) { if (e.unknown) { openUnknown(e.unknown, name); return; } say(`${name} could not be opened. ${e.message}`, true); return; }
     setTool(null);
     plan = next; sel = new Set(); $('find').value = ''; $('toast').hidden = true; document.body.classList.add('loaded');
-    const zs = [...new Set([...plan.els.map((e) => plan.level(e.i)), ...plan.levels.map((l, n) => parseInt(l.get('z')?.value ?? n, 10) || 0), ...(plan.els.length || plan.levels.length ? [] : [0])])].sort((a, b) => a - b), titles = new Map(plan.levels.map((l, n) => [parseInt(l.get('z')?.value ?? n, 10), l.get('title')?.value]));
-    level = zs.find((z) => plan.els.some((e) => plan.level(e.i) === z)) ?? zs[0]; $('level').replaceChildren(...zs.map((z) => el('option', { value: String(z), textContent: titles.get(z) || `Level ${z}` }))); $('level').value = String(level); $('level-wrap').hidden = zs.length < 2;
+    const all = plan.levelList(); level = (all.find((l) => l.count) || all[0]).z;
     ['download', 'show-changes'].forEach((id) => { $(id).disabled = false; }); refresh(); fit(); canvas.focus({ preventScroll: true });
   }
   // ---------- tile colours ----------
@@ -1232,7 +1320,7 @@ const EXAMPLE = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\u003cplan tit
   $('picker').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
   $('open').onclick = pick; $('open-first').onclick = pick; $('close').onclick = closePlan; $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml'); $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
   $('download').onclick = download; $('undo').onclick = undo; $('redo').onclick = redo; $('show-changes').onclick = openChanges; $('sel-props').onclick = () => openProperties(); $('sel-rotate').onclick = () => turn(true); $('sel-clear').onclick = () => select([]);
-  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); }; $('level').onchange = (e) => setLevel(parseInt(e.target.value, 10));
+  $('zoom-in').onclick = () => zoomBy(1.2); $('zoom-out').onclick = () => zoomBy(1 / 1.2); $('fit').onclick = () => fit(); $('show-ids').onclick = toggleIds; $('track-ids').onchange = (e) => { showTrackIds(e.target.checked); canvas.focus({ preventScroll: true }); };
   document.querySelectorAll('#swatches button').forEach((b) => { b.style.setProperty('--c', b.dataset.hex); b.onclick = () => setBackground(b.dataset.hex); }); $('custom-bg').oninput = (e) => setBackground(e.target.value);
   for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]); });
   window.addEventListener('beforeunload', (e) => { if (plan?.dirty) e.preventDefault(); });

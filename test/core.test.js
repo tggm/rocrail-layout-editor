@@ -210,3 +210,32 @@ test('the palette has every kind of piece in the plan with all elements', { skip
   const p = open('all-elements.xml'), key = (tag, get) => { const { custom, svg, known, ...s } = shape(tag, get); if (tag === 'tx') delete s.w; if (s.slips === 'default' || !s.slips) delete s.slips; return `${tag} ${JSON.stringify(s)} ${s.signal === 'main' ? get('aspects') === '2' : ''}`; };
   const offered = new Set(palette.map(([, tag, attrs]) => key(tag, (a) => attrs[a]))); assert.deepEqual(p.els.filter((e) => !offered.has(key(e.tag, (a) => p.get(e.i, a)))).map((e) => p.id(e.i)), []);
 });
+test('levels: a missing z is 0, and numbers may have gaps', () => {
+  const p = xml('<plan><zlevel title="A"/><zlevel title="B" z="3"/><tklist><tk id="t1" x="0" y="0"/><tk id="t2" x="0" y="0" z="5" show="false"/></tklist></plan>');
+  assert.deepEqual(p.levelList(), [{ z: 0, title: 'A', count: 1 }, { z: 3, title: 'B', count: 0 }, { z: 5, title: 'Level 5', count: 1 }]);
+  assert.deepEqual(xml('<plan></plan>').levelList(), [{ z: 0, title: 'Level 0', count: 0 }]);
+});
+test('levels: add, rename and delete change only their own entry, and undo restores the bytes', () => {
+  for (const nl of ['\n', '\r\n']) {
+    const src = ['<plan>', '  <zlevel title="A" active="true"/>', '  <zlevel title="B" z="1" tabidx="-1"></zlevel>', '  <tklist>', '    <tk id="t1" x="0" y="0" z="0"/>', '  </tklist>', '</plan>', ''].join(nl), p = xml(src);
+    assert.equal(p.addLevel(' Yard & "shed" '), 2); assert.equal(str(p), src.replace('</zlevel>', `</zlevel>${nl}  <zlevel title="Yard &amp; &quot;shed&quot;" z="2"/>`)); assert.ok(p.dirty);
+    p.undo(); assert.ok(!p.dirty); assert.equal(str(p), src);
+    p.renameLevel(0, 'Main'); assert.equal(str(p), src.replace('"A"', '"Main"')); p.undo(); assert.equal(str(p), src); p.renameLevel(0, 'A'); assert.equal(p.past.length, 0);
+    assert.equal(p.removeLevel(0), false, 'not empty'); assert.ok(p.removeLevel(1)); assert.equal(str(p), src.replace(`${nl}  <zlevel title="B" z="1" tabidx="-1"></zlevel>`, ''));
+    p.undo(); assert.equal(str(p), src); p.redo(); assert.equal(p.levelList().length, 1); assert.equal(p.removeLevel(0), false, 'the last one stays');
+  }
+});
+test('levels: an element on a new level is saved with it, and the level is then not empty', () => {
+  const p = xml('<plan></plan>'), z = p.addLevel('Upper'); assert.equal(z, 1);
+  p.place([{ tag: 'tk', attrs: { type: 'straight', x: 2, y: 2, z } }]); assert.equal(p.removeLevel(z), false);
+  const again = new Plan(p.serialize()); assert.deepEqual(again.levelList(), [{ z: 0, title: 'Level 0', count: 0 }, { z: 1, title: 'Upper', count: 1 }]);
+  assert.ok(again.removeLevel(0)); assert.deepEqual(new Plan(again.serialize()).levelList(), [{ z: 1, title: 'Upper', count: 1 }]);
+  // Delete all levels of the file and add one: nothing is left of the old ones.
+  const q = xml('<plan>\n  <zlevel title="A"/>\n</plan>'); q.addLevel('B'); q.removeLevel(0); assert.equal(str(q), '<plan>\n  <zlevel title="B" z="1"/>\n</plan>');
+});
+test('levels: names, and at most ten', () => {
+  const p = xml('<plan><zlevel z="1"/><zlevel title="B" z="9"/></plan>'); assert.equal(p.freeLevel(), 0);
+  assert.match(p.levelNameProblem(null, ' '), /needs a name/); assert.match(p.levelNameProblem(null, 'b'), /Another/); assert.equal(p.levelNameProblem(9, 'B'), '');
+  p.renameLevel(1, 'One'); assert.match(str(p), /<zlevel z="1" title="One"\/>/);
+  for (let n = 0; n < 8; n++) assert.notEqual(p.addLevel(`N${n}`), undefined); assert.equal(p.addLevel('Too many'), undefined);
+});
