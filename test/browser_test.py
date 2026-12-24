@@ -175,9 +175,12 @@ with sync_playwright() as p:
     # languages. Until German is complete there is no switch. A stand-in for German marks every text, so that a text outside lang/ shows up
     html = open(os.path.join(ROOT, 'dist', 'layout-editor.html'), encoding='utf-8').read(); line = re.search(r'const TEXTS = (.*);\n', html); texts = json.loads(line.group(1)); full = lambda v: v != '' if isinstance(v, str) else bool(v['one'] and v['other']); ready = all(full(v) for v in texts['de'].values())
     v = b.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); assert v.is_visible('#language') == ready; v.close()
-    # the real German at 1280 px: the top bar stays on one row, and no word in the palette breaks without a hyphen
-    if ready:
-        ctx = b.new_context(locale='de-DE', viewport={'width': 1280, 'height': 800}); v = ctx.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); v.click('#example'); assert v.locator('header').bounding_box()['height'] < 80
+    # the real German at 1280 px: the top bar stays on one row, and no word in the palette breaks without a hyphen.
+    # Measured in Arial, because the fonts of Linux are much wider, and on Windows also in its own font
+    for font in (['Arial', ''] if os.name == 'nt' else ['Arial']) if ready else []:
+        ctx = b.new_context(locale='de-DE', viewport={'width': 1280, 'height': 800}); v = ctx.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); v.click('#example')
+        if font: v.evaluate('''f => { const s = new CSSStyleSheet(); s.replaceSync(`* { font-family: ${f}, 'Liberation Sans' !important }`); document.adoptedStyleSheets = [s]; }''', font)
+        assert v.locator('header').bounding_box()['height'] < 80, (font, v.locator('header').bounding_box())
         broken = v.evaluate('''() => { const out = []; document.querySelectorAll('#palette details').forEach(d => { d.open = true; });
           const walk = document.createTreeWalker(document.querySelector('#palette'), NodeFilter.SHOW_TEXT);
           while (walk.nextNode()) { const n = walk.currentNode; if (n.parentElement.closest('svg')) continue;
