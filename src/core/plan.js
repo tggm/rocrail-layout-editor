@@ -218,38 +218,6 @@ export class Plan {
   live() {
     return this.els.filter((e) => !e.gone);
   }
-  // Finds elements by text. where: '' for the usual fields, 'id', 'blockid', 'addr', 'desc', or 'all' for every attribute.
-  // Addresses and track numbers must match exactly, the rest may match in part. Returns [{ i, attr, value }], best first.
-  search(text, where = '') {
-    const q = text.trim().toLowerCase(),
-      out = [];
-    if (!q) return out;
-    const part =
-        { '': ['id', 'blockid', 'desc', 'text', 'iid'], id: ['id'], blockid: ['blockid'], desc: ['desc', 'text'] }[
-          where
-        ] || [],
-      exact =
-        where === 'addr'
-          ? ['addr', 'addr1', 'addr2']
-          : where === '' && q !== '0'
-            ? ['addr', 'addr1', 'addr2', 'tknr']
-            : [];
-    for (const { i, attrs } of this.live()) {
-      const names =
-          where === 'all' ? [...new Set(['id', ...attrs.keys(), ...Object.keys(this.edits.get(i) || {})])] : part,
-        has = (a) => (this.get(i, a) || '').toLowerCase();
-      const attr = names.find((a) => has(a).includes(q)) || exact.find((a) => has(a) === q);
-      if (!attr) continue;
-      const v = has(attr);
-      out.push({
-        i,
-        attr,
-        value: this.get(i, attr),
-        rank: attr !== 'id' ? 3 : v === q ? 0 : v.startsWith(q) ? 1 : 2,
-      });
-    }
-    return out.sort((a, b) => a.rank - b.rank).map(({ i, attr, value }) => ({ i, attr, value }));
-  }
 
   // ---------- editing ----------
   // changes: [{ i, attr, value }]. Each call below is one undo step.

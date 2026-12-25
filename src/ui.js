@@ -11,6 +11,7 @@ import { lightUp } from './core/light-up.js';
 import { check } from './core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
+import { search } from './core/find.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -1743,7 +1744,7 @@ function showElements(els) {
 
 // ---------- find ----------
 function renderFind() {
-  const found = plan ? plan.search($('find').value, $('find-in').value) : [],
+  const found = plan ? search(plan, $('find').value, $('find-in').value) : [],
     max = 50,
     note = $('find-note'),
     here = found.filter((f) => plan.level(f.i) === level),
