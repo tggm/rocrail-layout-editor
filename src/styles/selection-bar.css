@@ -1,0 +1,41 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+#lit-note {
+  width: 0;
+  min-width: 100%;
+  padding: 0 12px 6px 0;
+  font-weight: 600;
+}
+#selection {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  max-width: calc(100% - 32px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+#selection #sel-detail {
+  color: #c3ccc7;
+  margin-right: 6px;
+}
+#selection > button {
+  border: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+#selection #sel-clear {
+  background: none;
+  color: #fff;
+  font-weight: 400;
+}
+#selection #sel-clear:hover:not(:disabled) {
+  background: #36413c;
+}

@@ -16,7 +16,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Layout editor</title>
-<style>:root {
+<style>/* src/styles/base.css */
+:root {
   --ink: #18201d;
   --muted: #46514c;
   --line: #cdd4cf;
@@ -41,7 +42,7 @@ body {
   flex-direction: column;
   font:
     17px/1.4 system-ui,
-    'Segoe UI',
+    "Segoe UI",
     Roboto,
     Ubuntu,
     sans-serif;
@@ -93,6 +94,37 @@ button.primary:disabled {
   outline: 3px solid #f0a020;
   outline-offset: 2px;
 }
+.work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.middle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.link:hover {
+  background: none !important;
+  color: #083f8e;
+}
+summary {
+  min-height: 44px;
+  display: list-item;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+/* src/styles/header.css */
 header {
   display: flex;
   flex-wrap: wrap;
@@ -102,7 +134,6 @@ header {
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
-/* A long file name is cut with …, and "not downloaded yet" goes below it, so that the bar keeps its height. */
 #file {
   flex: 1 1 0;
   min-width: 160px;
@@ -133,7 +164,7 @@ header {
   border-left: 0;
   border-radius: 0 6px 6px 0;
 }
-#language [aria-pressed='true'] {
+#language [aria-pressed=true] {
   background: var(--ink);
   color: #fff;
 }
@@ -155,17 +186,8 @@ header .actions {
     padding-right: 8px;
   }
 }
-.work {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.middle {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
+
+/* src/styles/levels.css */
 #levels {
   display: flex;
   flex-wrap: wrap;
@@ -195,7 +217,7 @@ header .actions {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#level-tabs [aria-pressed='true'] {
+#level-tabs [aria-pressed=true] {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
@@ -210,6 +232,8 @@ header .actions {
   color: var(--danger);
   font-weight: 600;
 }
+
+/* src/styles/plan.css */
 #stage {
   position: relative;
   flex: 1;
@@ -237,6 +261,64 @@ header .actions {
 #canvas.panning {
   cursor: grabbing;
 }
+#canvas.building {
+  cursor: crosshair;
+}
+#canvas.grab-sel {
+  cursor: move;
+}
+#canvas.building.pan {
+  cursor: grab;
+}
+#marquee {
+  position: absolute;
+  border: 2px dashed var(--plan-sel);
+  background: var(--plan-sel-fill);
+  pointer-events: none;
+}
+#dots path {
+  stroke: var(--plan-ink);
+  stroke-width: 1;
+  opacity: 0.35;
+}
+#sheet .off {
+  fill: var(--plan-ink);
+  opacity: 0.13;
+}
+#sheet .edge {
+  fill: none;
+  stroke: var(--plan-ink);
+  stroke-width: 2.5;
+  opacity: 0.6;
+}
+#sheet text {
+  fill: var(--plan-ink);
+  font-size: 15px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  opacity: 0.8;
+}
+#sheet.far text {
+  font-size: 34px;
+}
+#ghost {
+  pointer-events: none;
+  opacity: 0.85;
+}
+#ghost .el.bad,
+#ghost.bad .el {
+  color: #d0261a;
+}
+#ghost .el.bad .hit,
+#ghost.bad .el .hit {
+  stroke: #d0261a;
+  fill: rgba(208, 38, 26, 0.22);
+}
+#layer.moving .el.on {
+  opacity: 0.25;
+}
+
+/* src/styles/element.css */
 .el {
   color: var(--plan-ink);
 }
@@ -289,7 +371,6 @@ header .actions {
   stroke: var(--plan-sel);
   stroke-width: 1.5;
 }
-/* Light up Block ID: a yellow line inside dark track, or grey track on a dark background. Outlines have a dark edge. */
 .el.lit .body {
   stroke: var(--plan-lit);
 }
@@ -316,12 +397,64 @@ header .actions {
   stroke: #ffd400;
   stroke-width: 5;
 }
-#lit-note {
-  width: 0;
-  min-width: 100%;
-  padding: 0 12px 6px 0;
-  font-weight: 600;
+.el rect.tint {
+  stroke: none;
 }
+.el.tinted rect.box {
+  stroke-width: 3;
+}
+.el.blocks {
+  color: #d0261a;
+}
+.el.blocks .hit {
+  stroke: #d0261a;
+  stroke-width: 3;
+}
+.el .road-edge {
+  stroke: currentColor;
+  stroke-width: 27.5;
+}
+.el .road-edge.slant {
+  stroke-width: 19.5;
+}
+.el .road-fill {
+  stroke: var(--plan-road);
+  stroke-width: 22;
+}
+.el .road-fill.slant {
+  stroke-width: 15.5;
+}
+.el .road-box {
+  stroke: var(--plan-box);
+  stroke-width: 22;
+}
+.el.road .core {
+  stroke: #fff;
+}
+.el.road .thin {
+  stroke-width: 2.5;
+}
+.el .head {
+  fill: currentColor;
+}
+.el .light {
+  fill: var(--plan-bg);
+}
+.el .custom {
+  stroke-dasharray: 5 4;
+}
+.el .id {
+  font-weight: 600;
+  stroke: var(--plan-bg);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+#canvas:not(.ids) .id,
+#canvas.no-track-ids .id.track {
+  display: none;
+}
+
+/* src/styles/tooltips.css */
 .has-tip {
   position: relative;
   display: flex;
@@ -349,11 +482,13 @@ header .actions {
   visibility: hidden;
   transition: none;
 }
-#marquee {
-  position: absolute;
-  border: 2px dashed var(--plan-sel);
-  background: var(--plan-sel-fill);
-  pointer-events: none;
+
+/* src/styles/selection-bar.css */
+#lit-note {
+  width: 0;
+  min-width: 100%;
+  padding: 0 12px 6px 0;
+  font-weight: 600;
 }
 #selection {
   position: absolute;
@@ -379,6 +514,16 @@ header .actions {
   color: var(--ink);
   font-weight: 600;
 }
+#selection #sel-clear {
+  background: none;
+  color: #fff;
+  font-weight: 400;
+}
+#selection #sel-clear:hover:not(:disabled) {
+  background: #36413c;
+}
+
+/* src/styles/colours.css */
 #colours {
   flex-basis: 100%;
   margin: 4px 0;
@@ -403,19 +548,17 @@ header .actions {
   background: none;
 }
 .swatches button:not(.none)::before {
-  content: '';
+  content: "";
   width: 28px;
   height: 28px;
   border-radius: 4px;
   border: 1px solid #6b7671;
   background: var(--c);
 }
-.swatches button[aria-pressed='true']::before {
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 5px var(--accent);
+.swatches button[aria-pressed=true]::before {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent);
 }
-.swatches .none[aria-pressed='true'] {
+.swatches .none[aria-pressed=true] {
   box-shadow: inset 0 0 0 3px var(--accent);
 }
 .swatches label {
@@ -433,26 +576,8 @@ header .actions {
   background: none;
   cursor: pointer;
 }
-.field.wide {
-  grid-column: 1 / -1;
-}
-.field .title {
-  font-weight: 600;
-}
-.el rect.tint {
-  stroke: none;
-}
-.el.tinted rect.box {
-  stroke-width: 3;
-}
-#selection #sel-clear {
-  background: none;
-  color: #fff;
-  font-weight: 400;
-}
-#selection #sel-clear:hover:not(:disabled) {
-  background: #36413c;
-}
+
+/* src/styles/view-bar.css */
 .bar {
   position: absolute;
   left: 16px;
@@ -509,18 +634,23 @@ header .actions {
   place-items: center;
 }
 #swatches button::before {
-  content: '';
+  content: "";
   width: 22px;
   height: 22px;
   border-radius: 50%;
   border: 1px solid #6b7671;
   background: var(--c);
 }
-#swatches button[aria-pressed='true']::before {
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 5px var(--accent);
+#swatches button[aria-pressed=true]::before {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent);
 }
+#show-ids[aria-pressed=true],
+#light-up[aria-pressed=true] {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* src/styles/menu.css */
 #menu {
   position: absolute;
   width: 290px;
@@ -548,6 +678,8 @@ header .actions {
 #menu button:first-child .hint {
   font-weight: 400;
 }
+
+/* src/styles/checks.css */
 aside {
   width: 320px;
   flex: none;
@@ -558,6 +690,13 @@ aside {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+aside p {
+  margin: 0;
+}
+aside .last {
+  margin-top: auto;
+  font-size: 16px;
 }
 #checks {
   list-style: none;
@@ -589,25 +728,8 @@ aside {
 #checks strong {
   font-weight: 600;
 }
-button.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-button.link:hover {
-  background: none !important;
-  color: #083f8e;
-}
-aside p {
-  margin: 0;
-}
-aside .last {
-  margin-top: auto;
-  font-size: 16px;
-}
+
+/* src/styles/legend.css */
 footer {
   display: flex;
   flex-wrap: wrap;
@@ -621,6 +743,8 @@ footer b {
   color: var(--ink);
   font-weight: 600;
 }
+
+/* src/styles/welcome.css */
 #welcome {
   position: absolute;
   inset: 0;
@@ -654,6 +778,8 @@ body:not(.loaded) footer,
 body:not(.loaded) #close {
   display: none;
 }
+
+/* src/styles/dialog.css */
 dialog {
   width: 660px;
   max-width: calc(100vw - 32px);
@@ -701,6 +827,11 @@ dialog .x {
   line-height: 1;
   margin: -6px -8px 0 0;
 }
+dialog .x {
+  align-self: flex-start;
+  height: 44px;
+  flex: none;
+}
 dialog .scroll {
   overflow: auto;
   padding: 4px 24px 20px;
@@ -722,12 +853,29 @@ dialog .end > div {
   gap: 8px;
   margin-left: auto;
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #e1e6e2;
+  overflow-wrap: anywhere;
+}
+th {
+  font-weight: 600;
+}
+
+/* src/styles/properties.css */
 #tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-#tabs [aria-pressed='true'] {
+#tabs [aria-pressed=true] {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
@@ -748,7 +896,13 @@ dialog .end > div {
 .field > label:first-child {
   font-weight: 600;
 }
-.field input[type='text'],
+.field.wide {
+  grid-column: 1 / -1;
+}
+.field .title {
+  font-weight: 600;
+}
+.field input[type=text],
 .field select {
   width: 100%;
   min-height: 44px;
@@ -758,8 +912,12 @@ dialog .end > div {
   background: #fff;
   font-size: 18px;
 }
-.field [aria-invalid='true'] {
+.field [aria-invalid=true] {
   border: 2px solid var(--danger);
+}
+.field input:disabled {
+  background: #edf1ee;
+  color: var(--muted);
 }
 ::placeholder {
   color: #5d6863;
@@ -771,7 +929,7 @@ dialog .end > div {
   gap: 8px;
   min-height: 32px;
 }
-input[type='checkbox'] {
+input[type=checkbox] {
   width: 20px;
   height: 20px;
   accent-color: var(--accent);
@@ -783,12 +941,6 @@ input[type='checkbox'] {
 }
 .note.error {
   color: var(--danger);
-}
-summary {
-  min-height: 44px;
-  display: list-item;
-  padding: 10px 0;
-  cursor: pointer;
 }
 #raw dl {
   margin: 0;
@@ -809,21 +961,8 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-th,
-td {
-  padding: 8px 12px 8px 0;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid #e1e6e2;
-  overflow-wrap: anywhere;
-}
-th {
-  font-weight: 600;
-}
+
+/* src/styles/toast.css */
 #toast {
   position: fixed;
   left: 50%;
@@ -839,6 +978,8 @@ th {
 #toast.bad {
   background: var(--danger);
 }
+
+/* src/styles/palette.css */
 #palette {
   width: 222px;
   flex: none;
@@ -880,7 +1021,7 @@ th {
   height: 34px;
   max-width: 80px;
 }
-#palette button[aria-pressed='true'] {
+#palette button[aria-pressed=true] {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
@@ -888,126 +1029,8 @@ th {
   --plan-bg: var(--accent);
   --plan-box: var(--accent);
 }
-#dots path {
-  stroke: var(--plan-ink);
-  stroke-width: 1;
-  opacity: 0.35;
-}
-#canvas.building {
-  cursor: crosshair;
-}
-#canvas.grab-sel {
-  cursor: move;
-}
-#canvas.building.pan {
-  cursor: grab;
-}
-#sheet .off {
-  fill: var(--plan-ink);
-  opacity: 0.13;
-}
-#sheet .edge {
-  fill: none;
-  stroke: var(--plan-ink);
-  stroke-width: 2.5;
-  opacity: 0.6;
-}
-#sheet text {
-  fill: var(--plan-ink);
-  font-size: 15px;
-  text-anchor: middle;
-  dominant-baseline: central;
-  opacity: 0.8;
-}
-#sheet.far text {
-  font-size: 34px;
-}
-.el.blocks {
-  color: #d0261a;
-}
-.el.blocks .hit {
-  stroke: #d0261a;
-  stroke-width: 3;
-}
-#ghost {
-  pointer-events: none;
-  opacity: 0.85;
-}
-#ghost .el.bad,
-#ghost.bad .el {
-  color: #d0261a;
-}
-#ghost .el.bad .hit,
-#ghost.bad .el .hit {
-  stroke: #d0261a;
-  fill: rgba(208, 38, 26, 0.22);
-}
-#layer.moving .el.on {
-  opacity: 0.25;
-}
-.field input:disabled {
-  background: #edf1ee;
-  color: var(--muted);
-}
-@media (max-width: 1180px) {
-  aside {
-    width: 260px;
-  }
-  #palette {
-    width: 216px;
-  }
-}
-@media (max-width: 900px) {
-  .work {
-    flex-wrap: wrap;
-  }
-  #palette {
-    width: 216px;
-    max-height: 60vh;
-  }
-  #stage {
-    min-height: 50vh;
-  }
-  aside {
-    width: 100%;
-    max-height: 34vh;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-}
-/* road, signals, symbols from other themes */
-.el .road-edge {
-  stroke: currentColor;
-  stroke-width: 27.5;
-}
-.el .road-edge.slant {
-  stroke-width: 19.5;
-}
-.el .road-fill {
-  stroke: var(--plan-road);
-  stroke-width: 22;
-}
-.el .road-fill.slant {
-  stroke-width: 15.5;
-}
-.el .road-box {
-  stroke: var(--plan-box);
-  stroke-width: 22;
-}
-.el.road .core {
-  stroke: #fff;
-}
-.el.road .thin {
-  stroke-width: 2.5;
-}
-.el .head {
-  fill: currentColor;
-}
-.el .light {
-  fill: var(--plan-bg);
-}
-.el .custom {
-  stroke-dasharray: 5 4;
+#palette button[aria-pressed=true] {
+  --plan-road: #5f93dd;
 }
 #palette summary {
   min-height: 0;
@@ -1020,14 +1043,6 @@ th {
 #palette details:not([open]) summary {
   margin-bottom: 0;
 }
-#palette button[aria-pressed='true'] {
-  --plan-road: #5f93dd;
-}
-dialog .x {
-  align-self: flex-start;
-  height: 44px;
-  flex: none;
-}
 .own {
   display: grid;
   gap: 8px;
@@ -1037,6 +1052,8 @@ dialog .x {
   margin: 0;
   font-size: 16px;
 }
+
+/* src/styles/about.css */
 #about,
 #news {
   width: min(560px, calc(100vw - 32px));
@@ -1088,22 +1105,8 @@ dialog .x {
   overflow-wrap: anywhere;
   user-select: all;
 }
-/* IDs on the plan, and find */
-.el .id {
-  font-weight: 600;
-  stroke: var(--plan-bg);
-  stroke-width: 2.5;
-  paint-order: stroke;
-}
-#canvas:not(.ids) .id,
-#canvas.no-track-ids .id.track {
-  display: none;
-}
-#show-ids[aria-pressed='true'],
-#light-up[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
-}
+
+/* src/styles/find.css */
 #finder {
   display: flex;
   flex-direction: column;
@@ -1154,6 +1157,8 @@ dialog .x {
   color: var(--muted);
   font-size: 16px;
 }
+
+/* src/styles/id-list.css */
 .choices {
   position: fixed;
   z-index: 3;
@@ -1187,13 +1192,43 @@ dialog .x {
 .choices li:hover {
   background: #edf1ee;
 }
-.choices li[aria-selected='true'] {
+.choices li[aria-selected=true] {
   background: var(--accent);
   color: #fff;
 }
-.choices li[aria-selected='true'] span {
+.choices li[aria-selected=true] span {
   color: #fff;
 }
+
+/* src/styles/narrow.css */
+@media (max-width: 1180px) {
+  aside {
+    width: 260px;
+  }
+  #palette {
+    width: 216px;
+  }
+}
+@media (max-width: 900px) {
+  .work {
+    flex-wrap: wrap;
+  }
+  #palette {
+    width: 216px;
+    max-height: 60vh;
+  }
+  #stage {
+    min-height: 50vh;
+  }
+  aside {
+    width: 100%;
+    max-height: 34vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* src/styles/main.css */
 </style>
 </head>
 <body>

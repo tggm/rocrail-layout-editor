@@ -1,0 +1,30 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* Narrow windows. This file must be the last one: it changes rules of several other files. */
+
+@media (max-width: 1180px) {
+  aside {
+    width: 260px;
+  }
+  #palette {
+    width: 216px;
+  }
+}
+@media (max-width: 900px) {
+  .work {
+    flex-wrap: wrap;
+  }
+  #palette {
+    width: 216px;
+    max-height: 60vh;
+  }
+  #stage {
+    min-height: 50vh;
+  }
+  aside {
+    width: 100%;
+    max-height: 34vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}

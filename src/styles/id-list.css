@@ -1,0 +1,43 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+.choices {
+  position: fixed;
+  z-index: 3;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow: auto;
+  border: 1px solid #6b7671;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 20, 0.24);
+}
+.choices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.choices strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.choices span {
+  flex: none;
+  color: var(--muted);
+}
+.choices li:hover {
+  background: #edf1ee;
+}
+.choices li[aria-selected='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.choices li[aria-selected='true'] span {
+  color: #fff;
+}

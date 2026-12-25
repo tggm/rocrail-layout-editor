@@ -1,0 +1,95 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The Properties dialog. Its fields and check boxes are also used elsewhere. */
+
+#tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#tabs [aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+#fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 18px 20px;
+}
+#fields p {
+  margin: 0;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.field > label:first-child {
+  font-weight: 600;
+}
+.field.wide {
+  grid-column: 1 / -1;
+}
+.field .title {
+  font-weight: 600;
+}
+.field input[type='text'],
+.field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #6b7671;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 18px;
+}
+.field [aria-invalid='true'] {
+  border: 2px solid var(--danger);
+}
+.field input:disabled {
+  background: #edf1ee;
+  color: var(--muted);
+}
+::placeholder {
+  color: #5d6863;
+  opacity: 1;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.note {
+  color: var(--muted);
+  font-size: 16px;
+}
+.note.error {
+  color: var(--danger);
+}
+#raw dl {
+  margin: 0;
+}
+#raw dl div {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid #e1e6e2;
+  font-size: 16px;
+}
+dt {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

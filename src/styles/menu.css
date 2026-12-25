@@ -1,0 +1,30 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+#menu {
+  position: absolute;
+  width: 290px;
+  padding: 6px;
+  border: 1px solid #aeb8b2;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 20, 0.24);
+}
+#menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+#menu .hint {
+  color: var(--muted);
+}
+#menu button:first-child {
+  font-weight: 600;
+}
+#menu button:first-child .hint {
+  font-weight: 400;
+}

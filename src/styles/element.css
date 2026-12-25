@@ -1,0 +1,142 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The drawing of an element, on the plan and in the palette.
+   The order matters: a later rule wins, so a road keeps its white line when it lights up. */
+
+.el {
+  color: var(--plan-ink);
+}
+.el.on {
+  color: var(--plan-sel);
+}
+.el.hidden {
+  opacity: 0.4;
+}
+.el path,
+.el circle,
+.el rect {
+  fill: none;
+}
+.el .body {
+  stroke: currentColor;
+  stroke-width: 11;
+}
+.el .core {
+  stroke: var(--plan-bg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.el .thin {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+.el .box {
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: var(--plan-box);
+}
+.el .lamp {
+  stroke: currentColor;
+  stroke-width: 3;
+  fill: var(--plan-bg);
+}
+.el circle.tag {
+  fill: #e08a00;
+}
+.el text {
+  fill: currentColor;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.el.on .hit {
+  fill: var(--plan-sel-fill);
+  stroke: var(--plan-sel);
+  stroke-width: 1.5;
+}
+/* Light up Block ID: a yellow line inside dark track, or grey track on a dark background. Outlines have a dark edge. */
+.el.lit .body {
+  stroke: var(--plan-lit);
+}
+.el.lit.on .body {
+  stroke: #0b57c2;
+}
+.el.lit .core {
+  stroke: #ffd400;
+  stroke-width: 7;
+}
+.el.lit .lamp {
+  fill: #ffd400;
+  stroke: #18201d;
+}
+.el.lit .road-fill {
+  stroke: #ffd400;
+}
+.el .glow {
+  stroke: #18201d;
+  stroke-width: 9;
+}
+.el.lit-box .hit,
+.el.owner .hit {
+  stroke: #ffd400;
+  stroke-width: 5;
+}
+.el rect.tint {
+  stroke: none;
+}
+.el.tinted rect.box {
+  stroke-width: 3;
+}
+.el.blocks {
+  color: #d0261a;
+}
+.el.blocks .hit {
+  stroke: #d0261a;
+  stroke-width: 3;
+}
+/* road, signals, symbols from other themes */
+.el .road-edge {
+  stroke: currentColor;
+  stroke-width: 27.5;
+}
+.el .road-edge.slant {
+  stroke-width: 19.5;
+}
+.el .road-fill {
+  stroke: var(--plan-road);
+  stroke-width: 22;
+}
+.el .road-fill.slant {
+  stroke-width: 15.5;
+}
+.el .road-box {
+  stroke: var(--plan-box);
+  stroke-width: 22;
+}
+.el.road .core {
+  stroke: #fff;
+}
+.el.road .thin {
+  stroke-width: 2.5;
+}
+.el .head {
+  fill: currentColor;
+}
+.el .light {
+  fill: var(--plan-bg);
+}
+.el .custom {
+  stroke-dasharray: 5 4;
+}
+/* IDs on the plan */
+.el .id {
+  font-weight: 600;
+  stroke: var(--plan-bg);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+#canvas:not(.ids) .id,
+#canvas.no-track-ids .id.track {
+  display: none;
+}

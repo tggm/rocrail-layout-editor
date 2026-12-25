@@ -1,0 +1,77 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The bar below the plan: zoom, IDs, Light up Block ID and the background. */
+
+.bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+.bar > div {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.bar button {
+  border: 0;
+  background: none;
+}
+#zoom {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bar .sq {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+.bar .pad {
+  padding-left: 14px;
+  gap: 2px;
+}
+.bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+.bar select {
+  min-height: 36px;
+}
+#swatches {
+  display: flex;
+}
+#swatches button {
+  width: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#swatches button::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #6b7671;
+  background: var(--c);
+}
+#swatches button[aria-pressed='true']::before {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px var(--accent);
+}
+#show-ids[aria-pressed='true'],
+#light-up[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}

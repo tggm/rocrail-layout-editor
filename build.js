@@ -29,27 +29,34 @@ const otherTexts = {
     }));
   },
 };
-const { outputFiles, warnings } = await esbuild.build({
-  absWorkingDir: root,
-  entryPoints: ['src/main.js'],
-  bundle: true,
-  write: false,
+const bundle = async (file, more) => {
+  const { outputFiles, warnings } = await esbuild.build({
+    absWorkingDir: root,
+    entryPoints: [file],
+    bundle: true,
+    write: false,
+    target: 'esnext',
+    charset: 'utf8',
+    legalComments: 'none',
+    logLevel: 'warning',
+    ...more,
+  });
+  if (warnings.length) throw new Error('The bundler gave a warning.');
+  return outputFiles[0].text;
+};
+const style = await bundle('src/styles/main.css');
+if (/<\/style/i.test(style)) throw new Error('The styles contain </style.');
+const script = await bundle('src/main.js', {
   format: 'iife',
-  target: 'esnext',
-  charset: 'utf8',
-  legalComments: 'none',
   loader: { '.xml': 'text' },
   banner: { js: `${CREDIT}\n'use strict';` },
   plugins: options.lang ? [otherTexts] : [],
-  logLevel: 'warning',
 });
-if (warnings.length) throw new Error('The bundler gave a warning.');
-const script = outputFiles[0].text;
 // Any of these can end the script too early, or hide its end.
 const unsafe = script.match(/.{0,40}(?:<\/script|<script|<!--).{0,40}/i);
 if (unsafe) throw new Error(`The script contains </script, <script or <!--: ${unsafe[0]}`);
 const html = read('src/index.html')
-  .replace('/*STYLE*/', () => read('src/style.css'))
+  .replace('/*STYLE*/', () => style)
   .replaceAll('/*VERSION*/', VERSION)
   .replace('/*SCRIPT*/', () => script);
 fs.mkdirSync(path.dirname(out), { recursive: true });

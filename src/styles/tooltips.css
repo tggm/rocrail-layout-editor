@@ -1,0 +1,30 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+.has-tip {
+  position: relative;
+  display: flex;
+}
+.tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 4;
+  width: 290px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  visibility: hidden;
+}
+.has-tip:hover .tip,
+.has-tip:has(:focus-visible) .tip {
+  visibility: visible;
+  transition: visibility 0s 0.3s;
+}
+.has-tip.quiet .tip {
+  visibility: hidden;
+  transition: none;
+}

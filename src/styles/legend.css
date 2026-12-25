@@ -1,0 +1,16 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  padding: 12px 16px;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+footer b {
+  color: var(--ink);
+  font-weight: 600;
+}

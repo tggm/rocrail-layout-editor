@@ -1,0 +1,65 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+/* A long file name is cut with …, and "not downloaded yet" goes below it, so that the bar keeps its height. */
+#file {
+  flex: 1 1 0;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+#file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#file-state {
+  font-size: 15px;
+  font-weight: 600;
+}
+#language {
+  display: flex;
+}
+#language button {
+  padding: 0 10px;
+}
+#language button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+#language button:last-child {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+#language [aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+#show-changes {
+  min-width: 126px;
+}
+header .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 1439px) {
+  header .actions {
+    gap: 6px;
+  }
+  header .actions > button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}

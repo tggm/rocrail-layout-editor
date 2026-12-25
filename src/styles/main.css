@@ -1,0 +1,26 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* All styles, in the order in which they are joined. The order matters: when two rules are equally specific,
+   the later one wins. */
+
+@import './base.css';
+@import './header.css';
+@import './levels.css';
+@import './plan.css';
+@import './element.css';
+@import './tooltips.css';
+@import './selection-bar.css';
+@import './colours.css';
+@import './view-bar.css';
+@import './menu.css';
+@import './checks.css';
+@import './legend.css';
+@import './welcome.css';
+@import './dialog.css';
+@import './properties.css';
+@import './toast.css';
+@import './palette.css';
+@import './about.css';
+@import './find.css';
+@import './id-list.css';
+@import './narrow.css';

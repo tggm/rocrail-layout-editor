@@ -1,0 +1,52 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The panel on the right, and the checks in it. Find, also in this panel, has its own file. */
+
+aside {
+  width: 320px;
+  flex: none;
+  padding: 20px;
+  background: #fff;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+aside p {
+  margin: 0;
+}
+aside .last {
+  margin-top: auto;
+  font-size: 16px;
+}
+#checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#checks li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 0 6px;
+  border-top: 1px solid #e1e6e2;
+}
+#checks span,
+.muted {
+  color: var(--muted);
+}
+#checks span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.error strong {
+  color: var(--danger);
+}
+.warning strong {
+  color: var(--warn);
+}
+#checks strong {
+  font-weight: 600;
+}

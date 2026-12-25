@@ -1,0 +1,55 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The About window and the change log. */
+
+#about,
+#news {
+  width: min(560px, calc(100vw - 32px));
+}
+#about .scroll,
+#news .scroll {
+  gap: 0;
+}
+#about h3,
+#news h3 {
+  margin: 20px 0 6px;
+  font-size: 18px;
+}
+#news ul {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+#news li {
+  margin: 0 0 8px;
+}
+#about .scroll p {
+  margin: 0 0 10px;
+}
+#about a:not(.coffee) {
+  color: var(--accent);
+}
+.coffee {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: #ffdd00;
+  color: #18201d;
+  font-weight: 700;
+  text-decoration: none;
+}
+.coffee:hover {
+  background: #f2d000;
+}
+.eth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.eth code {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

@@ -1,0 +1,75 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+#palette {
+  width: 222px;
+  flex: none;
+  padding: 12px;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+#palette h2 {
+  margin: 16px 0 6px;
+  font-size: 17px;
+}
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 7px 3px 6px;
+  font-size: 15px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  --plan-ink: var(--ink);
+  --plan-bg: #fff;
+  --plan-box: #fff;
+}
+.pic {
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+.pic svg {
+  display: block;
+  height: 34px;
+  max-width: 80px;
+}
+#palette button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  --plan-ink: #fff;
+  --plan-bg: var(--accent);
+  --plan-box: var(--accent);
+}
+#palette button[aria-pressed='true'] {
+  --plan-road: #5f93dd;
+}
+#palette summary {
+  min-height: 0;
+  margin: 14px 0 6px;
+  padding: 4px 0;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#palette details:not([open]) summary {
+  margin-bottom: 0;
+}
+.own {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.own p {
+  margin: 0;
+  font-size: 16px;
+}

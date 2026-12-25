@@ -1,0 +1,110 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The page and its columns, and what all parts share: headings, buttons, links and the mark of the focus. */
+
+:root {
+  --ink: #18201d;
+  --muted: #46514c;
+  --line: #cdd4cf;
+  --accent: #0b57c2;
+  --danger: #a32015;
+  --warn: #9a3f00;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  font:
+    17px/1.4 system-ui,
+    'Segoe UI',
+    Roboto,
+    Ubuntu,
+    sans-serif;
+  color: var(--ink);
+  background: #f3f5f2;
+}
+h1,
+h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: #edf1ee;
+}
+button:disabled {
+  color: #6b7671;
+  cursor: default;
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: #083f8e;
+}
+button.primary:disabled {
+  border-color: #6b7671;
+  background: #6b7671;
+  color: #fff;
+}
+:focus-visible {
+  outline: 3px solid #f0a020;
+  outline-offset: 2px;
+}
+.work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.middle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.link:hover {
+  background: none !important;
+  color: #083f8e;
+}
+summary {
+  min-height: 44px;
+  display: list-item;
+  padding: 10px 0;
+  cursor: pointer;
+}
