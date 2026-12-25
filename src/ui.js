@@ -6,6 +6,7 @@ import { I18n } from './lang/i18n.js';
 import { Plan } from './core/plan.js';
 import { FIELDS, commonFields, plannedChanges } from './core/fields.js';
 import { setSymbols, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
+import { references, mentions, blockIdUsers, renameChanges, idProblem } from './core/rename.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -1269,7 +1270,7 @@ function addSpace(dx, dy) {
 function removeSelection() {
   const els = [...sel],
     used = els.filter(
-      (i) => (plan.els[i].tag !== 'st' && plan.mentions(i)) || plan.blockIdUsers(i).some((u) => !sel.has(u)),
+      (i) => (plan.els[i].tag !== 'st' && mentions(plan, i)) || blockIdUsers(plan, i).some((u) => !sel.has(u)),
     );
   if (used.length && !confirm(tr('delete.used', { n: used.length, id: plan.id(used[0]) }))) return;
   const n = plan.remove(els),
@@ -1340,7 +1341,7 @@ function renderProperties() {
 // The IDs to choose from, under the input. Browsers draw their own list too differently: Firefox leaves out the IDs.
 function refList(input) {
   const list = el('ul', { className: 'choices', id: `${input.id}-list`, hidden: true }),
-    all = plan.references().sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    all = references(plan).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   let at = -1;
   for (const [k, v] of Object.entries({
     role: 'combobox',
@@ -1518,7 +1519,7 @@ function field(attr, els) {
   return wrap;
 }
 function idField(i) {
-  const used = plan.mentions(i),
+  const used = mentions(plan, i),
     input = el('input', {
       id: 'f-id',
       type: 'text',
@@ -1541,13 +1542,13 @@ function updatePlanned() {
     { changes, errors, skipped } = plannedChanges(plan, els, form);
   if ($('f-id')) {
     const name = newId?.trim() ?? null,
-      err = name === null ? '' : plan.idProblem(els[0], name),
+      err = name === null ? '' : idProblem(plan, els[0], name),
       note = $('f-id-note');
     note.textContent = err || note.dataset.help;
     note.classList.toggle('error', !!err);
     $('f-id').setAttribute('aria-invalid', String(!!err));
     if (err) errors.id = err;
-    else if (name !== null && name !== plan.id(els[0])) changes.push(...plan.renameChanges(els[0], name));
+    else if (name !== null && name !== plan.id(els[0])) changes.push(...renameChanges(plan, els[0], name));
   }
   const n = new Set(changes.map((c) => c.i)).size;
   for (const attr of commonFields(plan, els)) {

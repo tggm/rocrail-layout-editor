@@ -3,6 +3,7 @@
 // The fields that Properties shows for each kind of element, and the changes that come from its form.
 import { I18n } from '../lang/i18n.js';
 import { int, footprint } from './shapes.js';
+import { references } from './rename.js';
 
 const { tr, has } = I18n;
 // The names and help texts are in lang/: field.addr, field.addr.help, option.ori.west.
@@ -85,7 +86,7 @@ export function commonFields(plan, els) {
 }
 // Turns form input into changes. form: { attr: { value, count } }, only for fields the user touched.
 export function plannedChanges(plan, els, form) {
-  const refs = new Set(plan.references().map((r) => r.id)),
+  const refs = new Set(references(plan).map((r) => r.id)),
     changes = [],
     errors = {},
     skipped = [];

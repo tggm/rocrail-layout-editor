@@ -4,11 +4,10 @@
 import { I18n } from '../lang/i18n.js';
 import { decode, encode, unescapeXml, escapeXml, TAG, ATTR } from './xml.js';
 import { CCW, OPP, STEP, TURNS, DRAWN, int, clamp, shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './shapes.js';
+import { REFERENCED, references } from './rename.js';
 
 const { tr } = I18n;
 const PREFIX = { seltab: 'st' };
-// Elements whose ID a Block ID may name.
-const REFERENCED = ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'];
 const BG = ['bgred', 'bggreen', 'bgblue'];
 
 // Thrown when a plan has elements that the editor cannot draw. Opening it anyway could damage it.
@@ -553,31 +552,6 @@ export class Plan {
       changes: st.map((i) => ({ i, attr: 'show', value: 'false' })),
     });
   }
-  // Places outside the tiles that mention an element by name: routes, block events, locomotives and so on.
-  mentions(i) {
-    const id = this.id(i);
-    if (!id) return 0;
-    const numeric = /^\d+$/.test(id),
-      quoted = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      token = new RegExp(`(^|[\\[,;\\s])${quoted}($|[\\],;\\s]|[+-]\\])`);
-    return this.uses.filter(
-      (u) =>
-        u.owner !== i &&
-        !(u.owner !== undefined && this.els[u.owner].gone) &&
-        !(u.name === 'blockid' && DRAWN.has(u.tag)) &&
-        u.name !== 'routeids' &&
-        !(numeric && !/(^id|ids?|^bk[abc]|signal|block)$/.test(u.name)) &&
-        token.test(u.value),
-    ).length;
-  }
-  blockIdUsers(i) {
-    const id = this.id(i);
-    return id
-      ? this.live()
-          .filter((e) => e.i !== i && this.get(e.i, 'blockid') === id)
-          .map((e) => e.i)
-      : [];
-  }
   // What lights up with a selection: { ids, lit, owners }. A block or sensor lights up the elements that have it as Block ID.
   // Any other element, or a sensor that nothing points to, stands for its own Block ID. owners are the blocks and sensors with those IDs. Links are not followed further.
   lightUp(els) {
@@ -599,20 +573,6 @@ export class Plan {
         .filter((e) => used.has(this.id(e.i)) && REFERENCED.includes(e.tag) && ids.has(this.id(e.i)))
         .map((e) => e.i),
     };
-  }
-  // Renames an element and the Block IDs that point to it. Only safe when mentions() is 0.
-  renameChanges(i, name) {
-    return [
-      { i, attr: 'id', value: name },
-      ...(this.original(i, 'prev_id') !== undefined ? [{ i, attr: 'prev_id', value: name }] : []),
-      ...this.blockIdUsers(i).map((u) => ({ i: u, attr: 'blockid', value: name })),
-    ];
-  }
-  idProblem(i, name) {
-    if (!name) return tr('id.empty');
-    return this.live().some((e) => e.i !== i && e.tag === this.els[i].tag && this.id(e.i) === name)
-      ? tr('id.taken')
-      : '';
   }
 
   get dirty() {
@@ -735,13 +695,6 @@ export class Plan {
   }
 
   // ---------- checks ----------
-  // Elements whose ID a Block ID may point to.
-  references() {
-    return this.live()
-      .filter((e) => REFERENCED.includes(e.tag))
-      .map((e) => ({ id: this.id(e.i), tag: e.tag }))
-      .filter((r) => r.id);
-  }
   cellMap() {
     const map = new Map();
     for (const { i, tag } of this.live()) {
@@ -835,7 +788,7 @@ export class Plan {
       tr('check.sameAddress.text'),
       groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(this.get(i, 'addr'))}`)),
     );
-    const refs = new Set(this.references().map((r) => r.id));
+    const refs = new Set(references(this).map((r) => r.id));
     add(
       'error',
       (n) => tr('check.noSuchBlock', { n }),
