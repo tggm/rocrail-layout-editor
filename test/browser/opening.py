@@ -1,0 +1,134 @@
+# The start page, opening and closing plans, and files that cannot be opened.
+from helper import (
+    EXAMPLE, ROOT, SAMPLES, answering, count_changes, mid, open_example, open_plan, save, shot, situation,
+)
+
+ACCESSORY = b'<plan><swlist><sw id="sw1" type="accessory" accnr="54" x="2" y="2"/></swlist></plan>'
+
+
+@situation()
+def one_script_with_the_licence(page):
+    # one classic script, with the licence and the credit for the symbols
+    scripts = page.evaluate(
+        '[...document.scripts].map(s => [s.hasAttribute("type") || s.hasAttribute("src"), s.textContent])'
+    )
+    assert len(scripts) == 1
+    is_special, source = scripts[0]
+    assert not is_special
+    assert 'Rob Versluis' in source
+    assert 'GPL-2.0-or-later' in source
+    assert 'Copyright (C) 2026 Tiago Matias and contributors' in source
+    assert 'GPL-3.0-or-later' in source
+    shot(page, '1-welcome')
+
+
+@situation()
+def about(page):
+    page.click('#about-first')
+    assert 'Version 0' in page.inner_text('#about')
+    assert page.inner_text('#eth') == '0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446'
+    # The only test that uses the clipboard. Files run at the same time and there is one clipboard: keep it that way.
+    page.click('#copy-eth')
+    page.wait_for_selector('#copy-eth:not(:text-is("Copy"))')
+    page.evaluate('getSelection().removeAllRanges()')
+    shot(page, '1-about')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#about', state='hidden')
+
+
+@situation()
+def change_log(page):
+    page.click('#show-news')
+    assert 'version 0' in page.inner_text('#news')
+    assert 'Route IDs' in page.inner_text('#news')
+    assert '/*' not in page.inner_text('#news')
+    shot(page, '1-news')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#news', state='hidden')
+
+
+@situation()
+def plans_save_the_same_bytes(page):
+    names = (
+        'gbert-railroad.xml', 'microsrcp-raspberrypi.xml', 'all-elements.xml', 'all-types.xml', 'rocrail-2014-demo.xml',
+    )
+    for name in names:
+        # The plans are not in the repository.
+        if not (SAMPLES / name).exists():
+            continue
+        page.set_input_files('#picker', SAMPLES / name)
+        page.wait_for_selector(f'#file-name:text-is("{name}")')
+        assert save(page) == (SAMPLES / name).read_bytes(), name
+        shot(page, '2-' + name[:5])
+    page.set_input_files('#picker', EXAMPLE)
+    page.wait_for_selector('#file-name:text-is("example-station.xml")')
+    assert save(page) == EXAMPLE.read_bytes()
+
+
+@situation()
+def a_file_that_is_no_plan(page):
+    open_plan(page, 'accessory.xml', ACCESSORY)
+    page.set_input_files('#picker', ROOT / 'README.md')
+    page.wait_for_selector('#toast.bad')
+    assert 'could not be opened' in page.inner_text('#toast')
+    # Another plan still opens after that.
+    page.set_input_files('#picker', EXAMPLE)
+    page.wait_for_selector('#file-name:text-is("example-station.xml")')
+
+
+@situation()
+def a_plan_with_an_unknown_element(page):
+    open_plan(page, 'accessory.xml', ACCESSORY)
+    future = b'<plan><swlist><sw id="sw9" type="future" x="3" y="4"/></swlist></plan>'
+    page.set_input_files('#picker', {'name': 'future.xml', 'mimeType': 'text/xml', 'buffer': future})
+    page.wait_for_selector('#unknown[open]')
+    assert 'sw9' in page.inner_text('#u-body')
+    assert 'column 3, row 4' in page.inner_text('#u-body')
+    shot(page, '24-unknown')
+    page.keyboard.press('Escape')
+    assert page.inner_text('#file').startswith('accessory.xml'), 'the plan before stays open'
+
+
+@situation()
+def close_without_changes(page):
+    # Close empties the editor and returns to the welcome screen, where the start options still work
+    open_plan(page, 'accessory.xml', ACCESSORY)
+    page.mouse.click(*mid(page, 'Accessory sw1'))
+    page.keyboard.press('r')
+    assert count_changes(page) >= 1
+    page.keyboard.press('Control+z')
+    page.click('#close')
+    page.wait_for_selector('#welcome', state='visible')
+    assert page.inner_text('#file') == ''
+    assert page.is_disabled('#download')
+    assert page.is_disabled('#show-changes')
+    assert page.is_hidden('#close')
+    page.click('#new-plan')
+    page.wait_for_selector('#file-name:text-is("plan.xml")')
+    assert page.is_hidden('#welcome')
+
+
+@situation()
+def close_asks_first_when_there_are_changes(page):
+    open_example(page)
+    page.keyboard.press('Control+a')
+    page.keyboard.press('Delete')
+    assert 'not downloaded' in page.inner_text('#file')
+    with answering(page, accept=False):
+        page.click('#close')
+    assert page.is_hidden('#welcome'), 'Cancel keeps the plan'
+    assert 'not downloaded' in page.inner_text('#file'), 'Cancel keeps the plan'
+    with answering(page, accept=True):
+        page.click('#close')
+    assert page.is_visible('#welcome')
+    assert page.inner_text('#file') == ''
+
+
+@situation()
+def another_plan_asks_first_when_there_are_changes(page):
+    open_example(page)
+    page.keyboard.press('Control+a')
+    page.keyboard.press('Delete')
+    with answering(page, accept=True):
+        open_plan(page, 'accessory.xml', ACCESSORY)
+    assert page.locator('#layer .el').count() == 1, 'the new plan is drawn'

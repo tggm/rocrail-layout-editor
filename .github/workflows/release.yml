@@ -39,7 +39,7 @@ jobs:
           git diff --exit-code --stat -- dist
       - run: npm test
       - run: pip install playwright
-      - run: python test/browser_test.py
+      - run: python test/browser/run.py
       - name: Prepare the website
         run: |
           mkdir site

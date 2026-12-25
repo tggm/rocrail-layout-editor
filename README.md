@@ -99,10 +99,10 @@ npm test
 These tests check the plan logic, the texts and the palette. `npm run check` does more: it checks the code for mistakes and its format, builds the page and runs these tests. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
 
 ```
-python test/browser_test.py
+python test/browser/run.py
 ```
 
-Add a folder name, such as `screenshots`, to keep pictures of each step. This test uses the clipboard.
+Add names to run only some of its files, for example `levels find`. Add `--screenshots FOLDER` to keep pictures of the steps. This test uses the clipboard.
 
 To test with plans of your own, put them in a folder `docs/samples` next to the folder of this repository. The tests work without them. `node test/make-all-types.js FILE` writes a plan with every element type.
 
