@@ -62,7 +62,7 @@ export default [
   },
   // The interface needs a browser.
   {
-    files: ['src/{ui,dom,settings}.js', 'src/{symbols,components,dialogs}/**/*.js'],
+    files: ['src/{ui,dom,settings}.js', 'src/{symbols,components,dialogs,views}/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
 ];

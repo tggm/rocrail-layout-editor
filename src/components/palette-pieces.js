@@ -1,6 +1,6 @@
-// The pieces to build with, by group: [key, element, attributes].
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
+// The pieces to build with, by group: [key, element, attributes].
 
 // The names are in lang/: group.track, piece.track.straight.
 export const PALETTE = [

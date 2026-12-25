@@ -12,7 +12,7 @@ import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLe
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from '../src/core/placing.js';
 import { search } from '../src/core/find.js';
 import { I18n } from '../src/lang/i18n.js';
-import { PALETTE } from '../src/palette.js';
+import { PALETTE } from '../src/components/palette-pieces.js';
 
 // Only the example is in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.
 const extra = path.join(import.meta.dirname, '../../docs/samples'),
