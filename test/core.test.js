@@ -6,6 +6,7 @@ import { Plan, UnknownElements } from '../src/core/plan.js';
 import { commonFields, plannedChanges } from '../src/core/fields.js';
 import { setSymbols, shape } from '../src/core/shapes.js';
 import { mentions, renameChanges, idProblem } from '../src/core/rename.js';
+import { lightUp } from '../src/core/light-up.js';
 import { I18n } from '../src/lang/i18n.js';
 import { PALETTE } from '../src/palette.js';
 
@@ -687,7 +688,10 @@ test('light up: direct Block IDs only, both ways, and nothing changes', () => {
     '<plan><bklist><bk id="b1" x="0" y="0"/><bk id="b2" x="0" y="1"/></bklist><fblist><fb id="f1" x="5" y="0" blockid="b1"/><fb id="f2" x="6" y="0" blockid="b1"/></fblist><tklist><tk id="t1" x="7" y="0" blockid="f1"/><tk id="t2" x="8" y="0" z="1" blockid="f1"/><tk id="t3" x="9" y="0"/><tk id="t4" x="10" y="0" blockid="gone"/></tklist></plan>',
   );
   const up = (...ids) => {
-    const r = p.lightUp(ids.map((id) => at(p, id))),
+    const r = lightUp(
+        p,
+        ids.map((id) => at(p, id)),
+      ),
       names = (l) =>
         l
           .map((i) => p.id(i))
@@ -705,7 +709,7 @@ test('light up: direct Block IDs only, both ways, and nothing changes', () => {
   const twin = xml(
       '<plan><bklist><bk id="a" x="0" y="0"/></bklist><fblist><fb id="a" x="5" y="0" show="false"/></fblist><tklist><tk id="t" x="6" y="0" blockid="a"/></tklist></plan>',
     ),
-    r = twin.lightUp([2]);
+    r = lightUp(twin, [2]);
   assert.deepEqual([r.lit.length, r.owners.length], [1, 2], 'a block and a sensor with the same ID');
   assert.deepEqual(up('b1', 'f1'), ['b1 f1', 'f1 f2 t1 t2', 'b1 f1']);
   assert.equal(p.past.length, 0);

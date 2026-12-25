@@ -2978,22 +2978,6 @@ dialog .x {
         changes: st.map((i) => ({ i, attr: "show", value: "false" }))
       });
     }
-    // What lights up with a selection: { ids, lit, owners }. A block or sensor lights up the elements that have it as Block ID.
-    // Any other element, or a sensor that nothing points to, stands for its own Block ID. owners are the blocks and sensors with those IDs. Links are not followed further.
-    lightUp(els) {
-      const live = this.live(), used = new Set(live.map((e) => this.get(e.i, "blockid")).filter(Boolean)), ids2 = /* @__PURE__ */ new Set();
-      for (const i of els) {
-        const id = this.id(i), block = this.get(i, "blockid"), target = REFERENCED.includes(this.els[i].tag) && id;
-        if (block && !(target && used.has(id))) ids2.add(block);
-        else if (target) ids2.add(id);
-      }
-      const lit = live.filter((e) => ids2.has(this.get(e.i, "blockid"))).map((e) => e.i);
-      return {
-        ids: [...ids2],
-        lit,
-        owners: live.filter((e) => used.has(this.id(e.i)) && REFERENCED.includes(e.tag) && ids2.has(this.id(e.i))).map((e) => e.i)
-      };
-    }
     get dirty() {
       return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0;
     }
@@ -3369,6 +3353,22 @@ dialog .x {
       });
     }
     return { changes, errors, skipped };
+  }
+
+  // src/core/light-up.js
+  function lightUp(plan2, els) {
+    const live = plan2.live(), used = new Set(live.map((e) => plan2.get(e.i, "blockid")).filter(Boolean)), ids2 = /* @__PURE__ */ new Set();
+    for (const i of els) {
+      const id = plan2.id(i), block = plan2.get(i, "blockid"), target = REFERENCED.includes(plan2.els[i].tag) && id;
+      if (block && !(target && used.has(id))) ids2.add(block);
+      else if (target) ids2.add(id);
+    }
+    const lit = live.filter((e) => ids2.has(plan2.get(e.i, "blockid"))).map((e) => e.i);
+    return {
+      ids: [...ids2],
+      lit,
+      owners: live.filter((e) => used.has(plan2.id(e.i)) && REFERENCED.includes(e.tag) && ids2.has(plan2.id(e.i))).map((e) => e.i)
+    };
   }
 
   // src/palette.js
@@ -3961,7 +3961,7 @@ ${tr4("plan.hidden")}` : ""}`
     if (!on && !litShown) return;
     litShown = on;
     layer.querySelectorAll(".glow").forEach((n) => n.remove());
-    const { ids: ids2, lit, owners } = on ? plan.lightUp([...sel]) : { ids: [], lit: [], owners: [] }, shine = /* @__PURE__ */ new Set([...lit, ...owners]), named = new Set(owners);
+    const { ids: ids2, lit, owners } = on ? lightUp(plan, [...sel]) : { ids: [], lit: [], owners: [] }, shine = /* @__PURE__ */ new Set([...lit, ...owners]), named = new Set(owners);
     nodes.forEach((n, i) => {
       const s = shine.has(i) && plan.shape(i), track = s && (n.querySelector(".road-fill") || n.querySelector(".core[d*=M]") && ["tk", "sw", "fb", "sg"].includes(plan.els[i].tag) && s.type !== "accessory" && s.signal !== "blockstate" && !s.custom);
       n.classList.toggle("lit", shine.has(i));

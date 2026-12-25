@@ -4,7 +4,7 @@
 import { I18n } from '../lang/i18n.js';
 import { decode, encode, unescapeXml, escapeXml, TAG, ATTR } from './xml.js';
 import { CCW, OPP, STEP, TURNS, DRAWN, int, clamp, shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './shapes.js';
-import { REFERENCED, references } from './rename.js';
+import { references } from './rename.js';
 
 const { tr } = I18n;
 const PREFIX = { seltab: 'st' };
@@ -551,28 +551,6 @@ export class Plan {
       remove: els.filter((i) => !st.includes(i)),
       changes: st.map((i) => ({ i, attr: 'show', value: 'false' })),
     });
-  }
-  // What lights up with a selection: { ids, lit, owners }. A block or sensor lights up the elements that have it as Block ID.
-  // Any other element, or a sensor that nothing points to, stands for its own Block ID. owners are the blocks and sensors with those IDs. Links are not followed further.
-  lightUp(els) {
-    const live = this.live(),
-      used = new Set(live.map((e) => this.get(e.i, 'blockid')).filter(Boolean)),
-      ids = new Set();
-    for (const i of els) {
-      const id = this.id(i),
-        block = this.get(i, 'blockid'),
-        target = REFERENCED.includes(this.els[i].tag) && id;
-      if (block && !(target && used.has(id))) ids.add(block);
-      else if (target) ids.add(id);
-    }
-    const lit = live.filter((e) => ids.has(this.get(e.i, 'blockid'))).map((e) => e.i);
-    return {
-      ids: [...ids],
-      lit,
-      owners: live
-        .filter((e) => used.has(this.id(e.i)) && REFERENCED.includes(e.tag) && ids.has(this.id(e.i)))
-        .map((e) => e.i),
-    };
   }
 
   get dirty() {
