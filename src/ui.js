@@ -7,10 +7,8 @@ import { FIELDS, commonFields, plannedChanges } from './core/fields.js';
 import { shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
 import { references, mentions, blockIdUsers, renameChanges, idProblem } from './core/rename.js';
 import { lightUp } from './core/light-up.js';
-import { check } from './core/checks.js';
-import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
+import { levelList } from './core/levels.js';
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
-import { search } from './core/find.js';
 import { state, dropDeleted, onChange, refresh, onLanguage } from './state.js';
 import { $, svg, el, focusPlan } from './dom.js';
 import { recall, remember, forget } from './settings.js';
@@ -23,10 +21,16 @@ import { startTooltips } from './components/tooltips.js';
 import { say, hideToast, hideBadToast } from './components/toast.js';
 import { showLegend } from './components/legend.js';
 import { undo, redo, renderUndo, startUndo } from './components/undo.js';
+import { swatches, openColours, hideColours, startColours } from './components/colours.js';
+import { showMenu, closeMenu, startMenu } from './components/menu.js';
+import { renderChecks, startChecks } from './components/checks.js';
+import { renderFind, startFind } from './components/find.js';
+import { renderLevels, keepLevel, startLevels } from './components/levels.js';
 import { startAbout } from './dialogs/about.js';
 import { startClosing } from './dialogs/closing.js';
 import { changeList, openChanges } from './dialogs/changes.js';
 import { openUnknown } from './dialogs/unknown.js';
+import { startLevelName } from './dialogs/level-name.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -413,11 +417,11 @@ canvas.addEventListener('contextmenu', (e) => {
   const p = e.clientX || e.clientY ? point(e) : { x: size().w / 2, y: size().h / 2 },
     i = hit(p);
   if (i !== undefined && !state.sel.has(i)) select([i]);
-  openMenu(p, i !== undefined);
+  openPlanMenu(p, i !== undefined);
 });
 
 // ---------- context menu ----------
-function openMenu(p, onElement) {
+function openPlanMenu(p, onElement) {
   const kinds = byKind([...state.sel]),
     items = onElement
       ? [
@@ -449,45 +453,9 @@ function openMenu(p, onElement) {
             () => setBackground(isDark(bg) ? '#dfe4e0' : '#2b3431'),
           ],
         ];
-  const m = $('menu');
-  m.replaceChildren(
-    ...items.map(([t, hint, go]) => {
-      const b = el(
-        'button',
-        { type: 'button' },
-        el('span', { textContent: t }),
-        el('span', { className: 'hint', textContent: hint }),
-      );
-      b.setAttribute('role', 'menuitem');
-      b.onclick = () => {
-        closeMenu();
-        focusPlan();
-        go();
-      };
-      return b;
-    }),
-  );
-  m.hidden = false;
-  const { w, h } = size();
-  m.style.left = `${Math.max(8, Math.min(p.x, w - m.offsetWidth - 8))}px`;
-  m.style.top = `${Math.max(8, Math.min(p.y, h - m.offsetHeight - 8))}px`;
-  m.firstChild.focus({ preventScroll: true });
+  showMenu(p, items);
 }
-const closeMenu = () => {
-  $('menu').hidden = true;
-};
-$('menu').addEventListener('keydown', (e) => {
-  const b = [...$('menu').children],
-    n = b.indexOf(document.activeElement),
-    s = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (s) {
-    e.preventDefault();
-    b[(n + s + b.length) % b.length].focus();
-  }
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!$('menu').contains(e.target) && e.target !== canvas) closeMenu();
-});
+startMenu();
 
 // ---------- keyboard ----------
 // The space bar is held down, so dragging moves the view.
@@ -1149,29 +1117,7 @@ startTooltips();
 startAbout();
 startClosing();
 
-// ---------- checks panel ----------
-function renderChecks() {
-  const checks = check(state.plan);
-  $('checks').replaceChildren(
-    ...checks.map((c) => {
-      const b = el('button', {
-        type: 'button',
-        className: 'link',
-        textContent: c.els.length === 1 ? tr('checks.selectOne') : tr('checks.selectMany', { n: c.els.length }),
-      });
-      b.onclick = () => showElements(c.els);
-      return el(
-        'li',
-        { className: c.level },
-        el('strong', { textContent: c.title }),
-        el('span', { textContent: c.text }),
-        ...(c.items || []).map((t) => el('span', { textContent: t })),
-        ...(c.els.length ? [b] : []),
-      );
-    }),
-  );
-  $('no-checks').hidden = checks.length > 0;
-}
+startChecks({ showElements });
 function showElements(els) {
   const z = state.plan.level(els[0]);
   if (z !== state.level && !els.some((i) => state.plan.level(i) === state.level)) setLevel(z);
@@ -1185,59 +1131,13 @@ function showElements(els) {
   focusPlan();
 }
 
-// ---------- find ----------
-function renderFind() {
-  const found = state.plan ? search(state.plan, $('find').value, $('find-in').value) : [],
-    max = 50,
-    note = $('find-note'),
-    here = found.filter((f) => state.plan.level(f.i) === state.level),
-    group = here.length ? here : found.filter((f) => state.plan.level(f.i) === state.plan.level(found[0].i));
-  note.hidden = !$('find').value.trim();
-  note.textContent = found.length
-    ? tr(found.length > max ? 'find.countMax' : 'find.count', { n: found.length, max })
-    : tr('find.none');
-  $('find-all').hidden = found.length < 2;
-  $('find-all').textContent = tr(group.length < found.length ? 'find.selectLevel' : 'find.selectAll', {
-    n: group.length,
-  });
-  $('find-all').onclick = () => goTo(group.map((f) => f.i));
-  $('find-list').replaceChildren(
-    ...found.slice(0, max).map(({ i, attr, value }) => {
-      const b = el(
-        'button',
-        { type: 'button' },
-        el('strong', { textContent: state.plan.id(i) || tr('noId') }),
-        el('span', {
-          textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`,
-        }),
-      );
-      b.onclick = () => goTo([i]);
-      return el('li', {}, b);
-    }),
-  );
-}
 function goTo(els) {
   if (els.length) {
     setTool(null);
     showElements(els);
   }
 }
-$('find').oninput = renderFind;
-$('find-in').onchange = renderFind;
-$('find').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    $('find-list').querySelector('button')?.click();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    $('find').value = '';
-    renderFind();
-    focusPlan();
-  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-    e.preventDefault();
-    $('find').select();
-  }
-});
+startFind({ goTo });
 
 // ---------- levels, undo, files ----------
 function setLevel(z) {
@@ -1249,83 +1149,8 @@ function setLevel(z) {
   fit();
   renderFind();
 }
-function renderLevels() {
-  $('level-tabs').replaceChildren(
-    ...levelList(state.plan).map(({ z, title }) => {
-      const b = el('button', { type: 'button', textContent: title, title });
-      b.setAttribute('aria-pressed', String(z === state.level));
-      b.onclick = () => {
-        if (z !== state.level) setLevel(z);
-        focusPlan();
-      };
-      return b;
-    }),
-  );
-  $('level-tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}
-// One dialog for a new level and for a new name. renaming: the number of the level, or null for a new one.
-let renaming = null;
-function askLevelName(z) {
-  renaming = z;
-  $('l-title').textContent = z === null ? tr('levels.newTitle') : tr('levels.renameTitle');
-  $('l-ok').textContent = z === null ? tr('levels.add') : tr('levels.rename');
-  $('l-note').textContent = '';
-  $('l-name').value =
-    z === null ? `Level ${freeLevel(state.plan)}` : levelList(state.plan).find((l) => l.z === z).title;
-  $('level-name').showModal();
-  $('l-name').focus();
-  $('l-name').select();
-}
-$('level-new').onclick = () => {
-  if (freeLevel(state.plan) === undefined) say(tr('levels.full'), true);
-  else askLevelName(null);
-};
-$('level-rename').onclick = () => askLevelName(state.level);
-$('l-name').oninput = () => {
-  $('l-note').textContent = '';
-};
-$('l-form').onsubmit = (e) => {
-  e.preventDefault();
-  const name = $('l-name').value.trim(),
-    problem = levelNameProblem(state.plan, renaming, name);
-  if (problem) {
-    $('l-note').textContent = problem;
-    $('l-name').focus();
-    return;
-  }
-  $('level-name').close();
-  if (renaming === null) {
-    setLevel(addLevel(state.plan, name));
-    refresh();
-    say(tr('levels.added', { name }));
-  } else {
-    renameLevel(state.plan, renaming, name);
-    refresh();
-  }
-};
-$('level-delete').onclick = () => {
-  const all = levelList(state.plan),
-    n = all.findIndex((l) => l.z === state.level),
-    { title, count } = all[n];
-  if (all.length < 2) {
-    say(tr('levels.last'), true);
-    return;
-  }
-  if (count) {
-    say(tr('levels.notEmpty', { name: title, n: count }), true);
-    return;
-  }
-  removeLevel(state.plan, state.level);
-  setLevel((all[n - 1] || all[n + 1]).z);
-  refresh();
-  say(tr('levels.deleted', { name: title }));
-};
-// Undo, or deleting the last element, can take the level away.
-function keepLevel() {
-  const zs = levelList(state.plan).map((l) => l.z);
-  if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
-  else renderLevels();
-}
+startLevels({ setLevel });
+startLevelName({ setLevel });
 function renderFile() {
   const dirty = !!state.plan?.dirty;
   $('show-changes').textContent = tr('file.changes', { n: state.plan ? changeList().length : 0 });
@@ -1361,78 +1186,7 @@ function load(bytes, name) {
   fit();
   focusPlan();
 }
-// ---------- tile colours ----------
-const COLOURS = [
-  ['yellow', '#ffe066'],
-  ['orange', '#ffb35c'],
-  ['red', '#ff8577'],
-  ['pink', '#ff9fc6'],
-  ['purple', '#cdb4f5'],
-  ['blue', '#9cc4ff'],
-  ['teal', '#8fd8d2'],
-  ['green', '#a4dc97'],
-  ['grey', '#c0c6c2'],
-  ['white', '#ffffff'],
-];
-function swatches(current, pickColour) {
-  const box = el('div', { className: 'swatches' }),
-    other = el('input', { type: 'color', value: current || '#ffe066' }),
-    none = el('button', { type: 'button', className: 'none', textContent: tr('colour.none') }),
-    mark = (hex) =>
-      box
-        .querySelectorAll('button')
-        .forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hex ?? '') === hex)));
-  for (const [key, hex] of COLOURS) {
-    const name = tr(`colour.${key}`),
-      b = el('button', { type: 'button', title: name });
-    b.setAttribute('aria-label', name);
-    b.dataset.hex = hex;
-    b.style.setProperty('--c', hex);
-    b.onclick = () => {
-      mark(hex);
-      pickColour(hex);
-    };
-    box.append(b);
-  }
-  none.onclick = () => {
-    mark('');
-    pickColour('');
-  };
-  other.onchange = () => {
-    mark(other.value);
-    pickColour(other.value);
-  };
-  box.append(el('label', {}, `${tr('colour.other')} `, other), none);
-  if (current !== null) mark(current);
-  return box;
-}
-function openColours() {
-  const p = $('colours');
-  if (!p.hidden) {
-    p.hidden = true;
-    return;
-  }
-  const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
-  p.replaceChildren(
-    swatches(now.length > 1 ? null : now[0], (hex) => {
-      state.plan.apply(state.plan.colourChanges([...state.sel], hex));
-      refresh();
-    }),
-  );
-  p.hidden = false;
-  p.querySelector('button').focus();
-}
-function hideColours() {
-  $('colours').hidden = true;
-}
-$('sel-colour').onclick = openColours;
-$('colours').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    e.stopPropagation();
-    hideColours();
-    focusPlan();
-  }
-});
+startColours();
 
 const mayReplace = (closing) => !state.plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen'));
 async function openFile(file) {

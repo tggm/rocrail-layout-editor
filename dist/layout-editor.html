@@ -3128,171 +3128,8 @@ dialog .x {
     };
   }
 
-  // src/core/checks.js
-  var { tr: tr4 } = I18n;
-  function cellMap(plan) {
-    const map = /* @__PURE__ */ new Map();
-    for (const { i, tag } of plan.live()) {
-      if (plan.hidden(i) || tag === "tx") continue;
-      const z = plan.level(i);
-      for (const c of plan.cells(i)) map.set(`${z}:${c.x}:${c.y}`, { i, sides: c.sides });
-    }
-    return map;
-  }
-  function deadEnd(plan, i, map) {
-    const z = plan.level(i);
-    return plan.cells(i).some(
-      (c) => c.sides.some((side) => {
-        let { x, y } = c, d = side;
-        for (let guard = 0; guard < 5e3; guard++) {
-          x += STEP[d][0];
-          y += STEP[d][1];
-          const n = map.get(`${z}:${x}:${y}`);
-          if (!n || !n.sides.includes(OPP[d])) return !n || n.sides.length > 0;
-          const { tag } = plan.els[n.i];
-          if (tag === "tk") {
-            const t = plan.shape(n.i).type;
-            if (t === "buffer") return true;
-            if (n.sides.length !== 2) return false;
-          } else if (!["fb", "co", "sg"].includes(tag)) return false;
-          d = n.sides.find((s) => s !== OPP[d]);
-        }
-        return false;
-      })
-    );
-  }
-  function brokenRoutes(plan) {
-    const ids2 = (...tags) => new Set(
-      plan.live().filter((e) => tags.includes(e.tag)).map((e) => plan.id(e.i))
-    ), ends = ids2("bk", "sb", "tt", "seltab"), commands = ids2("sw", "sg", "co", "tt", "seltab");
-    return plan.routes.map((r) => ({
-      id: r.el ? plan.id(r.el.i) : r.id,
-      missing: [
-        .../* @__PURE__ */ new Set([...r.ends.filter((id) => !ends.has(id)), ...r.commands.filter((id) => !commands.has(id))])
-      ].filter((id) => !id.startsWith("$"))
-    })).filter((r) => r.missing.length);
-  }
-  function check(plan) {
-    const out = [], add = (level, title, text, els) => {
-      if (els.length) out.push({ level, title: title(els.length), text, els });
-    };
-    const of = (tag) => plan.live().filter((e) => e.tag === tag).map((e) => e.i);
-    const zero = (i, ...a) => a.every((k) => int(plan.get(i, k)) === 0);
-    const groups2 = (els, key) => {
-      const m = /* @__PURE__ */ new Map();
-      els.forEach((i) => {
-        const k = key(i);
-        if (k !== null) m.set(k, [...m.get(k) || [], i]);
-      });
-      return [...m.values()].filter((g) => g.length > 1).flat();
-    };
-    const wire = (i) => [plan.get(i, "iid") || "", plan.get(i, "uidname") || "", int(plan.get(i, "bus"))].join("|");
-    const motor = plan.live().filter((e) => plan.kind(e.i) === "sw").map((e) => e.i);
-    add(
-      "error",
-      (n) => tr4("check.sameId", { n }),
-      tr4("check.sameId.text"),
-      groups2(
-        plan.live().filter((e) => plan.id(e.i)).map((e) => e.i),
-        (i) => `${plan.els[i].tag}|${plan.id(i)}`
-      )
-    );
-    const fb = of("fb");
-    add(
-      "error",
-      (n) => tr4("check.sameAddress", { n }),
-      tr4("check.sameAddress.text"),
-      groups2(fb, (i) => zero(i, "addr") ? null : `${wire(i)}|${int(plan.get(i, "addr"))}`)
-    );
-    const refs = new Set(references(plan).map((r) => r.id));
-    add(
-      "error",
-      (n) => tr4("check.noSuchBlock", { n }),
-      tr4("check.noSuchBlock.text"),
-      plan.live().filter((e) => {
-        const b = plan.get(e.i, "blockid");
-        return b && !refs.has(b);
-      }).map((e) => e.i)
-    );
-    const occ = /* @__PURE__ */ new Map(), over = /* @__PURE__ */ new Set();
-    for (const { i, tag } of plan.live()) {
-      if (plan.hidden(i) || tag === "tx") continue;
-      const b = plan.box(i), z = plan.level(i);
-      for (let x = b.x; x < b.x + b.w; x++)
-        for (let y = b.y; y < b.y + b.h; y++) {
-          const k = `${z}:${x}:${y}`;
-          if (occ.has(k)) {
-            over.add(i);
-            over.add(occ.get(k));
-          } else occ.set(k, i);
-        }
-    }
-    add(
-      "error",
-      (n) => tr4("check.overlap", { n }),
-      tr4("check.overlap.text"),
-      [...over].sort((a, b) => a - b)
-    );
-    const broken = brokenRoutes(plan), shown = broken.slice(0, 5).map((r) => `${r.id || tr4("noId")}: ${r.missing.join(", ")}`);
-    if (broken.length)
-      out.push({
-        level: "warning",
-        title: tr4("check.routes", { n: broken.length }),
-        text: tr4("check.routes.text"),
-        items: broken.length > 5 ? [...shown, tr4("check.routes.more", { n: broken.length - 5 })] : shown,
-        els: []
-      });
-    add(
-      "warning",
-      (n) => tr4("check.turnoutAddress", { n }),
-      tr4("check.turnoutAddress.text"),
-      motor.filter((i) => plan.shape(i).type !== "accessory" && zero(i, "addr1", "port1"))
-    );
-    add(
-      "warning",
-      (n) => tr4("check.slipAddress", { n }),
-      tr4("check.slipAddress.text"),
-      motor.filter((i) => plan.shape(i).type === "dcrossing" && zero(i, "addr2", "port2"))
-    );
-    add(
-      "warning",
-      (n) => tr4("check.sensorAddress", { n }),
-      tr4("check.sensorAddress.text"),
-      fb.filter((i) => zero(i, "addr"))
-    );
-    const map = cellMap(plan);
-    add(
-      "warning",
-      (n) => tr4("check.deadEnd", { n }),
-      tr4("check.deadEnd.text"),
-      of("bk").filter((i) => !plan.hidden(i) && plan.get(i, "terminalstation") !== "true" && deadEnd(plan, i, map))
-    );
-    add(
-      "warning",
-      (n) => tr4("check.trackAccessory", { n }),
-      tr4("check.trackAccessory.text"),
-      of("tk").filter((i) => plan.get(i, "type") === "accessory")
-    );
-    add(
-      "note",
-      (n) => tr4("check.turnoutsTogether", { n }),
-      tr4("check.turnoutsTogether.text"),
-      groups2(
-        plan.live().map((e) => e.i).filter((i) => plan.kind(i) === "sw" || plan.shape(i).motor),
-        (i) => zero(i, "addr1", "port1") ? null : `${wire(i)}|${["addr1", "port1", "gate1"].map((k) => int(plan.get(i, k))).join("|")}`
-      )
-    );
-    add(
-      "note",
-      (n) => tr4("check.ownSymbols", { n }),
-      tr4("check.ownSymbols.text"),
-      plan.live().filter((e) => plan.shape(e.i).custom).map((e) => e.i)
-    );
-    return out;
-  }
-
   // src/core/levels.js
-  var { tr: tr5 } = I18n;
+  var { tr: tr4 } = I18n;
   function levelList(plan) {
     const m = /* @__PURE__ */ new Map(), at = (z, title) => {
       if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 });
@@ -3308,8 +3145,8 @@ dialog .x {
     return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z));
   }
   function levelNameProblem(plan, z, name) {
-    if (!name.trim()) return tr5("levels.needsName");
-    return levelList(plan).some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr5("levels.sameName") : "";
+    if (!name.trim()) return tr4("levels.needsName");
+    return levelList(plan).some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr4("levels.sameName") : "";
   }
   function addLevel(plan, name) {
     const z = freeLevel(plan);
@@ -3340,26 +3177,6 @@ dialog .x {
     const level = { z, title, attrs: /* @__PURE__ */ new Map(), gone: true, added: true };
     plan.levels.push(level);
     return { level, before: { gone: true }, after: { gone: false } };
-  }
-
-  // src/core/find.js
-  function search(plan, text, where = "") {
-    const q = text.trim().toLowerCase(), out = [];
-    if (!q) return out;
-    const part = { "": ["id", "blockid", "desc", "text", "iid"], id: ["id"], blockid: ["blockid"], desc: ["desc", "text"] }[where] || [], exact = where === "addr" ? ["addr", "addr1", "addr2"] : where === "" && q !== "0" ? ["addr", "addr1", "addr2", "tknr"] : [];
-    for (const { i, attrs } of plan.live()) {
-      const names = where === "all" ? [.../* @__PURE__ */ new Set(["id", ...attrs.keys(), ...Object.keys(plan.edits.get(i) || {})])] : part, has2 = (a) => (plan.get(i, a) || "").toLowerCase();
-      const attr = names.find((a) => has2(a).includes(q)) || exact.find((a) => has2(a) === q);
-      if (!attr) continue;
-      const v = has2(attr);
-      out.push({
-        i,
-        attr,
-        value: plan.get(i, attr),
-        rank: attr !== "id" ? 3 : v === q ? 0 : v.startsWith(q) ? 1 : 2
-      });
-    }
-    return out.sort((a, b) => a.rank - b.rank).map(({ i, attr, value }) => ({ i, attr, value }));
   }
 
   // src/state.js
@@ -3429,14 +3246,14 @@ dialog .x {
   }
 
   // src/names.js
-  var { tr: tr6 } = I18n;
+  var { tr: tr5 } = I18n;
   var KINDS = ["tk", "sw", "x", "fb", "bk", "sb", "sg", "co", "tx", "tt", "seltab", "dec", "st"];
-  var kindName = (k, n) => tr6(`kind.${k}`, { n });
+  var kindName = (k, n) => tr5(`kind.${k}`, { n });
   var cap = (s) => s[0].toUpperCase() + s.slice(1);
   var count = (k, n) => `${n} ${kindName(k, n)}`;
   var nameOf = (i) => {
     const k = state.plan.kind(i), s = state.plan.shape(i);
-    return s.type === "traverser" ? tr6("kind.traverser") : s.road ? tr6(`road.${s.type === "accessory" ? "accessory" : k}`) : s.type === "accessory" ? tr6("kind.accessory") : kindName(k, 1);
+    return s.type === "traverser" ? tr5("kind.traverser") : s.road ? tr5(`road.${s.type === "accessory" ? "accessory" : k}`) : s.type === "accessory" ? tr5("kind.accessory") : kindName(k, 1);
   };
   var byKind = (els) => KINDS.map((k) => [k, els.filter((i) => state.plan.kind(i) === k)]).filter(([, e]) => e.length);
 
@@ -3626,7 +3443,7 @@ dialog .x {
   }
 
   // src/symbols/element.js
-  var { tr: tr7 } = I18n;
+  var { tr: tr6 } = I18n;
   var isDark = (h) => {
     const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1e3 < 120;
@@ -3663,8 +3480,8 @@ dialog .x {
       svg(
         "title",
         {},
-        `${cap(nameOf(i))} ${state.plan.id(i)}${state.plan.get(i, "blockid") ? "\n" + tr7("plan.blockId", { id: state.plan.get(i, "blockid") }) : ""}${state.plan.hidden(i) ? `
-${tr7("plan.hidden")}` : ""}`
+        `${cap(nameOf(i))} ${state.plan.id(i)}${state.plan.get(i, "blockid") ? "\n" + tr6("plan.blockId", { id: state.plan.get(i, "blockid") }) : ""}${state.plan.hidden(i) ? `
+${tr6("plan.hidden")}` : ""}`
       )
     );
     return g;
@@ -3752,15 +3569,15 @@ ${tr7("plan.hidden")}` : ""}`
   }
 
   // src/components/language.js
-  var { tr: tr8 } = I18n;
+  var { tr: tr7 } = I18n;
   function applyTexts() {
     for (const n of document.querySelectorAll("[data-t]")) {
-      const text = tr8(n.dataset.t, { v: n.dataset.v }), slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
+      const text = tr7(n.dataset.t, { v: n.dataset.v }), slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
       if (slots.size) n.replaceChildren(...text.split(/\{(\w+)\}/).map((part, k) => k % 2 ? slots.get(part) : part));
       else n.textContent = text;
     }
     for (const a of ["title", "aria-label", "placeholder"])
-      for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr8(n.getAttribute(`data-t-${a}`)));
+      for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr7(n.getAttribute(`data-t-${a}`)));
     document.documentElement.lang = I18n.lang;
     document.querySelectorAll("#language button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === I18n.lang)));
   }
@@ -3818,7 +3635,7 @@ ${tr7("plan.hidden")}` : ""}`
   }
 
   // src/components/legend.js
-  var { tr: tr9 } = I18n;
+  var { tr: tr8 } = I18n;
   var LEGENDS = {
     select: ["drag", "move", "add", "rotate", "view", "zoom", "menu", "ids", "find"],
     build: ["place", "rotate", "view", "zoom", "back"]
@@ -3827,7 +3644,7 @@ ${tr7("plan.hidden")}` : ""}`
     const rows = [...LEGENDS[tool2 ? "build" : "select"]];
     if (tool2 && tool2.tag === "tk" && tool2.attrs.type === "straight") rows.splice(1, 0, "line");
     $("legend").replaceChildren(
-      ...rows.map((k) => el("span", {}, el("b", { textContent: tr9(`legend.${k}`) }), `: ${tr9(`legend.${k}.does`)}`))
+      ...rows.map((k) => el("span", {}, el("b", { textContent: tr8(`legend.${k}`) }), `: ${tr8(`legend.${k}.does`)}`))
     );
   }
 
@@ -3847,23 +3664,476 @@ ${tr7("plan.hidden")}` : ""}`
     $("redo").onclick = redo;
   }
 
-  // src/dialogs/about.js
+  // src/components/colours.js
+  var { tr: tr9 } = I18n;
+  var COLOURS = [
+    ["yellow", "#ffe066"],
+    ["orange", "#ffb35c"],
+    ["red", "#ff8577"],
+    ["pink", "#ff9fc6"],
+    ["purple", "#cdb4f5"],
+    ["blue", "#9cc4ff"],
+    ["teal", "#8fd8d2"],
+    ["green", "#a4dc97"],
+    ["grey", "#c0c6c2"],
+    ["white", "#ffffff"]
+  ];
+  function swatches(current, pickColour) {
+    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr9("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
+    for (const [key, hex] of COLOURS) {
+      const name = tr9(`colour.${key}`), b = el("button", { type: "button", title: name });
+      b.setAttribute("aria-label", name);
+      b.dataset.hex = hex;
+      b.style.setProperty("--c", hex);
+      b.onclick = () => {
+        mark(hex);
+        pickColour(hex);
+      };
+      box.append(b);
+    }
+    none.onclick = () => {
+      mark("");
+      pickColour("");
+    };
+    other.onchange = () => {
+      mark(other.value);
+      pickColour(other.value);
+    };
+    box.append(el("label", {}, `${tr9("colour.other")} `, other), none);
+    if (current !== null) mark(current);
+    return box;
+  }
+  function openColours() {
+    const p = $("colours");
+    if (!p.hidden) {
+      p.hidden = true;
+      return;
+    }
+    const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
+    p.replaceChildren(
+      swatches(now.length > 1 ? null : now[0], (hex) => {
+        state.plan.apply(state.plan.colourChanges([...state.sel], hex));
+        refresh();
+      })
+    );
+    p.hidden = false;
+    p.querySelector("button").focus();
+  }
+  function hideColours() {
+    $("colours").hidden = true;
+  }
+  function startColours() {
+    $("sel-colour").onclick = openColours;
+    $("colours").addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        hideColours();
+        focusPlan();
+      }
+    });
+  }
+
+  // src/components/menu.js
+  function showMenu(p, items) {
+    const m = $("menu");
+    m.replaceChildren(
+      ...items.map(([t, hint, go]) => {
+        const b = el(
+          "button",
+          { type: "button" },
+          el("span", { textContent: t }),
+          el("span", { className: "hint", textContent: hint })
+        );
+        b.setAttribute("role", "menuitem");
+        b.onclick = () => {
+          closeMenu();
+          focusPlan();
+          go();
+        };
+        return b;
+      })
+    );
+    m.hidden = false;
+    const { clientWidth: w, clientHeight: h } = $("canvas");
+    m.style.left = `${Math.max(8, Math.min(p.x, w - m.offsetWidth - 8))}px`;
+    m.style.top = `${Math.max(8, Math.min(p.y, h - m.offsetHeight - 8))}px`;
+    m.firstChild.focus({ preventScroll: true });
+  }
+  var closeMenu = () => {
+    $("menu").hidden = true;
+  };
+  function startMenu() {
+    $("menu").addEventListener("keydown", (e) => {
+      const b = [...$("menu").children], n = b.indexOf(document.activeElement), s = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (s) {
+        e.preventDefault();
+        b[(n + s + b.length) % b.length].focus();
+      }
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (!$("menu").contains(e.target) && e.target !== $("canvas")) closeMenu();
+    });
+  }
+
+  // src/core/checks.js
   var { tr: tr10 } = I18n;
+  function cellMap(plan) {
+    const map = /* @__PURE__ */ new Map();
+    for (const { i, tag } of plan.live()) {
+      if (plan.hidden(i) || tag === "tx") continue;
+      const z = plan.level(i);
+      for (const c of plan.cells(i)) map.set(`${z}:${c.x}:${c.y}`, { i, sides: c.sides });
+    }
+    return map;
+  }
+  function deadEnd(plan, i, map) {
+    const z = plan.level(i);
+    return plan.cells(i).some(
+      (c) => c.sides.some((side) => {
+        let { x, y } = c, d = side;
+        for (let guard = 0; guard < 5e3; guard++) {
+          x += STEP[d][0];
+          y += STEP[d][1];
+          const n = map.get(`${z}:${x}:${y}`);
+          if (!n || !n.sides.includes(OPP[d])) return !n || n.sides.length > 0;
+          const { tag } = plan.els[n.i];
+          if (tag === "tk") {
+            const t = plan.shape(n.i).type;
+            if (t === "buffer") return true;
+            if (n.sides.length !== 2) return false;
+          } else if (!["fb", "co", "sg"].includes(tag)) return false;
+          d = n.sides.find((s) => s !== OPP[d]);
+        }
+        return false;
+      })
+    );
+  }
+  function brokenRoutes(plan) {
+    const ids2 = (...tags) => new Set(
+      plan.live().filter((e) => tags.includes(e.tag)).map((e) => plan.id(e.i))
+    ), ends = ids2("bk", "sb", "tt", "seltab"), commands = ids2("sw", "sg", "co", "tt", "seltab");
+    return plan.routes.map((r) => ({
+      id: r.el ? plan.id(r.el.i) : r.id,
+      missing: [
+        .../* @__PURE__ */ new Set([...r.ends.filter((id) => !ends.has(id)), ...r.commands.filter((id) => !commands.has(id))])
+      ].filter((id) => !id.startsWith("$"))
+    })).filter((r) => r.missing.length);
+  }
+  function check(plan) {
+    const out = [], add = (level, title, text, els) => {
+      if (els.length) out.push({ level, title: title(els.length), text, els });
+    };
+    const of = (tag) => plan.live().filter((e) => e.tag === tag).map((e) => e.i);
+    const zero = (i, ...a) => a.every((k) => int(plan.get(i, k)) === 0);
+    const groups2 = (els, key) => {
+      const m = /* @__PURE__ */ new Map();
+      els.forEach((i) => {
+        const k = key(i);
+        if (k !== null) m.set(k, [...m.get(k) || [], i]);
+      });
+      return [...m.values()].filter((g) => g.length > 1).flat();
+    };
+    const wire = (i) => [plan.get(i, "iid") || "", plan.get(i, "uidname") || "", int(plan.get(i, "bus"))].join("|");
+    const motor = plan.live().filter((e) => plan.kind(e.i) === "sw").map((e) => e.i);
+    add(
+      "error",
+      (n) => tr10("check.sameId", { n }),
+      tr10("check.sameId.text"),
+      groups2(
+        plan.live().filter((e) => plan.id(e.i)).map((e) => e.i),
+        (i) => `${plan.els[i].tag}|${plan.id(i)}`
+      )
+    );
+    const fb = of("fb");
+    add(
+      "error",
+      (n) => tr10("check.sameAddress", { n }),
+      tr10("check.sameAddress.text"),
+      groups2(fb, (i) => zero(i, "addr") ? null : `${wire(i)}|${int(plan.get(i, "addr"))}`)
+    );
+    const refs = new Set(references(plan).map((r) => r.id));
+    add(
+      "error",
+      (n) => tr10("check.noSuchBlock", { n }),
+      tr10("check.noSuchBlock.text"),
+      plan.live().filter((e) => {
+        const b = plan.get(e.i, "blockid");
+        return b && !refs.has(b);
+      }).map((e) => e.i)
+    );
+    const occ = /* @__PURE__ */ new Map(), over = /* @__PURE__ */ new Set();
+    for (const { i, tag } of plan.live()) {
+      if (plan.hidden(i) || tag === "tx") continue;
+      const b = plan.box(i), z = plan.level(i);
+      for (let x = b.x; x < b.x + b.w; x++)
+        for (let y = b.y; y < b.y + b.h; y++) {
+          const k = `${z}:${x}:${y}`;
+          if (occ.has(k)) {
+            over.add(i);
+            over.add(occ.get(k));
+          } else occ.set(k, i);
+        }
+    }
+    add(
+      "error",
+      (n) => tr10("check.overlap", { n }),
+      tr10("check.overlap.text"),
+      [...over].sort((a, b) => a - b)
+    );
+    const broken = brokenRoutes(plan), shown = broken.slice(0, 5).map((r) => `${r.id || tr10("noId")}: ${r.missing.join(", ")}`);
+    if (broken.length)
+      out.push({
+        level: "warning",
+        title: tr10("check.routes", { n: broken.length }),
+        text: tr10("check.routes.text"),
+        items: broken.length > 5 ? [...shown, tr10("check.routes.more", { n: broken.length - 5 })] : shown,
+        els: []
+      });
+    add(
+      "warning",
+      (n) => tr10("check.turnoutAddress", { n }),
+      tr10("check.turnoutAddress.text"),
+      motor.filter((i) => plan.shape(i).type !== "accessory" && zero(i, "addr1", "port1"))
+    );
+    add(
+      "warning",
+      (n) => tr10("check.slipAddress", { n }),
+      tr10("check.slipAddress.text"),
+      motor.filter((i) => plan.shape(i).type === "dcrossing" && zero(i, "addr2", "port2"))
+    );
+    add(
+      "warning",
+      (n) => tr10("check.sensorAddress", { n }),
+      tr10("check.sensorAddress.text"),
+      fb.filter((i) => zero(i, "addr"))
+    );
+    const map = cellMap(plan);
+    add(
+      "warning",
+      (n) => tr10("check.deadEnd", { n }),
+      tr10("check.deadEnd.text"),
+      of("bk").filter((i) => !plan.hidden(i) && plan.get(i, "terminalstation") !== "true" && deadEnd(plan, i, map))
+    );
+    add(
+      "warning",
+      (n) => tr10("check.trackAccessory", { n }),
+      tr10("check.trackAccessory.text"),
+      of("tk").filter((i) => plan.get(i, "type") === "accessory")
+    );
+    add(
+      "note",
+      (n) => tr10("check.turnoutsTogether", { n }),
+      tr10("check.turnoutsTogether.text"),
+      groups2(
+        plan.live().map((e) => e.i).filter((i) => plan.kind(i) === "sw" || plan.shape(i).motor),
+        (i) => zero(i, "addr1", "port1") ? null : `${wire(i)}|${["addr1", "port1", "gate1"].map((k) => int(plan.get(i, k))).join("|")}`
+      )
+    );
+    add(
+      "note",
+      (n) => tr10("check.ownSymbols", { n }),
+      tr10("check.ownSymbols.text"),
+      plan.live().filter((e) => plan.shape(e.i).custom).map((e) => e.i)
+    );
+    return out;
+  }
+
+  // src/components/checks.js
+  var { tr: tr11 } = I18n;
+  var showElements;
+  function renderChecks() {
+    const checks = check(state.plan);
+    $("checks").replaceChildren(
+      ...checks.map((c) => {
+        const b = el("button", {
+          type: "button",
+          className: "link",
+          textContent: c.els.length === 1 ? tr11("checks.selectOne") : tr11("checks.selectMany", { n: c.els.length })
+        });
+        b.onclick = () => showElements(c.els);
+        return el(
+          "li",
+          { className: c.level },
+          el("strong", { textContent: c.title }),
+          el("span", { textContent: c.text }),
+          ...(c.items || []).map((t) => el("span", { textContent: t })),
+          ...c.els.length ? [b] : []
+        );
+      })
+    );
+    $("no-checks").hidden = checks.length > 0;
+  }
+  function startChecks(parts) {
+    ({ showElements } = parts);
+  }
+
+  // src/core/find.js
+  function search(plan, text, where = "") {
+    const q = text.trim().toLowerCase(), out = [];
+    if (!q) return out;
+    const part = { "": ["id", "blockid", "desc", "text", "iid"], id: ["id"], blockid: ["blockid"], desc: ["desc", "text"] }[where] || [], exact = where === "addr" ? ["addr", "addr1", "addr2"] : where === "" && q !== "0" ? ["addr", "addr1", "addr2", "tknr"] : [];
+    for (const { i, attrs } of plan.live()) {
+      const names = where === "all" ? [.../* @__PURE__ */ new Set(["id", ...attrs.keys(), ...Object.keys(plan.edits.get(i) || {})])] : part, has2 = (a) => (plan.get(i, a) || "").toLowerCase();
+      const attr = names.find((a) => has2(a).includes(q)) || exact.find((a) => has2(a) === q);
+      if (!attr) continue;
+      const v = has2(attr);
+      out.push({
+        i,
+        attr,
+        value: plan.get(i, attr),
+        rank: attr !== "id" ? 3 : v === q ? 0 : v.startsWith(q) ? 1 : 2
+      });
+    }
+    return out.sort((a, b) => a.rank - b.rank).map(({ i, attr, value }) => ({ i, attr, value }));
+  }
+
+  // src/components/find.js
+  var { tr: tr12 } = I18n;
+  var goTo;
+  function renderFind() {
+    const found = state.plan ? search(state.plan, $("find").value, $("find-in").value) : [], max = 50, note = $("find-note"), here = found.filter((f) => state.plan.level(f.i) === state.level), group = here.length ? here : found.filter((f) => state.plan.level(f.i) === state.plan.level(found[0].i));
+    note.hidden = !$("find").value.trim();
+    note.textContent = found.length ? tr12(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr12("find.none");
+    $("find-all").hidden = found.length < 2;
+    $("find-all").textContent = tr12(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
+      n: group.length
+    });
+    $("find-all").onclick = () => goTo(group.map((f) => f.i));
+    $("find-list").replaceChildren(
+      ...found.slice(0, max).map(({ i, attr, value }) => {
+        const b = el(
+          "button",
+          { type: "button" },
+          el("strong", { textContent: state.plan.id(i) || tr12("noId") }),
+          el("span", {
+            textContent: `${nameOf(i)}${attr === "id" ? "" : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`
+          })
+        );
+        b.onclick = () => goTo([i]);
+        return el("li", {}, b);
+      })
+    );
+  }
+  function startFind(parts) {
+    ({ goTo } = parts);
+    $("find").oninput = renderFind;
+    $("find-in").onchange = renderFind;
+    $("find").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        $("find-list").querySelector("button")?.click();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        $("find").value = "";
+        renderFind();
+        focusPlan();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        $("find").select();
+      }
+    });
+  }
+
+  // src/dialogs/level-name.js
+  var { tr: tr13 } = I18n;
+  var renaming = null;
+  function askLevelName(z) {
+    renaming = z;
+    $("l-title").textContent = z === null ? tr13("levels.newTitle") : tr13("levels.renameTitle");
+    $("l-ok").textContent = z === null ? tr13("levels.add") : tr13("levels.rename");
+    $("l-note").textContent = "";
+    $("l-name").value = z === null ? `Level ${freeLevel(state.plan)}` : levelList(state.plan).find((l) => l.z === z).title;
+    $("level-name").showModal();
+    $("l-name").focus();
+    $("l-name").select();
+  }
+  function startLevelName({ setLevel: setLevel3 }) {
+    $("l-name").oninput = () => {
+      $("l-note").textContent = "";
+    };
+    $("l-form").onsubmit = (e) => {
+      e.preventDefault();
+      const name = $("l-name").value.trim(), problem = levelNameProblem(state.plan, renaming, name);
+      if (problem) {
+        $("l-note").textContent = problem;
+        $("l-name").focus();
+        return;
+      }
+      $("level-name").close();
+      if (renaming === null) {
+        setLevel3(addLevel(state.plan, name));
+        refresh();
+        say(tr13("levels.added", { name }));
+      } else {
+        renameLevel(state.plan, renaming, name);
+        refresh();
+      }
+    };
+  }
+
+  // src/components/levels.js
+  var { tr: tr14 } = I18n;
+  var setLevel;
+  function renderLevels() {
+    $("level-tabs").replaceChildren(
+      ...levelList(state.plan).map(({ z, title }) => {
+        const b = el("button", { type: "button", textContent: title, title });
+        b.setAttribute("aria-pressed", String(z === state.level));
+        b.onclick = () => {
+          if (z !== state.level) setLevel(z);
+          focusPlan();
+        };
+        return b;
+      })
+    );
+    $("level-tabs").querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function keepLevel() {
+    const zs = levelList(state.plan).map((l) => l.z);
+    if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
+    else renderLevels();
+  }
+  function startLevels(parts) {
+    ({ setLevel } = parts);
+    $("level-new").onclick = () => {
+      if (freeLevel(state.plan) === void 0) say(tr14("levels.full"), true);
+      else askLevelName(null);
+    };
+    $("level-rename").onclick = () => askLevelName(state.level);
+    $("level-delete").onclick = () => {
+      const all2 = levelList(state.plan), n = all2.findIndex((l) => l.z === state.level), { title, count: count2 } = all2[n];
+      if (all2.length < 2) {
+        say(tr14("levels.last"), true);
+        return;
+      }
+      if (count2) {
+        say(tr14("levels.notEmpty", { name: title, n: count2 }), true);
+        return;
+      }
+      removeLevel(state.plan, state.level);
+      setLevel((all2[n - 1] || all2[n + 1]).z);
+      refresh();
+      say(tr14("levels.deleted", { name: title }));
+    };
+  }
+
+  // src/dialogs/about.js
+  var { tr: tr15 } = I18n;
   function startAbout() {
     for (const id of ["show-about", "about-first"]) $(id).onclick = () => $("about").showModal();
     $("show-news").onclick = () => $("news").showModal();
     $("copy-eth").onclick = async () => {
       const b = $("copy-eth");
-      let t = tr10("about.copied");
+      let t = tr15("about.copied");
       try {
         await navigator.clipboard.writeText($("eth").textContent);
       } catch (_) {
         getSelection().selectAllChildren($("eth"));
-        t = tr10("about.pressCopy");
+        t = tr15("about.pressCopy");
       }
       b.textContent = t;
       setTimeout(() => {
-        b.textContent = tr10("about.copy");
+        b.textContent = tr15("about.copy");
       }, 2500);
     };
   }
@@ -3881,7 +4151,7 @@ ${tr7("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/changes.js
-  var { tr: tr11 } = I18n;
+  var { tr: tr16 } = I18n;
   function changeList() {
     const out = [], seen = /* @__PURE__ */ new Map(), hex = (v) => v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, "0")).join("")}` : "";
     for (const c of state.plan.diff()) {
@@ -3902,11 +4172,11 @@ ${tr7("plan.hidden")}` : ""}`
   }
   function openChanges() {
     const d = changeList(), label = {
-      x: tr11("changes.column"),
-      y: tr11("changes.row"),
-      ori: tr11("field.ori"),
-      id: tr11("id"),
-      prev_id: tr11("changes.previousId")
+      x: tr16("changes.column"),
+      y: tr16("changes.row"),
+      ori: tr16("field.ori"),
+      id: tr16("id"),
+      prev_id: tr16("changes.previousId")
     };
     $("c-empty").hidden = d.length > 0;
     $("c-table").hidden = !d.length;
@@ -3919,11 +4189,11 @@ ${tr7("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr11(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
+              textContent: tr16(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
             })
           ] : [
-            el("td", { textContent: tr11("changes.levelName") }),
-            el("td", { textContent: c.before || tr11("empty") }),
+            el("td", { textContent: tr16("changes.levelName") }),
+            el("td", { textContent: c.before || tr16("empty") }),
             el("td", { textContent: c.after })
           ]
         ) : el(
@@ -3933,14 +4203,14 @@ ${tr7("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr11(c.whole === "added" ? "changes.added" : "changes.removed", {
+              textContent: tr16(c.whole === "added" ? "changes.added" : "changes.removed", {
                 what: cap(kindName(state.plan.kind(c.i), 1))
               })
             })
           ] : [
             el("td", { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
-            el("td", { textContent: c.before || tr11("empty") }),
-            el("td", { textContent: c.after || tr11("empty") })
+            el("td", { textContent: c.before || tr16("empty") }),
+            el("td", { textContent: c.after || tr16("empty") })
           ]
         )
       )
@@ -3949,23 +4219,23 @@ ${tr7("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/unknown.js
-  var { tr: tr12 } = I18n;
+  var { tr: tr17 } = I18n;
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown = list.slice(0, 200);
-    $("u-text").textContent = tr12("unknown.text", { name });
+    $("u-text").textContent = tr17("unknown.text", { name });
     $("u-body").replaceChildren(
       ...shown.map(
         (u) => el(
           "tr",
           {},
           el("td", { textContent: what(u) }),
-          el("td", { textContent: u.id || tr12("unknown.noId") }),
-          el("td", { textContent: tr12("unknown.position", { x: u.x, y: u.y }) })
+          el("td", { textContent: u.id || tr17("unknown.noId") }),
+          el("td", { textContent: tr17("unknown.position", { x: u.x, y: u.y }) })
         )
       )
     );
     $("u-more").hidden = list.length <= shown.length;
-    $("u-more").textContent = tr12("unknown.more", { n: list.length - shown.length });
+    $("u-more").textContent = tr17("unknown.more", { n: list.length - shown.length });
     $("unknown").showModal();
   }
 
@@ -4109,7 +4379,7 @@ ${tr7("plan.hidden")}` : ""}`
   var example_station_default = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n  <tklist>\n    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>\n    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>\n    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>\n    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>\n    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>\n    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>\n    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>\n    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>\n    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>\n    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>\n    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>\n    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>\n    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>\n    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>\n    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>\n    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>\n    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>\n    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>\n    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>\n    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>\n    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>\n    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>\n    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>\n    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>\n    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>\n    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>\n    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>\n    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>\n    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>\n    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>\n    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>\n    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>\n    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>\n    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>\n    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>\n    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>\n    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>\n    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>\n    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>\n    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>\n  </tklist>\n  <swlist>\n    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n  </swlist>\n  <fblist>\n    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>\n  </fblist>\n  <bklist>\n    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n  </bklist>\n  <txlist>\n    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>\n    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>\n  </txlist>\n</plan>\n';
 
   // src/ui.js
-  var { tr: tr13 } = I18n;
+  var { tr: tr18 } = I18n;
   var MARGIN = 40;
   startLanguage();
   var canvas = $("canvas");
@@ -4186,7 +4456,7 @@ ${tr7("plan.hidden")}` : ""}`
     $("selection").hidden = !n;
     if (n) {
       const [f] = state.sel;
-      $("sel-title").textContent = n === 1 ? state.plan.id(f) || tr13("noId") : tr13("selection.count", { n });
+      $("sel-title").textContent = n === 1 ? state.plan.id(f) || tr18("noId") : tr18("selection.count", { n });
       $("sel-detail").textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(", ");
     }
     paintLit();
@@ -4212,12 +4482,12 @@ ${tr7("plan.hidden")}` : ""}`
     if (on) $("lit-note").textContent = litText(ids2, lit, owners);
   }
   function litText(ids2, lit, owners) {
-    if (!ids2.length) return state.sel.size === 1 ? tr13("lit.none.one") : tr13("lit.none.other");
+    if (!ids2.length) return state.sel.size === 1 ? tr18("lit.none.one") : tr18("lit.none.other");
     const n = lit.length, one = ids2.length === 1, titles = new Map(levelList(state.plan).map((l) => [l.z, l.title]));
-    const total = one ? n ? tr13("lit.count", { n, id: ids2[0] }) : tr13("lit.count.zero", { id: ids2[0] }) : n ? tr13("lit.several", { n, ids: ids2.length }) : tr13("lit.several.zero", { ids: ids2.length });
-    const others = [...titles].map(([z, title]) => ({ title, n: z === state.level ? 0 : lit.filter((i) => state.plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr13("lit.onLevel", { n: l.n, level: l.title }));
+    const total = one ? n ? tr18("lit.count", { n, id: ids2[0] }) : tr18("lit.count.zero", { id: ids2[0] }) : n ? tr18("lit.several", { n, ids: ids2.length }) : tr18("lit.several.zero", { ids: ids2.length });
+    const others = [...titles].map(([z, title]) => ({ title, n: z === state.level ? 0 : lit.filter((i) => state.plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr18("lit.onLevel", { n: l.n, level: l.title }));
     const far = one ? owners.filter((i) => state.plan.level(i) !== state.level).map(
-      (i) => tr13("lit.elsewhere", {
+      (i) => tr18("lit.elsewhere", {
         what: `${cap(nameOf(i))} ${state.plan.id(i)}`,
         level: titles.get(state.plan.level(i))
       })
@@ -4225,7 +4495,7 @@ ${tr7("plan.hidden")}` : ""}`
     return [
       [total, ...others].join(", "),
       ...far,
-      ...one && n && !owners.length ? [tr13("lit.missing", { id: ids2[0] })] : []
+      ...one && n && !owners.length ? [tr18("lit.missing", { id: ids2[0] })] : []
     ].join(". ");
   }
   function select(els) {
@@ -4424,72 +4694,38 @@ ${tr7("plan.hidden")}` : ""}`
     }
     const p = e.clientX || e.clientY ? point(e) : { x: size().w / 2, y: size().h / 2 }, i = hit(p);
     if (i !== void 0 && !state.sel.has(i)) select([i]);
-    openMenu(p, i !== void 0);
+    openPlanMenu(p, i !== void 0);
   });
-  function openMenu(p, onElement) {
+  function openPlanMenu(p, onElement) {
     const kinds = byKind([...state.sel]), items = onElement ? [
-      [tr13("menu.properties"), tr13("key.enter"), () => openProperties()],
-      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr13("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
+      [tr18("menu.properties"), tr18("key.enter"), () => openProperties()],
+      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr18("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
         [
-          tr13("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
+          tr18("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
           "",
           () => select(visible().filter((i) => state.plan.kind(i) === kinds[0][0]))
         ]
       ],
-      [tr13("menu.rotate"), "R", () => turn(true)],
-      [tr13("menu.rotateBack"), tr13("key.shiftR"), () => turn(false)],
-      [tr13("menu.colour"), "", () => openColours()],
-      [tr13("menu.delete"), tr13("key.delete"), () => removeSelection()],
-      [tr13("menu.invert"), "", () => select(visible().filter((i) => !state.sel.has(i)))],
-      [tr13("menu.clear"), tr13("key.esc"), () => select([])]
+      [tr18("menu.rotate"), "R", () => turn(true)],
+      [tr18("menu.rotateBack"), tr18("key.shiftR"), () => turn(false)],
+      [tr18("menu.colour"), "", () => openColours()],
+      [tr18("menu.delete"), tr18("key.delete"), () => removeSelection()],
+      [tr18("menu.invert"), "", () => select(visible().filter((i) => !state.sel.has(i)))],
+      [tr18("menu.clear"), tr18("key.esc"), () => select([])]
     ] : [
-      [tr13("menu.addColumns"), "", () => addSpace(5, 0)],
-      [tr13("menu.addRows"), "", () => addSpace(0, 5)],
-      [tr13("menu.all"), tr13("key.ctrlA"), () => select(visible())],
-      [tr13("menu.fit"), "F", () => fit()],
+      [tr18("menu.addColumns"), "", () => addSpace(5, 0)],
+      [tr18("menu.addRows"), "", () => addSpace(0, 5)],
+      [tr18("menu.all"), tr18("key.ctrlA"), () => select(visible())],
+      [tr18("menu.fit"), "F", () => fit()],
       [
-        isDark(bg) ? tr13("menu.light") : tr13("menu.dark"),
+        isDark(bg) ? tr18("menu.light") : tr18("menu.dark"),
         "",
         () => setBackground(isDark(bg) ? "#dfe4e0" : "#2b3431")
       ]
     ];
-    const m = $("menu");
-    m.replaceChildren(
-      ...items.map(([t, hint, go]) => {
-        const b = el(
-          "button",
-          { type: "button" },
-          el("span", { textContent: t }),
-          el("span", { className: "hint", textContent: hint })
-        );
-        b.setAttribute("role", "menuitem");
-        b.onclick = () => {
-          closeMenu();
-          focusPlan();
-          go();
-        };
-        return b;
-      })
-    );
-    m.hidden = false;
-    const { w, h } = size();
-    m.style.left = `${Math.max(8, Math.min(p.x, w - m.offsetWidth - 8))}px`;
-    m.style.top = `${Math.max(8, Math.min(p.y, h - m.offsetHeight - 8))}px`;
-    m.firstChild.focus({ preventScroll: true });
+    showMenu(p, items);
   }
-  var closeMenu = () => {
-    $("menu").hidden = true;
-  };
-  $("menu").addEventListener("keydown", (e) => {
-    const b = [...$("menu").children], n = b.indexOf(document.activeElement), s = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (s) {
-      e.preventDefault();
-      b[(n + s + b.length) % b.length].focus();
-    }
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (!$("menu").contains(e.target) && e.target !== canvas) closeMenu();
-  });
+  startMenu();
   var space = false;
   document.addEventListener("keydown", (e) => {
     if (!state.plan || document.querySelector("dialog[open]") || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))
@@ -4566,10 +4802,10 @@ ${tr7("plan.hidden")}` : ""}`
   function pieces(items) {
     const box = el("div", { className: "tools" });
     for (const [key, tag, attrs, own2] of items) {
-      const name = own2 || tr13(`piece.${key}`), f = footprint(
+      const name = own2 || tr18(`piece.${key}`), f = footprint(
         shape(tag, (a) => attrs[a]),
         "west"
-      ), b = el("button", { type: "button", title: tr13("piece.tip", { name }) }), pic = svg("svg", {
+      ), b = el("button", { type: "button", title: tr18("piece.tip", { name }) }), pic = svg("svg", {
         viewBox: `0 0 ${f.w * T} ${f.h * T}`,
         "aria-hidden": "true",
         style: `aspect-ratio: ${f.w} / ${f.h}`
@@ -4599,7 +4835,7 @@ ${tr7("plan.hidden")}` : ""}`
   });
   function drawPalette() {
     for (const { key, items, box } of groups)
-      box.replaceChildren(el("summary", { textContent: tr13(`group.${key}`) }), pieces(items));
+      box.replaceChildren(el("summary", { textContent: tr18(`group.${key}`) }), pieces(items));
   }
   drawPalette();
   var SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i;
@@ -4610,16 +4846,16 @@ ${tr7("plan.hidden")}` : ""}`
     const box = $("own"), open = el("button", {
       type: "button",
       id: "own-open",
-      textContent: map.size ? tr13("own.another") : tr13("own.choose")
+      textContent: map.size ? tr18("own.another") : tr18("own.choose")
     }), row = el(
       "div",
       { className: "own" },
-      el("p", { textContent: map.size ? tr13("own.count", { n: map.size }) : tr13("own.intro") }),
+      el("p", { textContent: map.size ? tr18("own.count", { n: map.size }) : tr18("own.intro") }),
       open
     );
     open.onclick = () => $("folder").click();
     if (map.size) {
-      const x = el("button", { type: "button", id: "own-remove", textContent: tr13("own.stop") });
+      const x = el("button", { type: "button", id: "own-remove", textContent: tr18("own.stop") });
       x.onclick = () => {
         forget(STORE);
         useSymbols(/* @__PURE__ */ new Map());
@@ -4628,11 +4864,11 @@ ${tr7("plan.hidden")}` : ""}`
     }
     const nr = (k) => parseInt(k.split("-")[1], 10), usable = [...map.keys()].filter((k) => /^(accessory|button)-/.test(k)).sort((a, b) => a.split("-")[0].localeCompare(b.split("-")[0]) || nr(a) - nr(b));
     box.replaceChildren(
-      el("summary", { textContent: tr13("own.title") }),
+      el("summary", { textContent: tr18("own.title") }),
       row,
       pieces(
         usable.map(
-          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr13("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr13("own.output", { number: nr(k) })]
+          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr18("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr18("own.output", { number: nr(k) })]
         )
       )
     );
@@ -4652,14 +4888,14 @@ ${tr7("plan.hidden")}` : ""}`
       else bad++;
     }
     if (!map.size) {
-      say(tr13("own.noneFound"), true);
+      say(tr18("own.noneFound"), true);
       return;
     }
     const kept = remember(STORE, JSON.stringify([...map]));
     useSymbols(map);
     $("own").open = true;
     say(
-      [tr13(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr13("own.notKept")]].join(". ")
+      [tr18(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr18("own.notKept")]].join(". ")
     );
   }
   $("folder").onchange = (e) => {
@@ -4727,7 +4963,7 @@ ${tr7("plan.hidden")}` : ""}`
         get,
         o,
         { x: attrs.x, y: attrs.y, ...f },
-        tag === "bk" || tag === "sb" ? tr13("plan.newBlock") : ""
+        tag === "bk" || tag === "sb" ? tr18("plan.newBlock") : ""
       );
       n.append(svg("rect", { class: "hit", x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
       n.classList.add("on");
@@ -4739,7 +4975,7 @@ ${tr7("plan.hidden")}` : ""}`
     if (!items.length) return;
     const n = place(state.plan, items);
     if (!n) {
-      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr13("place.edge") : tr13("place.noRoom"), true);
+      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr18("place.edge") : tr18("place.noRoom"), true);
       paintGhost();
       return;
     }
@@ -4755,7 +4991,7 @@ ${tr7("plan.hidden")}` : ""}`
     const s = new Set(els);
     nodes.forEach((n, i) => n.classList.toggle("blocks", s.has(i)));
   };
-  var nameList = (els) => tr13(els.length > 3 ? "place.blockedMore" : "place.blocked", {
+  var nameList = (els) => tr18(els.length > 3 ? "place.blockedMore" : "place.blocked", {
     n: els.length,
     more: els.length - 3,
     ids: els.slice(0, 3).map((i) => state.plan.id(i)).join(", ")
@@ -4763,7 +4999,7 @@ ${tr7("plan.hidden")}` : ""}`
   function moveSelection(wx, wy) {
     const els = [...state.sel], { dx, dy } = withinPlan(state.plan, els, wx, wy);
     if (!dx && !dy) {
-      say(tr13("place.edge"), true);
+      say(tr18("place.edge"), true);
       return;
     }
     if (move(state.plan, els, dx, dy)) refresh();
@@ -4772,24 +5008,24 @@ ${tr7("plan.hidden")}` : ""}`
   function turn(clockwise) {
     if (!state.sel.size) return;
     if (rotate(state.plan, [...state.sel], clockwise)) refresh();
-    else say(tr13("rotate.noRoom"), true);
+    else say(tr18("rotate.noRoom"), true);
   }
   function addSpace(dx, dy) {
     const els = visible();
     if (els.length) {
       move(state.plan, els, dx, dy);
       refresh();
-      say(tr13(dx ? "space.columns" : "space.rows", { n: dx || dy }));
+      say(tr18(dx ? "space.columns" : "space.rows", { n: dx || dy }));
     }
   }
   function removeSelection() {
     const els = [...state.sel], used = els.filter(
       (i) => state.plan.els[i].tag !== "st" && mentions(state.plan, i) || blockIdUsers(state.plan, i).some((u) => !state.sel.has(u))
     );
-    if (used.length && !confirm(tr13("delete.used", { n: used.length, id: state.plan.id(used[0]) }))) return;
+    if (used.length && !confirm(tr18("delete.used", { n: used.length, id: state.plan.id(used[0]) }))) return;
     const n = state.plan.remove(els), routes = els.some((i) => state.plan.els[i].tag === "st");
     refresh();
-    say([tr13("delete.done", { n }), ...routes ? [tr13("delete.routes")] : []].join(". "));
+    say([tr18("delete.done", { n }), ...routes ? [tr18("delete.routes")] : []].join(". "));
   }
   var tab = "all";
   var form = {};
@@ -4807,18 +5043,18 @@ ${tr7("plan.hidden")}` : ""}`
   function renderProperties() {
     const kinds = byKind([...state.sel]), els = targets(), one = els.length === 1 && state.sel.size === 1, i0 = els[0];
     newId = null;
-    $("p-title").textContent = one ? state.plan.id(i0) || tr13("noId") : tr13("props.title", { n: els.length });
+    $("p-title").textContent = one ? state.plan.id(i0) || tr18("noId") : tr18("props.title", { n: els.length });
     const b = state.plan.box(i0);
-    $("p-sub").textContent = one ? tr13("props.position", {
-      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(state.plan.kind(i0)) && state.plan.shape(i0).type !== "accessory" ? ` (${tr13(`type.${state.plan.shape(i0).type}`)})` : ""}`,
+    $("p-sub").textContent = one ? tr18("props.position", {
+      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(state.plan.kind(i0)) && state.plan.shape(i0).type !== "accessory" ? ` (${tr18(`type.${state.plan.shape(i0).type}`)})` : ""}`,
       x: b.x,
       y: b.y,
-      facing: tr13(`facing.${state.plan.ori(i0)}`)
-    }) : tr13("props.shared");
+      facing: tr18(`facing.${state.plan.ori(i0)}`)
+    }) : tr18("props.shared");
     $("tabs").hidden = kinds.length < 2;
     $("tabs").replaceChildren(
       ...[
-        ["all", tr13("props.all", { n: state.sel.size })],
+        ["all", tr18("props.all", { n: state.sel.size })],
         ...kinds.map(([k, e]) => [k, `${cap(kindName(k, 2))} (${e.length})`])
       ].map(([k, t]) => {
         const x = el("button", { type: "button", textContent: t });
@@ -4834,12 +5070,12 @@ ${tr7("plan.hidden")}` : ""}`
     );
     const fields = commonFields(state.plan, els);
     $("fields").replaceChildren(...one ? [idField(i0)] : [], ...fields.map((a) => field(a, els)));
-    if (!fields.length) $("fields").append(el("p", { textContent: tr13("props.noneShared") }));
+    if (!fields.length) $("fields").append(el("p", { textContent: tr18("props.noneShared") }));
     $("raw").hidden = !one;
     if (one)
       $("raw-list").replaceChildren(
         ...[...state.plan.els[i0].attrs.keys()].map(
-          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: state.plan.get(i0, a) || tr13("empty") }))
+          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: state.plan.get(i0, a) || tr18("empty") }))
         )
       );
     updatePlanned();
@@ -4855,7 +5091,7 @@ ${tr7("plan.hidden")}` : ""}`
     }))
       input.setAttribute(k, v);
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", tr13("props.refs"));
+    list.setAttribute("aria-label", tr18("props.refs"));
     const close = () => {
       list.hidden = true;
       at = -1;
@@ -4946,10 +5182,10 @@ ${tr7("plan.hidden")}` : ""}`
     };
     if (f.type === "colour") {
       const now = [...new Set(els.map((i) => state.plan.colour(i)))], note2 = el("p", { className: "note", id: `${id}-note` });
-      note2.dataset.help = now.length > 1 ? tr13("colour.several") : now[0] ? tr13("colour.now", { hex: now[0] }) : tr13("colour.no");
+      note2.dataset.help = now.length > 1 ? tr18("colour.several") : now[0] ? tr18("colour.now", { hex: now[0] }) : tr18("colour.no");
       input = swatches(now.length > 1 ? null : now[0], (hex) => {
         form.bg = { value: hex };
-        note2.dataset.help = hex ? tr13("colour.willBe", { hex }) : tr13("colour.willBeNone");
+        note2.dataset.help = hex ? tr18("colour.willBe", { hex }) : tr18("colour.willBeNone");
         updatePlanned();
       });
       input.id = id;
@@ -4962,7 +5198,7 @@ ${tr7("plan.hidden")}` : ""}`
     if (f.options) {
       const at = (i) => attr === "ori" ? state.plan.ori(i) : state.plan.get(i, attr) || Object.keys(f.options)[0], now = [...new Set(els.map(at))];
       input = el("select", { id });
-      if (now.length > 1) input.append(el("option", { value: "", textContent: tr13("props.mixed") }));
+      if (now.length > 1) input.append(el("option", { value: "", textContent: tr18("props.mixed") }));
       for (const [v, t] of Object.entries(f.options)) input.append(el("option", { value: v, textContent: t }));
       input.value = now.length > 1 ? "" : now[0];
       input.onchange = () => {
@@ -4974,10 +5210,10 @@ ${tr7("plan.hidden")}` : ""}`
       input = el("select", { id });
       const v = values[0];
       if (mixed || v !== "true" && v !== "false")
-        input.append(el("option", { value: "", textContent: mixed ? tr13("props.mixed") : tr13("props.notSet") }));
+        input.append(el("option", { value: "", textContent: mixed ? tr18("props.mixed") : tr18("props.notSet") }));
       input.append(
-        el("option", { value: "true", textContent: tr13("props.on") }),
-        el("option", { value: "false", textContent: tr13("props.off") })
+        el("option", { value: "true", textContent: tr18("props.on") }),
+        el("option", { value: "false", textContent: tr18("props.off") })
       );
       input.value = mixed ? "" : v === "true" || v === "false" ? v : "";
       input.onchange = read;
@@ -4986,14 +5222,14 @@ ${tr7("plan.hidden")}` : ""}`
         id,
         type: "text",
         value: mixed ? "" : values[0],
-        placeholder: mixed ? tr13("props.several") : tr13("props.empty"),
+        placeholder: mixed ? tr18("props.several") : tr18("props.empty"),
         autocomplete: "off",
         spellcheck: false
       });
       if (f.type === "int") input.inputMode = "numeric";
       input.oninput = read;
     }
-    const help = attr === "addr1" && els.every((i) => state.plan.kind(i) === "x") ? tr13("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
+    const help = attr === "addr1" && els.every((i) => state.plan.kind(i) === "x") ? tr18("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
     note.dataset.help = help;
     input.setAttribute("aria-describedby", note.id);
     wrap.append(label, input);
@@ -5003,7 +5239,7 @@ ${tr7("plan.hidden")}` : ""}`
       c.onchange = () => {
         if (form[attr]) read();
       };
-      wrap.append(el("label", { className: "check" }, c, tr13("props.count")));
+      wrap.append(el("label", { className: "check" }, c, tr18("props.count")));
     }
     wrap.append(note);
     return wrap;
@@ -5017,13 +5253,13 @@ ${tr7("plan.hidden")}` : ""}`
       spellcheck: false,
       disabled: used > 0
     }), note = el("p", { className: "note", id: "f-id-note" });
-    note.dataset.help = used ? tr13("id.used") : tr13("id.follow");
+    note.dataset.help = used ? tr18("id.used") : tr18("id.follow");
     input.setAttribute("aria-describedby", note.id);
     input.oninput = () => {
       newId = input.value === state.plan.id(i) ? null : input.value;
       updatePlanned();
     };
-    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr13("id") }), input, note);
+    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr18("id") }), input, note);
   }
   function updatePlanned() {
     const els = targets(), { changes, errors, skipped } = plannedChanges(state.plan, els, form);
@@ -5039,9 +5275,9 @@ ${tr7("plan.hidden")}` : ""}`
     for (const attr of commonFields(state.plan, els)) {
       const note = $(`f-${attr}-note`), err = errors[attr];
       let t = err || note.dataset.help;
-      if (!err && attr === "blockid" && skipped.length) t = tr13("props.skipped", { id: form.blockid.value.trim() });
+      if (!err && attr === "blockid" && skipped.length) t = tr18("props.skipped", { id: form.blockid.value.trim() });
       if (!err && form[attr]?.count)
-        t = tr13("props.range", {
+        t = tr18("props.range", {
           from: parseInt(form[attr].value, 10),
           to: parseInt(form[attr].value, 10) + els.length - 1
         });
@@ -5049,7 +5285,7 @@ ${tr7("plan.hidden")}` : ""}`
       note.classList.toggle("error", !!err);
       $(`f-${attr}`).setAttribute("aria-invalid", String(!!err));
     }
-    $("planned").textContent = Object.keys(errors).length ? tr13("props.fix") : n ? tr13("props.willChange", { n }) : tr13("props.nothing");
+    $("planned").textContent = Object.keys(errors).length ? tr18("props.fix") : n ? tr18("props.willChange", { n }) : tr18("props.nothing");
     $("apply").disabled = !n || Object.keys(errors).length > 0;
     return changes;
   }
@@ -5059,89 +5295,29 @@ ${tr7("plan.hidden")}` : ""}`
     const n = state.plan.apply(updatePlanned());
     $("properties").close();
     refresh();
-    say(tr13("props.changed", { n }));
+    say(tr18("props.changed", { n }));
   });
   startTooltips();
   startAbout();
   startClosing();
-  function renderChecks() {
-    const checks = check(state.plan);
-    $("checks").replaceChildren(
-      ...checks.map((c) => {
-        const b = el("button", {
-          type: "button",
-          className: "link",
-          textContent: c.els.length === 1 ? tr13("checks.selectOne") : tr13("checks.selectMany", { n: c.els.length })
-        });
-        b.onclick = () => showElements(c.els);
-        return el(
-          "li",
-          { className: c.level },
-          el("strong", { textContent: c.title }),
-          el("span", { textContent: c.text }),
-          ...(c.items || []).map((t) => el("span", { textContent: t })),
-          ...c.els.length ? [b] : []
-        );
-      })
-    );
-    $("no-checks").hidden = checks.length > 0;
-  }
-  function showElements(els) {
+  startChecks({ showElements: showElements2 });
+  function showElements2(els) {
     const z = state.plan.level(els[0]);
-    if (z !== state.level && !els.some((i) => state.plan.level(i) === state.level)) setLevel(z);
+    if (z !== state.level && !els.some((i) => state.plan.level(i) === state.level)) setLevel2(z);
     select(els.filter((i) => state.plan.level(i) === state.level));
     const b = bounds2(state.sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
     if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70)
       fit([...state.sel], view.k > 1 ? view.k : 1);
     focusPlan();
   }
-  function renderFind() {
-    const found = state.plan ? search(state.plan, $("find").value, $("find-in").value) : [], max = 50, note = $("find-note"), here = found.filter((f) => state.plan.level(f.i) === state.level), group = here.length ? here : found.filter((f) => state.plan.level(f.i) === state.plan.level(found[0].i));
-    note.hidden = !$("find").value.trim();
-    note.textContent = found.length ? tr13(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr13("find.none");
-    $("find-all").hidden = found.length < 2;
-    $("find-all").textContent = tr13(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
-      n: group.length
-    });
-    $("find-all").onclick = () => goTo(group.map((f) => f.i));
-    $("find-list").replaceChildren(
-      ...found.slice(0, max).map(({ i, attr, value }) => {
-        const b = el(
-          "button",
-          { type: "button" },
-          el("strong", { textContent: state.plan.id(i) || tr13("noId") }),
-          el("span", {
-            textContent: `${nameOf(i)}${attr === "id" ? "" : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`
-          })
-        );
-        b.onclick = () => goTo([i]);
-        return el("li", {}, b);
-      })
-    );
-  }
-  function goTo(els) {
+  function goTo2(els) {
     if (els.length) {
       setTool(null);
-      showElements(els);
+      showElements2(els);
     }
   }
-  $("find").oninput = renderFind;
-  $("find-in").onchange = renderFind;
-  $("find").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      $("find-list").querySelector("button")?.click();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      $("find").value = "";
-      renderFind();
-      focusPlan();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-      e.preventDefault();
-      $("find").select();
-    }
-  });
-  function setLevel(z) {
+  startFind({ goTo: goTo2 });
+  function setLevel2(z) {
     setTool(null);
     state.level = z;
     state.sel = /* @__PURE__ */ new Set();
@@ -5150,84 +5326,15 @@ ${tr7("plan.hidden")}` : ""}`
     fit();
     renderFind();
   }
-  function renderLevels() {
-    $("level-tabs").replaceChildren(
-      ...levelList(state.plan).map(({ z, title }) => {
-        const b = el("button", { type: "button", textContent: title, title });
-        b.setAttribute("aria-pressed", String(z === state.level));
-        b.onclick = () => {
-          if (z !== state.level) setLevel(z);
-          focusPlan();
-        };
-        return b;
-      })
-    );
-    $("level-tabs").querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-  var renaming = null;
-  function askLevelName(z) {
-    renaming = z;
-    $("l-title").textContent = z === null ? tr13("levels.newTitle") : tr13("levels.renameTitle");
-    $("l-ok").textContent = z === null ? tr13("levels.add") : tr13("levels.rename");
-    $("l-note").textContent = "";
-    $("l-name").value = z === null ? `Level ${freeLevel(state.plan)}` : levelList(state.plan).find((l) => l.z === z).title;
-    $("level-name").showModal();
-    $("l-name").focus();
-    $("l-name").select();
-  }
-  $("level-new").onclick = () => {
-    if (freeLevel(state.plan) === void 0) say(tr13("levels.full"), true);
-    else askLevelName(null);
-  };
-  $("level-rename").onclick = () => askLevelName(state.level);
-  $("l-name").oninput = () => {
-    $("l-note").textContent = "";
-  };
-  $("l-form").onsubmit = (e) => {
-    e.preventDefault();
-    const name = $("l-name").value.trim(), problem = levelNameProblem(state.plan, renaming, name);
-    if (problem) {
-      $("l-note").textContent = problem;
-      $("l-name").focus();
-      return;
-    }
-    $("level-name").close();
-    if (renaming === null) {
-      setLevel(addLevel(state.plan, name));
-      refresh();
-      say(tr13("levels.added", { name }));
-    } else {
-      renameLevel(state.plan, renaming, name);
-      refresh();
-    }
-  };
-  $("level-delete").onclick = () => {
-    const all2 = levelList(state.plan), n = all2.findIndex((l) => l.z === state.level), { title, count: count2 } = all2[n];
-    if (all2.length < 2) {
-      say(tr13("levels.last"), true);
-      return;
-    }
-    if (count2) {
-      say(tr13("levels.notEmpty", { name: title, n: count2 }), true);
-      return;
-    }
-    removeLevel(state.plan, state.level);
-    setLevel((all2[n - 1] || all2[n + 1]).z);
-    refresh();
-    say(tr13("levels.deleted", { name: title }));
-  };
-  function keepLevel() {
-    const zs = levelList(state.plan).map((l) => l.z);
-    if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
-    else renderLevels();
-  }
+  startLevels({ setLevel: setLevel2 });
+  startLevelName({ setLevel: setLevel2 });
   function renderFile() {
     const dirty = !!state.plan?.dirty;
-    $("show-changes").textContent = tr13("file.changes", { n: state.plan ? changeList().length : 0 });
+    $("show-changes").textContent = tr18("file.changes", { n: state.plan ? changeList().length : 0 });
     $("file-name").textContent = state.plan ? state.plan.name : "";
     $("file-name").title = state.plan ? state.plan.name : "";
-    $("file-state").textContent = dirty ? tr13("file.dirty") : "";
-    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr13("app.name")}` : tr13("app.name");
+    $("file-state").textContent = dirty ? tr18("file.dirty") : "";
+    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr18("app.name")}` : tr18("app.name");
   }
   function load(bytes, name) {
     let next;
@@ -5238,7 +5345,7 @@ ${tr7("plan.hidden")}` : ""}`
         openUnknown(e.unknown, name);
         return;
       }
-      say(tr13("file.notOpened", { name, reason: e.message }), true);
+      say(tr18("file.notOpened", { name, reason: e.message }), true);
       return;
     }
     setTool(null);
@@ -5256,71 +5363,8 @@ ${tr7("plan.hidden")}` : ""}`
     fit();
     focusPlan();
   }
-  var COLOURS = [
-    ["yellow", "#ffe066"],
-    ["orange", "#ffb35c"],
-    ["red", "#ff8577"],
-    ["pink", "#ff9fc6"],
-    ["purple", "#cdb4f5"],
-    ["blue", "#9cc4ff"],
-    ["teal", "#8fd8d2"],
-    ["green", "#a4dc97"],
-    ["grey", "#c0c6c2"],
-    ["white", "#ffffff"]
-  ];
-  function swatches(current, pickColour) {
-    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr13("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
-    for (const [key, hex] of COLOURS) {
-      const name = tr13(`colour.${key}`), b = el("button", { type: "button", title: name });
-      b.setAttribute("aria-label", name);
-      b.dataset.hex = hex;
-      b.style.setProperty("--c", hex);
-      b.onclick = () => {
-        mark(hex);
-        pickColour(hex);
-      };
-      box.append(b);
-    }
-    none.onclick = () => {
-      mark("");
-      pickColour("");
-    };
-    other.onchange = () => {
-      mark(other.value);
-      pickColour(other.value);
-    };
-    box.append(el("label", {}, `${tr13("colour.other")} `, other), none);
-    if (current !== null) mark(current);
-    return box;
-  }
-  function openColours() {
-    const p = $("colours");
-    if (!p.hidden) {
-      p.hidden = true;
-      return;
-    }
-    const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
-    p.replaceChildren(
-      swatches(now.length > 1 ? null : now[0], (hex) => {
-        state.plan.apply(state.plan.colourChanges([...state.sel], hex));
-        refresh();
-      })
-    );
-    p.hidden = false;
-    p.querySelector("button").focus();
-  }
-  function hideColours() {
-    $("colours").hidden = true;
-  }
-  $("sel-colour").onclick = openColours;
-  $("colours").addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      hideColours();
-      focusPlan();
-    }
-  });
-  var mayReplace = (closing) => !state.plan?.dirty || confirm(tr13(closing ? "file.loseClose" : "file.loseOpen"));
+  startColours();
+  var mayReplace = (closing) => !state.plan?.dirty || confirm(tr18(closing ? "file.loseClose" : "file.loseOpen"));
   async function openFile(file) {
     if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
   }
@@ -5349,7 +5393,7 @@ ${tr7("plan.hidden")}` : ""}`
     setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
     state.plan.markSaved();
     refresh();
-    say(tr13("file.downloaded", { name: state.plan.name }));
+    say(tr18("file.downloaded", { name: state.plan.name }));
   }
   var pick = () => $("picker").click();
   $("picker").onchange = (e) => {
