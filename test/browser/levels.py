@@ -33,8 +33,6 @@ def the_only_level(page):
     assert current_level(page) == 'Level 0'
     page.click('#level-delete')
     assert 'at least one level' in page.inner_text('#toast')
-    # the message goes away by itself
-    page.wait_for_selector('#toast', state='hidden')
 
 
 @situation()

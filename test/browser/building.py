@@ -113,6 +113,9 @@ def a_text(page):
     assert page.locator('#layer text:text-is("Depot")').count() == 1
     page.keyboard.press('Escape')
     assert b'text="Depot"' in save(page)
+    # the message about the download goes away by itself
+    page.wait_for_selector('#toast', state='visible')
+    page.wait_for_selector('#toast', state='hidden')
 
 
 @situation()

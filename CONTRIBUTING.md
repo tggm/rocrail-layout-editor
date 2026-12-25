@@ -61,7 +61,7 @@ Files in `core` import only from `core` and `lang`. The other folders build on e
 
 If you do not know German, leave the German text empty (`""`, or both forms empty) and say so in the pull request. While one is empty, the page is only in English and hides the **EN / DE** buttons.
 
-`npm test` finds a missing or unused key. It does not see keys that the code puts together: `kind`, `road`, `type`, `facing`, `group`, `piece`, `legend`, `colour`, `field` and `option`. When one of these is missing, the page shows the key instead of a text. The browser test `languages` finds it if it is on a part of the page that the test opens.
+`npm test` finds an unused key, and a missing one in `tr('key')` or `data-t`. It does not see a missing key in `tr(a ? 'key1' : 'key2')`, or in keys that the code puts together: `kind`, `road`, `type`, `facing`, `group`, `piece`, `legend`, `colour`, `field` and `option`. When one of these is missing, the page shows the key instead of a text. The browser test `languages` finds it if it is on a part of the page that the test opens.
 
 ### A piece
 
@@ -71,7 +71,7 @@ For a type that the editor already knows, steps 3 and 4 are enough.
 2. The drawing, also facing west, on tiles of 42 by 42. Track and turnouts are lines in `LEG` and `LEGS` in `src/symbols/track.js`. Numbered symbols and outputs are in `drawAccessory` and `drawOutput` in `src/symbols/numbered.js`. A new type of track or turnout also needs a text `type.NAME`, for the title of Properties.
 3. The palette: a line in `PALETTE` in `src/components/palette-pieces.js`, with the key, the element and its attributes.
 4. The name in the palette: a text `piece.KEY`, such as `piece.track.straight`.
-5. A row in `test/make-all-types.js`. `node test/make-all-types.js FILE` writes a plan with every type in four directions, to look at in the editor.
+5. A row in `test/make-all-types.js`. `node test/make-all-types.js FILE` writes a plan with every type, most of them in four directions, to look at in the editor.
 
 `test/core/palette.test.js` places, saves and opens every piece in `PALETTE`. Sizes are tested in `test/core/shapes.test.js`.
 
@@ -86,7 +86,7 @@ Properties, Changes and Find take the name from there. Properties shows a field 
 
 ### A check
 
-1. In `check()` in `src/core/checks.js`, call `add(level, title, text, elements)`. The level is `error`, `warning` or `note`. The elements are their numbers in the plan. With none, the check does not show.
+1. In `check()` in `src/core/checks.js`, call `add(level, title, text, elements)`. The level is `error`, `warning` or `note`. The title is a function of the number of elements: `(n) => tr('check.NAME', { n })`. The text is `tr('check.NAME.text')`. The elements are their numbers in the plan. With none, the check does not show.
 2. Add the texts `check.NAME`, with the forms `one` and `other`, and `check.NAME.text`.
 3. Add a test to `test/core/checks.test.js`. `find(plan, /words/)` finds a check by its English title.
 
@@ -105,4 +105,4 @@ The Checks list shows it without other changes.
 
 The project is under GPL-3.0-or-later, and so is every contribution. Every JavaScript, CSS and HTML file in `src` has the copyright and `SPDX-License-Identifier` lines at the top. Copy them into a new file. The tests do not have them.
 
-The drawings follow those of Rocrail's GPL release of December 2014. Keep that credit in the files of `src/symbols` that have it. Do not copy drawings from later versions of Rocrail: only names and sizes of symbols may come from them.
+The drawings follow those of Rocrail's GPL release of December 2014. Keep that credit in the files of `src/symbols` that have it. Do not copy drawings from later versions of Rocrail: only names and sizes of symbols, and German terms, may come from them.

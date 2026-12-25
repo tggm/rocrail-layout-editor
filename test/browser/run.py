@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 HERE = pathlib.Path(__file__).resolve().parent
 FILES = sorted(file.stem for file in HERE.glob('*.py') if file.stem not in ('run', 'one_file', 'helper'))
 # These take longest, so they start first.
-SLOW = ('tooltips', 'levels', 'opening', 'building', 'languages')
+SLOW = ('tooltips', 'building', 'opening', 'languages')
 # In seconds, for one file. A file needs a few seconds.
 TIME_LIMIT = 90
 
