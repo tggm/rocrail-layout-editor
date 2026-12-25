@@ -30,6 +30,39 @@ export default [
       ],
     },
   },
+  // The parts of the interface build on each other in one direction: symbols, then components and dialogs, then views.
+  {
+    files: ['src/symbols/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./(components|dialogs|views)/',
+              message: 'Files in symbols may not import from components, dialogs or views.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.js', 'src/dialogs/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^\\.\\./views/', message: 'Files in components and dialogs may not import from views.' },
+          ],
+        },
+      ],
+    },
+  },
   // The interface needs a browser.
-  { files: ['src/ui.js'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['src/{ui,dom,settings}.js', 'src/{symbols,components,dialogs}/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
 ];

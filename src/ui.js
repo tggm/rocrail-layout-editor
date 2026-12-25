@@ -1,249 +1,31 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
-// Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, GPL-2.0-or-later
+// The interface.
 import { I18n } from './lang/i18n.js';
 import { Plan } from './core/plan.js';
 import { FIELDS, commonFields, plannedChanges } from './core/fields.js';
-import { setSymbols, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
+import { shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
 import { references, mentions, blockIdUsers, renameChanges, idProblem } from './core/rename.js';
 import { lightUp } from './core/light-up.js';
 import { check } from './core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
 import { search } from './core/find.js';
-import { state, dropDeleted, onChange, refresh, onLanguage, languageChanged } from './state.js';
+import { state, dropDeleted, onChange, refresh, onLanguage } from './state.js';
+import { $, svg, el, focusPlan } from './dom.js';
+import { recall, remember, forget } from './settings.js';
+import { kindName, cap, count, nameOf, byKind } from './names.js';
+import { T } from './symbols/parts.js';
+import { ownSymbols, setOwnSymbols, readSymbol } from './symbols/own.js';
+import { isDark, drawSymbol, drawElement } from './symbols/element.js';
+import { applyTexts, startLanguage } from './components/language.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
 const { tr } = I18n;
-const $ = (id) => document.getElementById(id);
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}, ...kids) => {
-  const n = document.createElementNS(NS, tag);
-  for (const k in attrs) n.setAttribute(k, attrs[k]);
-  n.append(...kids);
-  return n;
-};
-const el = (tag, props = {}, ...kids) => {
-  const n = Object.assign(document.createElement(tag), props);
-  n.append(...kids);
-  return n;
-};
-const T = 42,
-  MARGIN = 40;
-const KINDS = ['tk', 'sw', 'x', 'fb', 'bk', 'sb', 'sg', 'co', 'tx', 'tt', 'seltab', 'dec', 'st'];
-const kindName = (k, n) => tr(`kind.${k}`, { n });
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const count = (k, n) => `${n} ${kindName(k, n)}`;
+const MARGIN = 40;
 
-// ---------- symbols, drawn in base position on 42-unit tiles: [body, core line, thin line] ----------
-const LEG = {
-  WE: ['M0 21H42', 'M13 21H29'],
-  NS: ['M21 0V42', 'M21 13V29'],
-  ES: ['M49 14L14 49', 'M35 28L28 35'],
-  WS: ['M-7 14L28 49', 'M7 28L14 35'],
-  NE: ['M14 -7L49 28', 'M28 7L35 14'],
-  WE2: ['M0 21H84', 'M11 21H25M59 21H73'],
-  UP2: ['M14 49L70 -7', 'M26 37L33 30M51 12L58 5'],
-  DN2: ['M14 -7L70 49', 'M26 5L33 12M51 30L58 37'],
-  BUF: ['M0 21H34', 'M9 21H24', 'M34 9V33'],
-  CON: ['M0 21H24', 'M7 21H17', 'M33 8L25 34M39 8L31 34'],
-  CL: ['M-7 28L12 9', 'M4 17L9 12', 'M8 8.500H38M8 2.500H38'],
-  CR: ['M-7 14L12 33', 'M4 25L9 30', 'M8 33.500H38M8 39.500H38'],
-  DIR: ['M0 21H42', 'M24 16L17 21L24 26'],
-  DIRALL: ['M0 21H42', 'M17 17L12 21L17 25M25 17L30 21L25 25'],
-  NUM: ['M0 21H8M34 21H42', '', 'M10 11H32V31H10Z'],
-  CNUM: ['M-7 14L28 49', '', 'M18 5H38V23H18Z'],
-  DEC: ['M0 21H42', 'M13 21H29', 'M9 11H33M9 31H33'],
-  SLIPR: ['', '', 'M26 10H37L45 2', 'M39 40L47 32H58'],
-  SLIPL: ['', '', 'M39 2L47 10H58', 'M26 32H37L45 40'],
-  C90: ['M0 21H21V0', 'M21 13V21H13'],
-  DCV: ['M-7 14L28 49M14 -7L49 28', 'M7 28L14 35M28 7L35 14'],
-  R1: ['M0 21H42M-5 47L47 -5', 'M6 21H14M28 21H36'],
-  L1: ['M0 21H42M-5 -5L47 47', 'M6 21H14M28 21H36'],
-};
-const LEGS = {
-  tk: {
-    straight: ['WE'],
-    curve: ['WS'],
-    curve90: ['WS'],
-    dcurve: ['WS'],
-    buffer: ['BUF'],
-    connector: ['CON'],
-    concurveleft: ['CL'],
-    concurveright: ['CR'],
-    dir: ['DIR'],
-    dirall: ['DIRALL'],
-    tracknr: ['NUM'],
-    curvenr: ['CNUM'],
-  },
-  sw: {
-    left: ['WE', 'ES'],
-    right: ['WE', 'WS'],
-    threeway: ['WE', 'ES', 'NE'],
-    twoway: ['ES', 'NE'],
-    decoupler: ['DEC'],
-    ccrossing: ['UP2', 'DN2'],
-    crossing90: ['WE', 'NS'],
-  },
-};
-function legs(tag, s) {
-  if (s.road && s.type === 'curve90') return ['C90'];
-  if (s.road && s.type === 'dcurve') return ['DCV'];
-  if (tag === 'fb') return [s.type === 'curve' ? 'WS' : 'WE'];
-  if (s.type === 'crossing' || s.type === 'dcrossing')
-    return s.raster ? [s.left ? 'L1' : 'R1'] : ['WE2', s.left ? 'DN2' : 'UP2'];
-  return (LEGS[tag] || {})[s.type];
-}
-// Single slips keep one of the two links: subleft the lower one, subright the upper one. Rocrail has no road crossing with slips.
-const slips = (s) => {
-  if ((s.type !== 'dcrossing' && !(s.motor && !s.road)) || s.raster) return '';
-  const l = LEG[s.left ? 'SLIPL' : 'SLIPR'];
-  return (s.slips === 'subleft' ? '' : l[2]) + (s.slips === 'subright' ? '' : l[3]);
-};
-
-// ---------- numbered symbols, signals and outputs. Drawn for this editor, in the sizes that Rocrail uses. ----------
-const rail = (y = 21, w = 42) => [
-  svg('path', { class: 'body', d: `M0 ${y}H${w}` }),
-  svg('path', { class: 'core', d: `M13 ${y}H29` }),
-];
-const thin = (d) => svg('path', { class: 'thin', d }),
-  boxed = (d) => svg('path', { class: 'box', d }),
-  dot = (x, y, r, c = 'lamp') => svg('circle', { class: c, cx: x, cy: y, r });
-const frame = (w, h, label, dashed) => [
-  svg('rect', { class: dashed ? 'box custom' : 'box', x: 3, y: 3, width: w - 6, height: h - 6, rx: 2 }),
-  boxText(label, w, h, false, 18),
-];
-const roof = (w, h) => {
-  const e = Math.min(w, h) / 2 - 4;
-  return [
-    boxed(`M4 4H${w - 4}V${h - 4}H4Z`),
-    thin(
-      w > h
-        ? `M4 4L${4 + e} ${h / 2}L4 ${h - 4}M${w - 4} 4L${w - 4 - e} ${h / 2}L${w - 4} ${h - 4}M${4 + e} ${h / 2}H${w - 4 - e}`
-        : `M4 4L${w - 4} ${h - 4}M${w - 4} 4L4 ${h - 4}`,
-    ),
-  ];
-};
-function drawAccessory(s) {
-  const n = s.number,
-    w = s.w * T,
-    h = s.h * T;
-  if (n === 1) return [...rail(21), ...rail(63), thin('M10 0V84M32 0V84M4 8L12 32M38 76L30 52')];
-  if ([2, 10, 11, 12].includes(n))
-    return [
-      ...rail(),
-      thin(`M10 0V42M32 0V42${n === 10 ? '' : 'M3 3L11 30'}${n === 2 || n === 12 ? 'M39 39L31 12' : ''}`),
-    ];
-  if (n === 3) return [boxed('M5 5H37V37H5Z'), boxed('M13 13H29V29H13Z')];
-  if (n === 4) return [dot(21, 21, 9)];
-  if (n === 5) return [...rail(), boxed('M10 10H32V32H10Z'), boxed('M16 16H26V26H16Z')];
-  if (n === 6) return [...rail(), thin('M4 4H38V11H4ZM15 4V11M27 4V11M4 31H38V38H4ZM15 31V38M27 31V38')];
-  if (n === 20) return [...rail(), boxed('M17 10H25V32H17Z')];
-  if (n === 24) return [svg('rect', { class: 'box', x: 12, y: 12, width: 18, height: 18, rx: 6 })];
-  if (n === 40) return [svg('path', { class: 'body', d: 'M0 21H20M0 63H20' }), thin(`M2 7H${w - 4}V${h - 7}H2Z`)];
-  if (n === 41) return [svg('path', { class: 'body', d: 'M0 21H20' }), thin(`M2 5H${w - 4}V${h - 5}H2Z`)];
-  if ([51, 52, 53, 55, 56].includes(n)) return roof(w, h);
-  if (n === 54)
-    return [
-      boxed(`M4 4H${w - 4}V${h - 4}H4Z`),
-      dot(24, 24, 14, 'box'),
-      dot(58, 24, 14, 'box'),
-      boxed('M76 24H116V72H76Z'),
-    ];
-  return n ? frame(w, h, `#${n}`, s.custom) : frame(w, h, '?', true);
-}
-function drawSignal(s, get) {
-  const lights = parseInt(get('aspects'), 10) === 2 ? 2 : 3,
-    track = !s.sides[0]
-      ? []
-      : s.road
-        ? ['road-edge', 'road-fill'].map((c) => svg('path', { class: c, d: 'M0 21H42' }))
-        : rail();
-  if (s.custom) return [...track, ...frame(T, T, get('symbolprefix'), true)];
-  if (s.signal === 'blockstate') return [...track, boxed('M6 6H36V36H6Z')];
-  const head =
-    s.type === 'semaphore'
-      ? {
-          main: [thin('M36 1V14'), boxed('M12 3H36V10H12Z'), dot(10, 6.5, 5, 'box')],
-          distant: [thin('M36 1V14'), boxed('M5 3H36V10H5L10 6.500Z')],
-          shunting: [thin('M36 1V14'), boxed('M20 3H36V10H20Z')],
-        }
-      : {
-          main: [
-            svg('rect', { class: 'head', x: 4, y: 1, width: lights === 2 ? 24 : 34, height: 13, rx: 6 }),
-            ...[10, 21, 32].slice(0, lights).map((x) => dot(x, 7.5, 3.5, 'light')),
-          ],
-          distant: [
-            svg('path', { class: 'head', d: 'M4 1H21L29 8V14H12L4 7Z' }),
-            dot(11, 5, 3, 'light'),
-            dot(22, 10, 3, 'light'),
-          ],
-          shunting: [boxed('M8 1H22V14H8Z'), thin('M10 12L20 3')],
-        };
-  const g = svg('g', track.length && !s.road ? {} : { transform: 'translate(0 13.500)' });
-  g.append(...head[s.signal]);
-  return [...track, g];
-}
-function drawOutput(s) {
-  const n = s.number;
-  if (s.custom) return frame(T, T, `#${n}`, true);
-  if (n === 1) return [dot(21, 21, 15, 'box'), dot(21, 21, 9, 'box')];
-  if (n === 4) return [...rail(), dot(8, 21, 6)];
-  if (n === 5) return [...rail(), boxed('M9 11H33V31H9Z'), thin('M0 21H42')];
-  if (n === 7) return [boxed('M9 7V35L30 21Z')];
-  if (n === 8) return [svg('rect', { class: 'box', x: 6, y: 10, width: 30, height: 22, rx: 3 }), dot(21, 21, 7, 'box')];
-  return [boxed('M6 6H36V36H6Z'), boxed('M13 13H29V29H13Z')];
-}
-const path = (ls, n) => ls.map((l) => LEG[l][n] || '').join('');
-
-// ---------- language ----------
-// Fills in the texts of the page. data-t is the text of an element, data-t-title and so on are attributes, data-v is the value {v}.
-// Elements with data-slot keep their place in a sentence: the text has their name in braces.
-function applyTexts() {
-  for (const n of document.querySelectorAll('[data-t]')) {
-    const text = tr(n.dataset.t, { v: n.dataset.v }),
-      slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
-    if (slots.size) n.replaceChildren(...text.split(/\{(\w+)\}/).map((part, k) => (k % 2 ? slots.get(part) : part)));
-    else n.textContent = text;
-  }
-  for (const a of ['title', 'aria-label', 'placeholder'])
-    for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr(n.getAttribute(`data-t-${a}`)));
-  document.documentElement.lang = I18n.lang;
-  document
-    .querySelectorAll('#language button')
-    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === I18n.lang)));
-}
-// German is offered once every text is translated. The first visit follows the language of the browser.
-const LANGUAGES = ['en', 'de'].filter((l) => I18n.complete(l));
-let spoken;
-try {
-  spoken = localStorage.getItem('layout-editor-language');
-} catch (_) {
-  /* not available */
-}
-I18n.lang = LANGUAGES.includes(spoken)
-  ? spoken
-  : LANGUAGES.includes('de') && /^de\b/i.test(navigator.language || '')
-    ? 'de'
-    : 'en';
-$('language').hidden = LANGUAGES.length < 2;
-applyTexts();
-// The plan, the selection and the undo history stay as they are.
-function setLanguage(lang) {
-  if (lang === I18n.lang) return;
-  I18n.lang = lang;
-  try {
-    localStorage.setItem('layout-editor-language', lang);
-  } catch (_) {
-    /* not available */
-  }
-  languageChanged();
-}
-document.querySelectorAll('#language button').forEach((b) => {
-  b.onclick = () => setLanguage(b.dataset.lang);
-});
+startLanguage();
 
 // ---------- drawing ----------
 const canvas = $('canvas'),
@@ -253,10 +35,6 @@ const visible = () =>
     .live()
     .filter((e) => state.plan.level(e.i) === state.level)
     .map((e) => e.i);
-const isDark = (h) => {
-  const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 < 120;
-};
 // The colour behind the plan.
 let bg = '#dfe4e0';
 function setBackground(hex) {
@@ -273,30 +51,18 @@ function setBackground(hex) {
   document
     .querySelectorAll('#swatches button')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === hex)));
-  try {
-    localStorage.setItem('layout-editor-bg', hex);
-  } catch (_) {
-    /* not available */
-  }
+  remember('layout-editor-bg', hex);
 }
 function showIds(on) {
   canvas.classList.toggle('ids', on);
   $('show-ids').setAttribute('aria-pressed', String(on));
   $('track-ids-wrap').hidden = !on;
-  try {
-    localStorage.setItem('layout-editor-ids', on ? '1' : '');
-  } catch (_) {
-    /* not available */
-  }
+  remember('layout-editor-ids', on ? '1' : '');
 }
 function showTrackIds(on) {
   canvas.classList.toggle('no-track-ids', !on);
   $('track-ids').checked = on;
-  try {
-    localStorage.setItem('layout-editor-track-ids', on ? '1' : '0');
-  } catch (_) {
-    /* not available */
-  }
+  remember('layout-editor-track-ids', on ? '1' : '0');
 }
 // lighting: Light up Block ID is on. litShown: something may still be lit on the screen, and has to be cleared.
 let lighting = false,
@@ -305,191 +71,9 @@ function showLit(on) {
   lighting = on;
   $('light-up').setAttribute('aria-pressed', String(on));
   if (state.plan) paintSelection();
-  try {
-    localStorage.setItem('layout-editor-light-up', on ? '1' : '');
-  } catch (_) {
-    /* not available */
-  }
+  remember('layout-editor-light-up', on ? '1' : '');
 }
 const toggleIds = () => showIds(!canvas.classList.contains('ids'));
-// What an element is, in words: "level crossing" reads better than "turnout" for accessories.
-const nameOf = (i) => {
-  const k = state.plan.kind(i),
-    s = state.plan.shape(i);
-  return s.type === 'traverser'
-    ? tr('kind.traverser')
-    : s.road
-      ? tr(`road.${s.type === 'accessory' ? 'accessory' : k}`)
-      : s.type === 'accessory'
-        ? tr('kind.accessory')
-        : kindName(k, 1);
-};
-function boxText(label, w, h, vertical, big) {
-  const long = vertical ? h : w,
-    size = Math.min(big || 16, (long - 12) / (Math.max(label.length, 1) * 0.52));
-  return svg(
-    'text',
-    {
-      x: w / 2,
-      y: h / 2,
-      'font-size': Math.max(size, 4),
-      ...(vertical ? { transform: `rotate(-90 ${w / 2} ${h / 2})` } : {}),
-    },
-    label,
-  );
-}
-// The ID in small letters at the bottom of the tile. A long one gets two lines, split near the middle where a new word starts.
-function idLabel(id, w, h, track) {
-  const mid = Math.ceil(id.length / 2),
-    cuts = [...id.matchAll(/[a-z\d](?=[A-Z])|[-_. ]/g)]
-      .map((m) => m.index + 1)
-      .filter((n) => Math.abs(n - mid) < 4)
-      .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid)),
-    cut = cuts[0] || mid;
-  const lines = id.length > 9 && w <= T ? [id.slice(0, cut), id.slice(cut)] : [id],
-    size = Math.min(lines.length > 1 ? 7.5 : 10, (w - 2) / (Math.max(...lines.map((l) => l.length)) * 0.6));
-  return lines.map((l, n) =>
-    svg(
-      'text',
-      { class: track ? 'id track' : 'id', x: w / 2, y: h - 1 - size * (lines.length - n - 0.5), 'font-size': size },
-      l,
-    ),
-  );
-}
-function drawElement(i) {
-  const { tag } = state.plan.els[i],
-    b = state.plan.box(i),
-    g = drawSymbol(tag, (a) => state.plan.get(i, a), state.plan.ori(i), b, state.plan.id(i)),
-    tint = state.plan.colour(i);
-  if (tint) {
-    const dark = isDark(tint),
-      set = (k, v) => g.style.setProperty(k, v);
-    g.classList.add('tinted');
-    g.prepend(svg('rect', { class: 'tint', x: 0, y: 0, width: b.w * T, height: b.h * T, style: `fill: ${tint}` }));
-    set('--plan-bg', tint);
-    set('--plan-lit', dark ? '#5f6d67' : '#18201d');
-    set('--plan-box', tint);
-    set('--plan-ink', dark ? '#e8edea' : '#18201d');
-    set('--plan-sel', dark ? '#8dbbff' : '#0b57c2');
-  }
-  if (state.plan.hidden(i)) g.classList.add('hidden');
-  if (state.plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
-  if (state.plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag))
-    g.append(...idLabel(state.plan.id(i), b.w * T, b.h * T, tag === 'tk'));
-  g.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: b.w * T - 1.5, height: b.h * T - 1.5, rx: 3 }));
-  g.prepend(
-    svg(
-      'title',
-      {},
-      `${cap(nameOf(i))} ${state.plan.id(i)}${state.plan.get(i, 'blockid') ? '\n' + tr('plan.blockId', { id: state.plan.get(i, 'blockid') }) : ''}${state.plan.hidden(i) ? `\n${tr('plan.hidden')}` : ''}`,
-    ),
-  );
-  return g;
-}
-function drawSymbol(tag, get, o, b, name) {
-  const s = shape(tag, get),
-    w = b.w * T,
-    h = b.h * T,
-    vertical = TURNS[o] % 2 === 1,
-    W = s.w * T,
-    H = s.h * T;
-  const g = svg('g', { transform: `translate(${b.x * T} ${b.y * T})`, class: s.road ? 'el road' : 'el' }),
-    ls = legs(tag, s);
-  const turn = {
-      north: `translate(0 ${W}) rotate(-90)`,
-      east: `translate(${W} ${H}) rotate(180)`,
-      south: `translate(${H} 0) rotate(90)`,
-    }[o],
-    t = svg('g', turn ? { transform: turn } : {});
-  const clipped = () => {
-    const c = svg('svg', { x: 1, y: 1, width: w - 2, height: h - 2, viewBox: `1 1 ${w - 2} ${h - 2}` });
-    c.append(t);
-    g.append(c);
-  };
-  const own = s.svg
-    ? [svg('image', { href: files.get(s.svg).href, width: W, height: H, preserveAspectRatio: 'none' })]
-    : s.type === 'accessory'
-      ? drawAccessory(s)
-      : tag === 'sg'
-        ? drawSignal(s, get)
-        : tag === 'co'
-          ? drawOutput(s)
-          : null;
-  if (own) {
-    t.append(...own);
-    clipped();
-    if (s.signal === 'blockstate' && !s.custom && !s.svg) g.append(boxText('B', T, T, false, 18));
-    return g;
-  }
-  if (tag === 'dec')
-    g.append(
-      svg('rect', { class: 'box', x: 4, y: 13, width: 34, height: 16 }),
-      svg('path', { class: 'thin', d: 'M10 13V6M18 13V6M26 13V6M10 29V36M18 29V36M26 29V36' }),
-    );
-  else if (tag === 'st')
-    g.append(
-      svg('rect', { class: 'box', x: 3, y: 6, width: 36, height: 30, rx: 8 }),
-      svg('path', { class: 'thin', d: 'M10 21H30M23 14L30 21L23 28' }),
-    );
-  else if (s.type === 'traverser') {
-    t.append(
-      svg('rect', { class: 'box', x: 3, y: 3, width: W - 6, height: H - 6 }),
-      thin(`M16 6V${H - 6}M${W - 16} 6V${H - 6}`),
-      boxed(`M4 ${H / 2 - 11}H${W - 4}V${H / 2 + 11}H4Z`),
-      thin(`M4 ${H / 2 - 4}H${W - 4}M4 ${H / 2 + 4}H${W - 4}`),
-    );
-    clipped();
-    g.append(vertical ? boxText(name, w / 2, h, false) : boxText(name, w, h / 2, false));
-  } else if (s.box || !ls) {
-    if (tag === 'tt')
-      g.append(
-        svg('circle', { class: 'box', cx: w / 2, cy: h / 2, r: w / 2 - 2 }),
-        svg('path', { class: 'thin', d: `M4 ${h / 2 - 5}H${w - 4}M4 ${h / 2 + 5}H${w - 4}` }),
-      );
-    else if (tag === 'sb')
-      g.append(
-        svg('path', {
-          class: 'box',
-          d: vertical
-            ? `M3 2H${w - 3}V${h - 16}L${w / 2} ${h - 2}L3 ${h - 16}Z`
-            : `M2 3H${w - 16}L${w - 2} ${h / 2}L${w - 16} ${h - 3}H2Z`,
-        }),
-      );
-    else if (s.road) {
-      t.append(
-        svg('path', { class: 'road-edge', d: `M0 21H${W}` }),
-        svg('path', { class: 'road-box', d: `M0 21H${W}` }),
-      );
-      clipped();
-    } else if (s.type === 'picture')
-      g.append(svg('rect', { class: 'box custom', x: 2, y: 3, width: w - 4, height: h - 6, rx: 2 }));
-    else if (tag !== 'tx') g.append(svg('rect', { class: 'box', x: 2, y: 3, width: w - 4, height: h - 6, rx: 2 }));
-    g.append(
-      tag === 'tt' && h > T
-        ? boxText(name, w, h / 2, false)
-        : tag === 'tx'
-          ? boxText(get('text') || name, w, h, vertical, 18)
-          : boxText(name, w, h, vertical),
-    );
-  } else {
-    if (s.road) {
-      // Straight and diagonal road have different widths, so that their edges meet at the side of a tile.
-      const parts = ls.map((l) => [LEG[l][0], /^(ES|WS|NE|UP2|DN2|DCV|CNUM|CL|CR)$/.test(l) ? ' slant' : '']);
-      for (const c of ['road-edge', 'road-fill'])
-        for (const [d, slant] of parts) t.append(svg('path', { class: c + slant, d }));
-    } else t.append(svg('path', { class: 'body', d: path(ls, 0) }));
-    t.append(svg('path', { class: 'thin', d: path(ls, 2) + slips(s) }), svg('path', { class: 'core', d: path(ls, 1) }));
-    if (tag === 'fb') t.append(dot(s.type === 'curve' ? 12 : 21, s.type === 'curve' ? 30 : 21, 9));
-    clipped();
-    if (s.type === 'tracknr' || s.type === 'curvenr') {
-      const n = boxText(get('tknr') || '', w, h, false, 13),
-        [dx, dy] = { west: [7, -7], north: [-7, -7], east: [-7, 7], south: [7, 7] }[o];
-      if (s.type === 'curvenr') n.setAttribute('transform', `translate(${dx} ${dy})`);
-      g.append(n);
-    }
-  }
-  return g;
-}
 const rank = (i) => ({ bk: 1, sb: 1, tt: 1, seltab: 1, tx: 2 })[state.plan.els[i].tag] || 0;
 // The drawing of each element on the level that is shown, by the number of the element.
 let nodes = new Map();
@@ -605,7 +189,6 @@ function litText(ids, lit, owners) {
     ...(one && n && !owners.length ? [tr('lit.missing', { id: ids[0] })] : []),
   ].join('. ');
 }
-const byKind = (els) => KINDS.map((k) => [k, els.filter((i) => state.plan.kind(i) === k)]).filter(([, e]) => e.length);
 function select(els) {
   state.sel = new Set(els);
   hideColours();
@@ -703,7 +286,7 @@ canvas.addEventListener('pointerdown', (e) => {
   };
   canvas.setPointerCapture(e.pointerId);
   canvas.classList.toggle('panning', drag.pan);
-  canvas.focus({ preventScroll: true });
+  focusPlan();
   if (drag.build) paintGhost();
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -870,7 +453,7 @@ function openMenu(p, onElement) {
       b.setAttribute('role', 'menuitem');
       b.onclick = () => {
         closeMenu();
-        canvas.focus({ preventScroll: true });
+        focusPlan();
         go();
       };
       return b;
@@ -943,7 +526,7 @@ document.addEventListener('keydown', (e) => {
   } else if (k === 'escape') {
     if (!$('menu').hidden) {
       closeMenu();
-      canvas.focus({ preventScroll: true });
+      focusPlan();
     } else if (drag) endDrag();
     else if (tool) setTool(null);
     else select([]);
@@ -1016,7 +599,7 @@ function pieces(items) {
     b.append(el('span', { className: 'pic' }, pic), el('span', { textContent: name }));
     b.onclick = () => {
       setTool(tool?.button === b ? null : { tag, attrs, button: b });
-      canvas.focus({ preventScroll: true });
+      focusPlan();
     };
     box.append(b);
   }
@@ -1034,35 +617,11 @@ function drawPalette() {
 drawPalette();
 
 // ---------- the user's own SVG symbols ----------
-// Shown as images, so nothing inside them can run. Kept in this browser only.
+// Kept in this browser only.
 const SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i,
   STORE = 'layout-editor-symbols';
-// The symbols in use, by name: size and image. The palette is drawn once before this line, when no piece has a symbol from here.
-let files = new Map();
-function readSymbol(text) {
-  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-  if (root.localName !== 'svg' || root.querySelector('parsererror')) return null;
-  const view = (root.getAttribute('viewBox') || '')
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number),
-    px = (a, n) => {
-      const v = root.getAttribute(a) || '';
-      return /^[\d.]+(px)?$/.test(v) ? parseFloat(v) : view[n];
-    },
-    pw = px('width', 2),
-    ph = px('height', 3);
-  const w = Math.ceil(pw / 32 - 0.05),
-    h = Math.ceil(ph / 32 - 0.05);
-  if (!(w >= 1 && h >= 1 && w <= 32 && h <= 32)) return null;
-  // Without a namespace a browser does not draw the file. Without a viewBox it would not scale.
-  if (!root.namespaceURI) text = text.replace(/<svg\b/i, `<svg xmlns="${NS}"`);
-  if (!(view.length === 4)) text = text.replace(/<svg\b/i, `<svg viewBox="0 0 ${w * 32} ${h * 32}"`);
-  return { w, h, href: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` };
-}
 function useSymbols(map) {
-  files = map;
-  setSymbols(new Map([...map].map(([k, { w, h }]) => [k, { w, h }])));
+  setOwnSymbols(map);
   if (tool) setTool(null);
   const box = $('own'),
     open = el('button', {
@@ -1080,11 +639,7 @@ function useSymbols(map) {
   if (map.size) {
     const x = el('button', { type: 'button', id: 'own-remove', textContent: tr('own.stop') });
     x.onclick = () => {
-      try {
-        localStorage.removeItem(STORE);
-      } catch (_) {
-        /* not available */
-      }
+      forget(STORE);
       useSymbols(new Map());
     };
     row.append(x);
@@ -1131,12 +686,7 @@ async function loadSymbols(list) {
     say(tr('own.noneFound'), true);
     return;
   }
-  let kept = true;
-  try {
-    localStorage.setItem(STORE, JSON.stringify([...map]));
-  } catch (_) {
-    kept = false;
-  }
+  const kept = remember(STORE, JSON.stringify([...map]));
   useSymbols(map);
   $('own').open = true;
   say(
@@ -1150,7 +700,7 @@ $('folder').onchange = (e) => {
 $('palette').append(el('details', { id: 'own' }));
 let remembered = [];
 try {
-  remembered = JSON.parse(localStorage.getItem(STORE) || '[]').filter(
+  remembered = JSON.parse(recall(STORE) || '[]').filter(
     ([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href),
   );
 } catch (_) {
@@ -1711,7 +1261,7 @@ document.querySelectorAll('dialog').forEach((d) => {
     b.onclick = () => d.close();
   });
   d.addEventListener('close', () => {
-    if (state.plan) canvas.focus({ preventScroll: true });
+    if (state.plan) focusPlan();
   });
 });
 
@@ -1748,7 +1298,7 @@ function showElements(els) {
     y = b.y * view.k + view.y;
   if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70)
     fit([...state.sel], view.k > 1 ? view.k : 1);
-  canvas.focus({ preventScroll: true });
+  focusPlan();
 }
 
 // ---------- find ----------
@@ -1798,7 +1348,7 @@ $('find').addEventListener('keydown', (e) => {
     e.preventDefault();
     $('find').value = '';
     renderFind();
-    canvas.focus({ preventScroll: true });
+    focusPlan();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
     $('find').select();
@@ -1822,7 +1372,7 @@ function renderLevels() {
       b.setAttribute('aria-pressed', String(z === state.level));
       b.onclick = () => {
         if (z !== state.level) setLevel(z);
-        canvas.focus({ preventScroll: true });
+        focusPlan();
       };
       return b;
     }),
@@ -1975,7 +1525,7 @@ function load(bytes, name) {
   });
   refresh();
   fit();
-  canvas.focus({ preventScroll: true });
+  focusPlan();
 }
 // ---------- tile colours ----------
 const COLOURS = [
@@ -2046,7 +1596,7 @@ $('colours').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.stopPropagation();
     hideColours();
-    canvas.focus({ preventScroll: true });
+    focusPlan();
   }
 });
 
@@ -2103,15 +1653,15 @@ $('zoom-out').onclick = () => zoomBy(1 / 1.2);
 $('fit').onclick = () => fit();
 $('show-ids').onclick = () => {
   toggleIds();
-  canvas.focus({ preventScroll: true });
+  focusPlan();
 };
 $('light-up').onclick = () => {
   showLit(!lighting);
-  canvas.focus({ preventScroll: true });
+  focusPlan();
 };
 $('track-ids').onchange = (e) => {
   showTrackIds(e.target.checked);
-  canvas.focus({ preventScroll: true });
+  focusPlan();
 };
 document.querySelectorAll('#swatches button').forEach((b) => {
   b.style.setProperty('--c', b.dataset.hex);
@@ -2148,7 +1698,7 @@ onLanguage(applyTexts);
 onLanguage(() => setTool(null));
 onLanguage(drawPalette);
 // With an open plan, this also draws everything that depends on the plan again
-onLanguage(() => useSymbols(files));
+onLanguage(() => useSymbols(ownSymbols()));
 // Without a plan, only the file name and the title are left
 onLanguage(() => {
   if (!state.plan) renderFile();
@@ -2157,27 +1707,11 @@ onLanguage(() => {
 // ---------- start ----------
 setTool(null);
 renderFile();
-let ids = '',
-  trackIds = '';
-try {
-  ids = localStorage.getItem('layout-editor-ids');
-  trackIds = localStorage.getItem('layout-editor-track-ids');
-} catch (_) {
-  /* not available */
-}
+const ids = recall('layout-editor-ids'),
+  trackIds = recall('layout-editor-track-ids');
 showIds(ids === '1');
-let light = '';
-try {
-  light = localStorage.getItem('layout-editor-light-up');
-} catch (_) {
-  /* not available */
-}
+const light = recall('layout-editor-light-up');
 showLit(light === '1');
 showTrackIds(trackIds !== '0');
-let saved;
-try {
-  saved = localStorage.getItem('layout-editor-bg');
-} catch (_) {
-  /* not available */
-}
+const saved = recall('layout-editor-bg');
 setBackground([...document.querySelectorAll('#swatches button')].some((b) => b.dataset.hex === saved) ? saved : bg);
