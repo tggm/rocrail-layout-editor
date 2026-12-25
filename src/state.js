@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the whole interface works on: the open plan, the selection and the level that is shown.
-// The parts of the page say here what they do when the plan or the language changes.
+// The parts of the page register what they do when the plan or the language changes.
 
 // One object, because a file that imports a variable cannot give it a new value, but it can change a property.
 export const state = {
