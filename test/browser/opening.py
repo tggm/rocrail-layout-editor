@@ -1,6 +1,6 @@
 # The start page, opening and closing plans, and files that cannot be opened.
 from helper import (
-    EXAMPLE, ROOT, SAMPLES, answering, count_changes, mid, open_example, open_plan, save, shot, situation,
+    EXAMPLE, ROOT, SAMPLES, answering, choose_tool, count_changes, mid, open_example, open_plan, save, shot, situation,
 )
 
 ACCESSORY = b'<plan><swlist><sw id="sw1" type="accessory" accnr="54" x="2" y="2"/></swlist></plan>'
@@ -34,6 +34,8 @@ def about(page):
     shot(page, '1-about')
     page.keyboard.press('Escape')
     page.wait_for_selector('#about', state='hidden')
+    # The button gets its text back a moment later, also when the window is closed.
+    page.wait_for_selector('#copy-eth:text-is("Copy")', state='attached')
 
 
 @situation()
@@ -132,3 +134,25 @@ def another_plan_asks_first_when_there_are_changes(page):
     with answering(page, accept=True):
         open_plan(page, 'accessory.xml', ACCESSORY)
     assert page.locator('#layer .el').count() == 1, 'the new plan is drawn'
+
+
+@situation()
+def another_plan_puts_the_piece_away(page):
+    page.click('#new-plan')
+    choose_tool(page, 'Straight')
+    assert page.locator('#palette [aria-pressed=true]').count() == 1
+    open_plan(page, 'accessory.xml', ACCESSORY)
+    assert page.locator('#palette [aria-pressed=true]').count() == 0
+
+
+@situation()
+def another_plan_fits_in_the_window(page):
+    # The first plan has one small element, so its zoom does not suit the second one.
+    open_plan(page, 'accessory.xml', ACCESSORY)
+    page.mouse.click(*mid(page, 'Accessory sw1'))
+    assert page.is_visible('#selection')
+    page.set_input_files('#picker', EXAMPLE)
+    page.wait_for_selector('#file-name:text-is("example-station.xml")')
+    assert page.is_hidden('#selection'), 'nothing is selected in the new plan'
+    page.mouse.click(*mid(page, 'Block bkStationWest1'))
+    assert page.inner_text('#sel-title') == 'bkStationWest1'

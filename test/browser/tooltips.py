@@ -12,6 +12,13 @@ def hover(page, button_and_tip):
     page.wait_for_selector(tip, state='visible')
 
 
+def check_inside(page, tip, width):
+    box = page.locator(tip).bounding_box()
+    stage = page.locator('#stage').bounding_box()
+    assert box['x'] >= stage['x'], (width, tip, box, stage)
+    assert box['x'] + box['width'] <= stage['x'] + stage['width'], (width, tip, box, stage)
+
+
 @situation(width=1280, height=800)
 def one_at_a_time(page):
     open_example(page)
@@ -44,11 +51,20 @@ def inside_the_plan_area_at_every_width(page):
             each.hover(button)
         for width, each in pages.items():
             each.wait_for_selector(tip, state='visible')
-            box = each.locator(tip).bounding_box()
-            stage = each.locator('#stage').bounding_box()
-            assert box['x'] >= stage['x'], (width, tip, box, stage)
-            assert box['x'] + box['width'] <= stage['x'] + stage['width'], (width, tip, box, stage)
+            check_inside(each, tip, width)
     shot(pages[900], '40-tip-900')
+
+
+@situation(width=1280, height=800)
+def inside_the_plan_area_after_the_window_gets_narrower(page):
+    # The place of a tooltip that was already open once is worked out again.
+    open_example(page)
+    page.click('#show-ids')
+    for width in (1280, 800):
+        page.set_viewport_size({'width': width, 'height': 800})
+        for button_and_tip in (IDS, TRACK, LIGHT_UP):
+            hover(page, button_and_tip)
+            check_inside(page, button_and_tip[1], width)
 
 
 @situation(width=1280, height=800)

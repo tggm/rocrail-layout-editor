@@ -111,8 +111,8 @@ def answering(page, accept):
 
 
 def element(page, title):
-    """An element of the plan, by a part of its title such as 'Turnout sw1', or by a pattern."""
-    return page.locator('g.el', has=page.locator('title', has_text=title)).first
+    """An element of the plan, by a part of its title such as 'Turnout sw1', or by a pattern. Only one may match."""
+    return page.locator('g.el', has=page.locator('title', has_text=title))
 
 
 def tile_box(page, title):

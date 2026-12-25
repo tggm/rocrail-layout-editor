@@ -114,7 +114,10 @@ def switching_with_an_open_plan(page):
         page.click('#apply')
 
     open_example(page)
+    # The note of Light up must change its language too.
+    page.click('#light-up')
     edit()
+    assert '⟦' in page.inner_text('#lit-note')
     page.click('#show-changes')
     check_marked(page, 'changes')
     page.keyboard.press('Escape')

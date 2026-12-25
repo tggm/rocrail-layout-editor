@@ -66,6 +66,9 @@ def from_the_sensor_and_from_the_track(page):
     assert note(page) == 'No element has Block ID b2'
     pick(page, 't3')
     assert note(page) == 'This element has no Block ID'
+    # the backgrounds, the zoom and Light up do not change the plan, also with an element selected
+    assert page.inner_text('#show-changes') == 'Changes (0)'
+    assert page.is_disabled('#undo')
 
 
 @situation(width=1280, height=800)
