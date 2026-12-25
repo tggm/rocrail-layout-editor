@@ -39,7 +39,7 @@ export default [
         {
           patterns: [
             {
-              regex: '^\\.\\./((components|dialogs|views)/|(main|files)\\.js$)',
+              regex: '/(components|dialogs|views)/|/(main|files)\\.js$',
               message: 'Files in symbols may not import from components, dialogs or views, nor main.js or files.js.',
             },
           ],
@@ -55,11 +55,20 @@ export default [
         {
           patterns: [
             {
-              regex: '^\\.\\./(views/|(main|files)\\.js$)',
+              regex: '/views/|/(main|files)\\.js$',
               message: 'Files in components and dialogs may not import from views, nor main.js or files.js.',
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ['src/views/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '/(main|files)\\.js$', message: 'Files in views may not import main.js or files.js.' }] },
       ],
     },
   },
