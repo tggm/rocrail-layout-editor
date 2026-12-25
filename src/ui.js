@@ -12,6 +12,7 @@ import { check } from './core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
 import { search } from './core/find.js';
+import { state } from './state.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -245,40 +246,26 @@ function setLanguage(lang) {
   setTool(null);
   drawPalette();
   useSymbols(files);
-  if (!plan) renderFile();
+  if (!state.plan) renderFile();
 }
 document.querySelectorAll('#language button').forEach((b) => {
   b.onclick = () => setLanguage(b.dataset.lang);
 });
 
-// ---------- state ----------
-let files = new Map(),
-  plan = null,
-  sel = new Set(),
-  level = 0,
-  view = { x: 0, y: 0, k: 1 },
-  nodes = new Map(),
-  drag = null,
-  space = false,
-  tool = null,
-  hover = null,
-  bg = '#dfe4e0',
-  checks = [],
-  lighting = false,
-  litShown = false;
+// ---------- drawing ----------
 const canvas = $('canvas'),
   layer = $('layer');
 const visible = () =>
-  plan
+  state.plan
     .live()
-    .filter((e) => plan.level(e.i) === level)
+    .filter((e) => state.plan.level(e.i) === state.level)
     .map((e) => e.i);
-
-// ---------- drawing ----------
 const isDark = (h) => {
   const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000 < 120;
 };
+// The colour behind the plan.
+let bg = '#dfe4e0';
 function setBackground(hex) {
   bg = hex;
   const dark = isDark(hex),
@@ -318,10 +305,13 @@ function showTrackIds(on) {
     /* not available */
   }
 }
+// lighting: Light up Block ID is on. litShown: something may still be lit on the screen, and has to be cleared.
+let lighting = false,
+  litShown = false;
 function showLit(on) {
   lighting = on;
   $('light-up').setAttribute('aria-pressed', String(on));
-  if (plan) paintSelection();
+  if (state.plan) paintSelection();
   try {
     localStorage.setItem('layout-editor-light-up', on ? '1' : '');
   } catch (_) {
@@ -331,8 +321,8 @@ function showLit(on) {
 const toggleIds = () => showIds(!canvas.classList.contains('ids'));
 // What an element is, in words: "level crossing" reads better than "turnout" for accessories.
 const nameOf = (i) => {
-  const k = plan.kind(i),
-    s = plan.shape(i);
+  const k = state.plan.kind(i),
+    s = state.plan.shape(i);
   return s.type === 'traverser'
     ? tr('kind.traverser')
     : s.road
@@ -374,10 +364,10 @@ function idLabel(id, w, h, track) {
   );
 }
 function drawElement(i) {
-  const { tag } = plan.els[i],
-    b = plan.box(i),
-    g = drawSymbol(tag, (a) => plan.get(i, a), plan.ori(i), b, plan.id(i)),
-    tint = plan.colour(i);
+  const { tag } = state.plan.els[i],
+    b = state.plan.box(i),
+    g = drawSymbol(tag, (a) => state.plan.get(i, a), state.plan.ori(i), b, state.plan.id(i)),
+    tint = state.plan.colour(i);
   if (tint) {
     const dark = isDark(tint),
       set = (k, v) => g.style.setProperty(k, v);
@@ -389,16 +379,16 @@ function drawElement(i) {
     set('--plan-ink', dark ? '#e8edea' : '#18201d');
     set('--plan-sel', dark ? '#8dbbff' : '#0b57c2');
   }
-  if (plan.hidden(i)) g.classList.add('hidden');
-  if (plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
-  if (plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag))
-    g.append(...idLabel(plan.id(i), b.w * T, b.h * T, tag === 'tk'));
+  if (state.plan.hidden(i)) g.classList.add('hidden');
+  if (state.plan.get(i, 'blockid')) g.append(svg('circle', { class: 'tag', cx: b.w * T - 6, cy: 6, r: 3.5 }));
+  if (state.plan.id(i) && !['bk', 'sb', 'tt', 'seltab'].includes(tag))
+    g.append(...idLabel(state.plan.id(i), b.w * T, b.h * T, tag === 'tk'));
   g.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: b.w * T - 1.5, height: b.h * T - 1.5, rx: 3 }));
   g.prepend(
     svg(
       'title',
       {},
-      `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, 'blockid') ? '\n' + tr('plan.blockId', { id: plan.get(i, 'blockid') }) : ''}${plan.hidden(i) ? `\n${tr('plan.hidden')}` : ''}`,
+      `${cap(nameOf(i))} ${state.plan.id(i)}${state.plan.get(i, 'blockid') ? '\n' + tr('plan.blockId', { id: state.plan.get(i, 'blockid') }) : ''}${state.plan.hidden(i) ? `\n${tr('plan.hidden')}` : ''}`,
     ),
   );
   return g;
@@ -507,7 +497,9 @@ function drawSymbol(tag, get, o, b, name) {
   }
   return g;
 }
-const rank = (i) => ({ bk: 1, sb: 1, tt: 1, seltab: 1, tx: 2 })[plan.els[i].tag] || 0;
+const rank = (i) => ({ bk: 1, sb: 1, tt: 1, seltab: 1, tx: 2 })[state.plan.els[i].tag] || 0;
+// The drawing of each element on the level that is shown, by the number of the element.
+let nodes = new Map();
 function draw() {
   layer.replaceChildren();
   nodes = new Map();
@@ -544,40 +536,40 @@ const paintView = () => {
   $('zoom').textContent = `${Math.round(view.k * 100)}%`;
 };
 function paintSelection() {
-  nodes.forEach((n, i) => n.classList.toggle('on', sel.has(i)));
-  const n = sel.size,
-    kinds = byKind([...sel]);
+  nodes.forEach((n, i) => n.classList.toggle('on', state.sel.has(i)));
+  const n = state.sel.size,
+    kinds = byKind([...state.sel]);
   $('selection').hidden = !n;
   if (n) {
-    const [f] = sel;
-    $('sel-title').textContent = n === 1 ? plan.id(f) || tr('noId') : tr('selection.count', { n });
+    const [f] = state.sel;
+    $('sel-title').textContent = n === 1 ? state.plan.id(f) || tr('noId') : tr('selection.count', { n });
     $('sel-detail').textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(', ');
   }
   paintLit();
 }
 // Shows which elements have the selected block or sensor as Block ID. Only on the screen: the plan does not change.
 function paintLit() {
-  const on = lighting && sel.size > 0;
+  const on = lighting && state.sel.size > 0;
   $('lit-note').hidden = !on;
   if (!on && !litShown) return;
   litShown = on;
   layer.querySelectorAll('.glow').forEach((n) => n.remove());
-  const { ids, lit, owners } = on ? lightUp(plan, [...sel]) : { ids: [], lit: [], owners: [] },
+  const { ids, lit, owners } = on ? lightUp(state.plan, [...state.sel]) : { ids: [], lit: [], owners: [] },
     shine = new Set([...lit, ...owners]),
     named = new Set(owners);
   nodes.forEach((n, i) => {
-    const s = shine.has(i) && plan.shape(i),
+    const s = shine.has(i) && state.plan.shape(i),
       track =
         s &&
         (n.querySelector('.road-fill') ||
           (n.querySelector('.core[d*=M]') &&
-            ['tk', 'sw', 'fb', 'sg'].includes(plan.els[i].tag) &&
+            ['tk', 'sw', 'fb', 'sg'].includes(state.plan.els[i].tag) &&
             s.type !== 'accessory' &&
             s.signal !== 'blockstate' &&
             !s.custom));
     n.classList.toggle('lit', shine.has(i));
     n.classList.toggle('lit-box', shine.has(i) && !track);
-    n.classList.toggle('owner', named.has(i) && !sel.has(i));
+    n.classList.toggle('owner', named.has(i) && !state.sel.has(i));
     // Pieces without a line inside, and the block or sensor that is named, get an outline.
     if (n.matches('.lit-box, .owner')) {
       const h = n.querySelector('.hit'),
@@ -589,10 +581,10 @@ function paintLit() {
   if (on) $('lit-note').textContent = litText(ids, lit, owners);
 }
 function litText(ids, lit, owners) {
-  if (!ids.length) return sel.size === 1 ? tr('lit.none.one') : tr('lit.none.other');
+  if (!ids.length) return state.sel.size === 1 ? tr('lit.none.one') : tr('lit.none.other');
   const n = lit.length,
     one = ids.length === 1,
-    titles = new Map(levelList(plan).map((l) => [l.z, l.title]));
+    titles = new Map(levelList(state.plan).map((l) => [l.z, l.title]));
   const total = one
     ? n
       ? tr('lit.count', { n, id: ids[0] })
@@ -601,13 +593,18 @@ function litText(ids, lit, owners) {
       ? tr('lit.several', { n, ids: ids.length })
       : tr('lit.several.zero', { ids: ids.length });
   const others = [...titles]
-    .map(([z, title]) => ({ title, n: z === level ? 0 : lit.filter((i) => plan.level(i) === z).length }))
+    .map(([z, title]) => ({ title, n: z === state.level ? 0 : lit.filter((i) => state.plan.level(i) === z).length }))
     .filter((l) => l.n)
     .map((l) => tr('lit.onLevel', { n: l.n, level: l.title }));
   const far = one
     ? owners
-        .filter((i) => plan.level(i) !== level)
-        .map((i) => tr('lit.elsewhere', { what: `${cap(nameOf(i))} ${plan.id(i)}`, level: titles.get(plan.level(i)) }))
+        .filter((i) => state.plan.level(i) !== state.level)
+        .map((i) =>
+          tr('lit.elsewhere', {
+            what: `${cap(nameOf(i))} ${state.plan.id(i)}`,
+            level: titles.get(state.plan.level(i)),
+          }),
+        )
     : [];
   return [
     [total, ...others].join(', '),
@@ -615,14 +612,16 @@ function litText(ids, lit, owners) {
     ...(one && n && !owners.length ? [tr('lit.missing', { id: ids[0] })] : []),
   ].join('. ');
 }
-const byKind = (els) => KINDS.map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
+const byKind = (els) => KINDS.map((k) => [k, els.filter((i) => state.plan.kind(i) === k)]).filter(([, e]) => e.length);
 function select(els) {
-  sel = new Set(els);
+  state.sel = new Set(els);
   $('colours').hidden = true;
   paintSelection();
 }
 
 // ---------- view ----------
+// Where the plan is on the screen: x and y in pixels, k is the zoom.
+let view = { x: 0, y: 0, k: 1 };
 const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
 function bounds(els) {
   let a = Infinity,
@@ -630,7 +629,7 @@ function bounds(els) {
     c = -Infinity,
     d = -Infinity;
   for (const i of els) {
-    const q = plan.box(i);
+    const q = state.plan.box(i);
     a = Math.min(a, q.x);
     b = Math.min(b, q.y);
     c = Math.max(c, q.x + q.w);
@@ -678,16 +677,19 @@ function hit(p) {
     .sort((a, b) => rank(a) - rank(b))
     .reverse()
     .find((i) => {
-      const b = plan.box(i);
+      const b = state.plan.box(i);
       return t.x >= b.x && t.x < b.x + b.w && t.y >= b.y && t.y < b.y + b.h;
     });
 }
 
 // ---------- mouse ----------
+// drag: what the pressed button is doing, or null. hover: where the mouse is over the plan, or null.
+let drag = null,
+  hover = null;
 canvas.addEventListener('pointerdown', (e) => {
   closeMenu();
   $('colours').hidden = true;
-  if (!plan || e.button === 2) return;
+  if (!state.plan || e.button === 2) return;
   hover = null;
   if (e.button === 1) e.preventDefault();
   const p = point(e),
@@ -697,7 +699,7 @@ canvas.addEventListener('pointerdown', (e) => {
   drag = {
     pan,
     build: !pan && !!tool,
-    move: !pan && !tool && plain && on !== undefined && sel.has(on),
+    move: !pan && !tool && plain && on !== undefined && state.sel.has(on),
     id: e.pointerId,
     x0: p.x,
     y0: p.y,
@@ -712,14 +714,14 @@ canvas.addEventListener('pointerdown', (e) => {
   if (drag.build) paintGhost();
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!plan) return;
+  if (!state.plan) return;
   if (!drag) {
     const p = point(e);
     hover = p;
     if (tool) paintGhost();
     else {
       const i = hit(p);
-      canvas.classList.toggle('grab-sel', i !== undefined && sel.has(i));
+      canvas.classList.toggle('grab-sel', i !== undefined && state.sel.has(i));
     }
     return;
   }
@@ -787,7 +789,7 @@ canvas.addEventListener('pointerup', (e) => {
     }
     if (!add) select([i]);
     else {
-      const n = new Set(sel);
+      const n = new Set(state.sel);
       if (!n.delete(i)) n.add(i);
       select(n);
     }
@@ -796,19 +798,19 @@ canvas.addEventListener('pointerup', (e) => {
   const a = toTiles({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1) }),
     b = toTiles({ x: Math.max(d.x0, d.x1), y: Math.max(d.y0, d.y1) });
   const inside = visible().filter((i) => {
-    const q = plan.box(i);
+    const q = state.plan.box(i);
     return q.x < b.x && q.x + q.w > a.x && q.y < b.y && q.y + q.h > a.y;
   });
-  select(add ? [...sel, ...inside] : inside);
+  select(add ? [...state.sel, ...inside] : inside);
 });
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('dblclick', (e) => {
-  if (plan && !tool && hit(point(e)) !== undefined && sel.size) openProperties();
+  if (state.plan && !tool && hit(point(e)) !== undefined && state.sel.size) openProperties();
 });
 canvas.addEventListener(
   'wheel',
   (e) => {
-    if (!plan) return;
+    if (!state.plan) return;
     e.preventDefault();
     closeMenu();
     const p = point(e);
@@ -817,7 +819,7 @@ canvas.addEventListener(
   { passive: false },
 );
 canvas.addEventListener('contextmenu', (e) => {
-  if (!plan) return;
+  if (!state.plan) return;
   e.preventDefault();
   endDrag();
   if (tool) {
@@ -826,13 +828,13 @@ canvas.addEventListener('contextmenu', (e) => {
   }
   const p = e.clientX || e.clientY ? point(e) : { x: size().w / 2, y: size().h / 2 },
     i = hit(p);
-  if (i !== undefined && !sel.has(i)) select([i]);
+  if (i !== undefined && !state.sel.has(i)) select([i]);
   openMenu(p, i !== undefined);
 });
 
 // ---------- context menu ----------
 function openMenu(p, onElement) {
-  const kinds = byKind([...sel]),
+  const kinds = byKind([...state.sel]),
     items = onElement
       ? [
           [tr('menu.properties'), tr('key.enter'), () => openProperties()],
@@ -842,14 +844,14 @@ function openMenu(p, onElement) {
                 [
                   tr('menu.allKind', { kinds: kindName(kinds[0][0], 2) }),
                   '',
-                  () => select(visible().filter((i) => plan.kind(i) === kinds[0][0])),
+                  () => select(visible().filter((i) => state.plan.kind(i) === kinds[0][0])),
                 ],
               ]),
           [tr('menu.rotate'), 'R', () => turn(true)],
           [tr('menu.rotateBack'), tr('key.shiftR'), () => turn(false)],
           [tr('menu.colour'), '', () => openColours()],
           [tr('menu.delete'), tr('key.delete'), () => removeSelection()],
-          [tr('menu.invert'), '', () => select(visible().filter((i) => !sel.has(i)))],
+          [tr('menu.invert'), '', () => select(visible().filter((i) => !state.sel.has(i)))],
           [tr('menu.clear'), tr('key.esc'), () => select([])],
         ]
       : [
@@ -904,8 +906,11 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- keyboard ----------
+// The space bar is held down, so dragging moves the view.
+let space = false;
 document.addEventListener('keydown', (e) => {
-  if (!plan || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!state.plan || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))
+    return;
   const k = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey,
     onButton = e.target.tagName === 'BUTTON';
@@ -931,10 +936,10 @@ document.addEventListener('keydown', (e) => {
       tool.button.dataset.ori = tool.ori;
       paintGhost();
     } else turn(!e.shiftKey);
-  } else if ((k === 'delete' || k === 'backspace') && sel.size) {
+  } else if ((k === 'delete' || k === 'backspace') && state.sel.size) {
     e.preventDefault();
     removeSelection();
-  } else if (/^arrow/.test(k) && sel.size && e.target === canvas) {
+  } else if (/^arrow/.test(k) && state.sel.size && e.target === canvas) {
     e.preventDefault();
     const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     moveSelection(dx, dy);
@@ -949,7 +954,7 @@ document.addEventListener('keydown', (e) => {
     } else if (drag) endDrag();
     else if (tool) setTool(null);
     else select([]);
-  } else if (k === 'enter' && !onButton && sel.size) {
+  } else if (k === 'enter' && !onButton && state.sel.size) {
     e.preventDefault();
     openProperties();
   } else if (k === 'f') fit();
@@ -974,6 +979,8 @@ const LEGENDS = {
   select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'],
   build: ['place', 'rotate', 'view', 'zoom', 'back'],
 };
+// The piece from the palette that is being placed, or null.
+let tool = null;
 function setTool(t) {
   tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || 'west' } : null;
   document
@@ -1037,6 +1044,8 @@ drawPalette();
 // Shown as images, so nothing inside them can run. Kept in this browser only.
 const SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i,
   STORE = 'layout-editor-symbols';
+// The symbols in use, by name: size and image. The palette is drawn once before this line, when no piece has a symbol from here.
+let files = new Map();
 function readSymbol(text) {
   const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
   if (root.localName !== 'svg' || root.querySelector('parsererror')) return null;
@@ -1102,18 +1111,18 @@ function useSymbols(map) {
       ),
     ),
   );
-  if (plan) refresh();
+  if (state.plan) refresh();
 }
 async function loadSymbols(list) {
   // When a name appears twice the first folder wins. The plain themes come before the dynamic ones.
   const found = [...list].filter((f) => SYMBOL.test(f.name) && f.size < 200000),
     place = (f) => f.webkitRelativePath || f.name,
-    state = (f) => (/-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1),
+    variant = (f) => (/-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1),
     map = new Map();
   let bad = 0;
   found.sort(
     (a, b) =>
-      state(a) - state(b) ||
+      variant(a) - variant(b) ||
       /dynthemes/i.test(place(a)) - /dynthemes/i.test(place(b)) ||
       place(a).localeCompare(place(b)),
   );
@@ -1168,7 +1177,7 @@ function buildItems() {
   const c = cell(p),
     one = (x, y, ori = tool.ori) => ({
       tag: tool.tag,
-      attrs: { ...tool.attrs, x, y, z: level, ...(ori === 'west' ? {} : { ori }) },
+      attrs: { ...tool.attrs, x, y, z: state.level, ...(ori === 'west' ? {} : { ori }) },
     });
   if (!drag?.build || tool.tag !== 'tk' || tool.attrs.type !== 'straight') return [one(c.x, c.y)];
   const a = cell({ x: drag.x0, y: drag.y0 }),
@@ -1183,7 +1192,12 @@ function buildItems() {
 }
 function moveBy() {
   const k = T * view.k;
-  return withinPlan(plan, [...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k));
+  return withinPlan(
+    state.plan,
+    [...state.sel],
+    Math.round((drag.x1 - drag.x0) / k),
+    Math.round((drag.y1 - drag.y0) / k),
+  );
 }
 function paintGhost() {
   const g = $('ghost');
@@ -1191,8 +1205,8 @@ function paintGhost() {
   layer.classList.toggle('moving', !!drag?.move);
   if (drag?.move) {
     const { dx, dy } = moveBy(),
-      els = [...sel],
-      { blockers } = obstacles(plan, moved(plan, els, dx, dy));
+      els = [...state.sel],
+      { blockers } = obstacles(state.plan, moved(state.plan, els, dx, dy));
     g.setAttribute('class', blockers.length ? 'bad' : '');
     $('grid').style.display = '';
     markBlockers(blockers);
@@ -1201,7 +1215,7 @@ function paintGhost() {
     g.append(m);
     return;
   }
-  const map = occupied(plan, level);
+  const map = occupied(state.plan, state.level);
   g.setAttribute('class', '');
   for (const { tag, attrs } of buildItems()) {
     const get = (a) => attrs[a],
@@ -1216,19 +1230,19 @@ function paintGhost() {
       );
     n.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
     n.classList.add('on');
-    if (!landing(plan, tag, attrs, map).ok) n.classList.add('bad');
+    if (!landing(state.plan, tag, attrs, map).ok) n.classList.add('bad');
     g.append(n);
   }
 }
 function build(items) {
   if (!items.length) return;
-  const n = place(plan, items);
+  const n = place(state.plan, items);
   if (!n) {
     say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr('place.edge') : tr('place.noRoom'), true);
     paintGhost();
     return;
   }
-  const added = plan.lastAdded;
+  const added = state.plan.lastAdded;
   refresh();
   if (tool.tag === 'tx') {
     setTool(null);
@@ -1246,40 +1260,42 @@ const nameList = (els) =>
     more: els.length - 3,
     ids: els
       .slice(0, 3)
-      .map((i) => plan.id(i))
+      .map((i) => state.plan.id(i))
       .join(', '),
   });
 function moveSelection(wx, wy) {
-  const els = [...sel],
-    { dx, dy } = withinPlan(plan, els, wx, wy);
+  const els = [...state.sel],
+    { dx, dy } = withinPlan(state.plan, els, wx, wy);
   if (!dx && !dy) {
     say(tr('place.edge'), true);
     return;
   }
-  if (move(plan, els, dx, dy)) refresh();
-  else say(nameList(obstacles(plan, moved(plan, els, dx, dy)).blockers), true);
+  if (move(state.plan, els, dx, dy)) refresh();
+  else say(nameList(obstacles(state.plan, moved(state.plan, els, dx, dy)).blockers), true);
 }
 function turn(clockwise) {
-  if (!sel.size) return;
-  if (rotate(plan, [...sel], clockwise)) refresh();
+  if (!state.sel.size) return;
+  if (rotate(state.plan, [...state.sel], clockwise)) refresh();
   else say(tr('rotate.noRoom'), true);
 }
 function addSpace(dx, dy) {
   const els = visible();
   if (els.length) {
-    move(plan, els, dx, dy);
+    move(state.plan, els, dx, dy);
     refresh();
     say(tr(dx ? 'space.columns' : 'space.rows', { n: dx || dy }));
   }
 }
 function removeSelection() {
-  const els = [...sel],
+  const els = [...state.sel],
     used = els.filter(
-      (i) => (plan.els[i].tag !== 'st' && mentions(plan, i)) || blockIdUsers(plan, i).some((u) => !sel.has(u)),
+      (i) =>
+        (state.plan.els[i].tag !== 'st' && mentions(state.plan, i)) ||
+        blockIdUsers(state.plan, i).some((u) => !state.sel.has(u)),
     );
-  if (used.length && !confirm(tr('delete.used', { n: used.length, id: plan.id(used[0]) }))) return;
-  const n = plan.remove(els),
-    routes = els.some((i) => plan.els[i].tag === 'st');
+  if (used.length && !confirm(tr('delete.used', { n: used.length, id: state.plan.id(used[0]) }))) return;
+  const n = state.plan.remove(els),
+    routes = els.some((i) => state.plan.els[i].tag === 'st');
   refresh();
   say([tr('delete.done', { n }), ...(routes ? [tr('delete.routes')] : [])].join('. '));
 }
@@ -1288,7 +1304,7 @@ function removeSelection() {
 let tab = 'all',
   form = {},
   newId = null;
-const targets = () => [...sel].filter((i) => tab === 'all' || plan.kind(i) === tab);
+const targets = () => [...state.sel].filter((i) => tab === 'all' || state.plan.kind(i) === tab);
 function openProperties(focus) {
   tab = 'all';
   form = {};
@@ -1299,25 +1315,25 @@ function openProperties(focus) {
   if (focus) f.select();
 }
 function renderProperties() {
-  const kinds = byKind([...sel]),
+  const kinds = byKind([...state.sel]),
     els = targets(),
-    one = els.length === 1 && sel.size === 1,
+    one = els.length === 1 && state.sel.size === 1,
     i0 = els[0];
   newId = null;
-  $('p-title').textContent = one ? plan.id(i0) || tr('noId') : tr('props.title', { n: els.length });
-  const b = plan.box(i0);
+  $('p-title').textContent = one ? state.plan.id(i0) || tr('noId') : tr('props.title', { n: els.length });
+  const b = state.plan.box(i0);
   $('p-sub').textContent = one
     ? tr('props.position', {
-        what: `${cap(nameOf(i0))}${['tk', 'sw', 'x'].includes(plan.kind(i0)) && plan.shape(i0).type !== 'accessory' ? ` (${tr(`type.${plan.shape(i0).type}`)})` : ''}`,
+        what: `${cap(nameOf(i0))}${['tk', 'sw', 'x'].includes(state.plan.kind(i0)) && state.plan.shape(i0).type !== 'accessory' ? ` (${tr(`type.${state.plan.shape(i0).type}`)})` : ''}`,
         x: b.x,
         y: b.y,
-        facing: tr(`facing.${plan.ori(i0)}`),
+        facing: tr(`facing.${state.plan.ori(i0)}`),
       })
     : tr('props.shared');
   $('tabs').hidden = kinds.length < 2;
   $('tabs').replaceChildren(
     ...[
-      ['all', tr('props.all', { n: sel.size })],
+      ['all', tr('props.all', { n: state.sel.size })],
       ...kinds.map(([k, e]) => [k, `${cap(kindName(k, 2))} (${e.length})`]),
     ].map(([k, t]) => {
       const x = el('button', { type: 'button', textContent: t });
@@ -1331,14 +1347,14 @@ function renderProperties() {
       return x;
     }),
   );
-  const fields = commonFields(plan, els);
+  const fields = commonFields(state.plan, els);
   $('fields').replaceChildren(...(one ? [idField(i0)] : []), ...fields.map((a) => field(a, els)));
   if (!fields.length) $('fields').append(el('p', { textContent: tr('props.noneShared') }));
   $('raw').hidden = !one;
   if (one)
     $('raw-list').replaceChildren(
-      ...[...plan.els[i0].attrs.keys()].map((a) =>
-        el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: plan.get(i0, a) || tr('empty') })),
+      ...[...state.plan.els[i0].attrs.keys()].map((a) =>
+        el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: state.plan.get(i0, a) || tr('empty') })),
       ),
     );
   updatePlanned();
@@ -1346,7 +1362,7 @@ function renderProperties() {
 // The IDs to choose from, under the input. Browsers draw their own list too differently: Firefox leaves out the IDs.
 function refList(input) {
   const list = el('ul', { className: 'choices', id: `${input.id}-list`, hidden: true }),
-    all = references(plan).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    all = references(state.plan).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   let at = -1;
   for (const [k, v] of Object.entries({
     role: 'combobox',
@@ -1441,7 +1457,7 @@ function refList(input) {
 }
 function field(attr, els) {
   const f = FIELDS[attr],
-    values = [...new Set(els.map((i) => plan.get(i, attr) ?? ''))],
+    values = [...new Set(els.map((i) => state.plan.get(i, attr) ?? ''))],
     mixed = values.length > 1,
     id = `f-${attr}`,
     n = els.length;
@@ -1456,7 +1472,7 @@ function field(attr, els) {
       updatePlanned();
     };
   if (f.type === 'colour') {
-    const now = [...new Set(els.map((i) => plan.colour(i)))],
+    const now = [...new Set(els.map((i) => state.plan.colour(i)))],
       note = el('p', { className: 'note', id: `${id}-note` });
     note.dataset.help =
       now.length > 1 ? tr('colour.several') : now[0] ? tr('colour.now', { hex: now[0] }) : tr('colour.no');
@@ -1473,7 +1489,7 @@ function field(attr, els) {
     return wrap;
   }
   if (f.options) {
-    const at = (i) => (attr === 'ori' ? plan.ori(i) : plan.get(i, attr) || Object.keys(f.options)[0]),
+    const at = (i) => (attr === 'ori' ? state.plan.ori(i) : state.plan.get(i, attr) || Object.keys(f.options)[0]),
       now = [...new Set(els.map(at))];
     input = el('select', { id });
     if (now.length > 1) input.append(el('option', { value: '', textContent: tr('props.mixed') }));
@@ -1507,7 +1523,7 @@ function field(attr, els) {
     if (f.type === 'int') input.inputMode = 'numeric';
     input.oninput = read;
   }
-  const help = attr === 'addr1' && els.every((i) => plan.kind(i) === 'x') ? tr('props.slipHelp') : f.help || '',
+  const help = attr === 'addr1' && els.every((i) => state.plan.kind(i) === 'x') ? tr('props.slipHelp') : f.help || '',
     note = el('p', { className: 'note', id: `${id}-note`, textContent: help });
   note.dataset.help = help;
   input.setAttribute('aria-describedby', note.id);
@@ -1524,11 +1540,11 @@ function field(attr, els) {
   return wrap;
 }
 function idField(i) {
-  const used = mentions(plan, i),
+  const used = mentions(state.plan, i),
     input = el('input', {
       id: 'f-id',
       type: 'text',
-      value: plan.id(i),
+      value: state.plan.id(i),
       autocomplete: 'off',
       spellcheck: false,
       disabled: used > 0,
@@ -1537,26 +1553,26 @@ function idField(i) {
   note.dataset.help = used ? tr('id.used') : tr('id.follow');
   input.setAttribute('aria-describedby', note.id);
   input.oninput = () => {
-    newId = input.value === plan.id(i) ? null : input.value;
+    newId = input.value === state.plan.id(i) ? null : input.value;
     updatePlanned();
   };
   return el('div', { className: 'field' }, el('label', { htmlFor: 'f-id', textContent: tr('id') }), input, note);
 }
 function updatePlanned() {
   const els = targets(),
-    { changes, errors, skipped } = plannedChanges(plan, els, form);
+    { changes, errors, skipped } = plannedChanges(state.plan, els, form);
   if ($('f-id')) {
     const name = newId?.trim() ?? null,
-      err = name === null ? '' : idProblem(plan, els[0], name),
+      err = name === null ? '' : idProblem(state.plan, els[0], name),
       note = $('f-id-note');
     note.textContent = err || note.dataset.help;
     note.classList.toggle('error', !!err);
     $('f-id').setAttribute('aria-invalid', String(!!err));
     if (err) errors.id = err;
-    else if (name !== null && name !== plan.id(els[0])) changes.push(...renameChanges(plan, els[0], name));
+    else if (name !== null && name !== state.plan.id(els[0])) changes.push(...renameChanges(state.plan, els[0], name));
   }
   const n = new Set(changes.map((c) => c.i)).size;
-  for (const attr of commonFields(plan, els)) {
+  for (const attr of commonFields(state.plan, els)) {
     const note = $(`f-${attr}-note`),
       err = errors[attr];
     let t = err || note.dataset.help;
@@ -1581,7 +1597,7 @@ function updatePlanned() {
 $('p-form').addEventListener('submit', (e) => {
   e.preventDefault();
   if ($('apply').disabled) return;
-  const n = plan.apply(updatePlanned());
+  const n = state.plan.apply(updatePlanned());
   $('properties').close();
   refresh();
   say(tr('props.changed', { n }));
@@ -1610,7 +1626,7 @@ function changeList() {
       v.some((n) => parseInt(n, 10))
         ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, '0')).join('')}`
         : '';
-  for (const c of plan.diff()) {
+  for (const c of state.plan.diff()) {
     if (!/^bg(red|green|blue)$/.test(c.attr || '')) {
       out.push(c);
       continue;
@@ -1620,11 +1636,11 @@ function changeList() {
     out.push({
       i: c.i,
       attr: 'bg',
-      before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => plan.original(c.i, a))),
-      after: plan.colour(c.i),
+      before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => state.plan.original(c.i, a))),
+      after: state.plan.colour(c.i),
     });
   }
-  return [...plan.levelDiff(), ...out];
+  return [...state.plan.levelDiff(), ...out];
 }
 function openChanges() {
   const d = changeList(),
@@ -1660,13 +1676,13 @@ function openChanges() {
         : el(
             'tr',
             {},
-            el('td', { textContent: plan.id(c.i) || plan.els[c.i].tag }),
+            el('td', { textContent: state.plan.id(c.i) || state.plan.els[c.i].tag }),
             ...(c.whole
               ? [
                   el('td', {
                     colSpan: 3,
                     textContent: tr(c.whole === 'added' ? 'changes.added' : 'changes.removed', {
-                      what: cap(kindName(plan.kind(c.i), 1)),
+                      what: cap(kindName(state.plan.kind(c.i), 1)),
                     }),
                   }),
                 ]
@@ -1702,13 +1718,13 @@ document.querySelectorAll('dialog').forEach((d) => {
     b.onclick = () => d.close();
   });
   d.addEventListener('close', () => {
-    if (plan) canvas.focus({ preventScroll: true });
+    if (state.plan) canvas.focus({ preventScroll: true });
   });
 });
 
 // ---------- checks panel ----------
 function renderChecks() {
-  checks = check(plan);
+  const checks = check(state.plan);
   $('checks').replaceChildren(
     ...checks.map((c) => {
       const b = el('button', {
@@ -1730,25 +1746,25 @@ function renderChecks() {
   $('no-checks').hidden = checks.length > 0;
 }
 function showElements(els) {
-  const z = plan.level(els[0]);
-  if (z !== level && !els.some((i) => plan.level(i) === level)) setLevel(z);
-  select(els.filter((i) => plan.level(i) === level));
-  const b = bounds(sel),
+  const z = state.plan.level(els[0]);
+  if (z !== state.level && !els.some((i) => state.plan.level(i) === state.level)) setLevel(z);
+  select(els.filter((i) => state.plan.level(i) === state.level));
+  const b = bounds(state.sel),
     { w, h } = size(),
     x = b.x * view.k + view.x,
     y = b.y * view.k + view.y;
   if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70)
-    fit([...sel], view.k > 1 ? view.k : 1);
+    fit([...state.sel], view.k > 1 ? view.k : 1);
   canvas.focus({ preventScroll: true });
 }
 
 // ---------- find ----------
 function renderFind() {
-  const found = plan ? search(plan, $('find').value, $('find-in').value) : [],
+  const found = state.plan ? search(state.plan, $('find').value, $('find-in').value) : [],
     max = 50,
     note = $('find-note'),
-    here = found.filter((f) => plan.level(f.i) === level),
-    group = here.length ? here : found.filter((f) => plan.level(f.i) === plan.level(found[0].i));
+    here = found.filter((f) => state.plan.level(f.i) === state.level),
+    group = here.length ? here : found.filter((f) => state.plan.level(f.i) === state.plan.level(found[0].i));
   note.hidden = !$('find').value.trim();
   note.textContent = found.length
     ? tr(found.length > max ? 'find.countMax' : 'find.count', { n: found.length, max })
@@ -1763,7 +1779,7 @@ function renderFind() {
       const b = el(
         'button',
         { type: 'button' },
-        el('strong', { textContent: plan.id(i) || tr('noId') }),
+        el('strong', { textContent: state.plan.id(i) || tr('noId') }),
         el('span', {
           textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`,
         }),
@@ -1799,8 +1815,8 @@ $('find').addEventListener('keydown', (e) => {
 // ---------- levels, undo, files ----------
 function setLevel(z) {
   setTool(null);
-  level = z;
-  sel = new Set();
+  state.level = z;
+  state.sel = new Set();
   renderLevels();
   draw();
   fit();
@@ -1808,11 +1824,11 @@ function setLevel(z) {
 }
 function renderLevels() {
   $('level-tabs').replaceChildren(
-    ...levelList(plan).map(({ z, title }) => {
+    ...levelList(state.plan).map(({ z, title }) => {
       const b = el('button', { type: 'button', textContent: title, title });
-      b.setAttribute('aria-pressed', String(z === level));
+      b.setAttribute('aria-pressed', String(z === state.level));
       b.onclick = () => {
-        if (z !== level) setLevel(z);
+        if (z !== state.level) setLevel(z);
         canvas.focus({ preventScroll: true });
       };
       return b;
@@ -1827,23 +1843,24 @@ function askLevelName(z) {
   $('l-title').textContent = z === null ? tr('levels.newTitle') : tr('levels.renameTitle');
   $('l-ok').textContent = z === null ? tr('levels.add') : tr('levels.rename');
   $('l-note').textContent = '';
-  $('l-name').value = z === null ? `Level ${freeLevel(plan)}` : levelList(plan).find((l) => l.z === z).title;
+  $('l-name').value =
+    z === null ? `Level ${freeLevel(state.plan)}` : levelList(state.plan).find((l) => l.z === z).title;
   $('level-name').showModal();
   $('l-name').focus();
   $('l-name').select();
 }
 $('level-new').onclick = () => {
-  if (freeLevel(plan) === undefined) say(tr('levels.full'), true);
+  if (freeLevel(state.plan) === undefined) say(tr('levels.full'), true);
   else askLevelName(null);
 };
-$('level-rename').onclick = () => askLevelName(level);
+$('level-rename').onclick = () => askLevelName(state.level);
 $('l-name').oninput = () => {
   $('l-note').textContent = '';
 };
 $('l-form').onsubmit = (e) => {
   e.preventDefault();
   const name = $('l-name').value.trim(),
-    problem = levelNameProblem(plan, renaming, name);
+    problem = levelNameProblem(state.plan, renaming, name);
   if (problem) {
     $('l-note').textContent = problem;
     $('l-name').focus();
@@ -1851,17 +1868,17 @@ $('l-form').onsubmit = (e) => {
   }
   $('level-name').close();
   if (renaming === null) {
-    setLevel(addLevel(plan, name));
+    setLevel(addLevel(state.plan, name));
     refresh();
     say(tr('levels.added', { name }));
   } else {
-    renameLevel(plan, renaming, name);
+    renameLevel(state.plan, renaming, name);
     refresh();
   }
 };
 $('level-delete').onclick = () => {
-  const all = levelList(plan),
-    n = all.findIndex((l) => l.z === level),
+  const all = levelList(state.plan),
+    n = all.findIndex((l) => l.z === state.level),
     { title, count } = all[n];
   if (all.length < 2) {
     say(tr('levels.last'), true);
@@ -1871,7 +1888,7 @@ $('level-delete').onclick = () => {
     say(tr('levels.notEmpty', { name: title, n: count }), true);
     return;
   }
-  removeLevel(plan, level);
+  removeLevel(state.plan, state.level);
   setLevel((all[n - 1] || all[n + 1]).z);
   refresh();
   say(tr('levels.deleted', { name: title }));
@@ -1879,30 +1896,30 @@ $('level-delete').onclick = () => {
 function refresh() {
   if ($('toast').classList.contains('bad')) $('toast').hidden = true;
   // Undo, or deleting the last element, can take the level away.
-  const zs = levelList(plan).map((l) => l.z);
-  if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]);
+  const zs = levelList(state.plan).map((l) => l.z);
+  if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
   else renderLevels();
-  sel = new Set([...sel].filter((i) => !plan.els[i].gone));
+  state.sel = new Set([...state.sel].filter((i) => !state.plan.els[i].gone));
   draw();
   renderChecks();
   renderFind();
-  $('undo').disabled = !plan.past.length;
-  $('redo').disabled = !plan.future.length;
+  $('undo').disabled = !state.plan.past.length;
+  $('redo').disabled = !state.plan.future.length;
   renderFile();
 }
 function renderFile() {
-  const dirty = !!plan?.dirty;
-  $('show-changes').textContent = tr('file.changes', { n: plan ? changeList().length : 0 });
-  $('file-name').textContent = plan ? plan.name : '';
-  $('file-name').title = plan ? plan.name : '';
+  const dirty = !!state.plan?.dirty;
+  $('show-changes').textContent = tr('file.changes', { n: state.plan ? changeList().length : 0 });
+  $('file-name').textContent = state.plan ? state.plan.name : '';
+  $('file-name').title = state.plan ? state.plan.name : '';
   $('file-state').textContent = dirty ? tr('file.dirty') : '';
-  document.title = plan ? `${dirty ? '• ' : ''}${plan.name} - ${tr('app.name')}` : tr('app.name');
+  document.title = state.plan ? `${dirty ? '• ' : ''}${state.plan.name} - ${tr('app.name')}` : tr('app.name');
 }
 const undo = () => {
-    if (plan.undo()) refresh();
+    if (state.plan.undo()) refresh();
   },
   redo = () => {
-    if (plan.redo()) refresh();
+    if (state.plan.redo()) refresh();
   };
 let timer;
 function say(t, bad) {
@@ -1951,13 +1968,13 @@ function load(bytes, name) {
     return;
   }
   setTool(null);
-  plan = next;
-  sel = new Set();
+  state.plan = next;
+  state.sel = new Set();
   $('find').value = '';
   $('toast').hidden = true;
   document.body.classList.add('loaded');
-  const all = levelList(plan);
-  level = (all.find((l) => l.count) || all[0]).z;
+  const all = levelList(state.plan);
+  state.level = (all.find((l) => l.count) || all[0]).z;
   ['download', 'show-changes'].forEach((id) => {
     $(id).disabled = false;
   });
@@ -2016,10 +2033,10 @@ function openColours() {
     p.hidden = true;
     return;
   }
-  const now = [...new Set([...sel].map((i) => plan.colour(i)))];
+  const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
   p.replaceChildren(
     swatches(now.length > 1 ? null : now[0], (hex) => {
-      plan.apply(plan.colourChanges([...sel], hex));
+      state.plan.apply(state.plan.colourChanges([...state.sel], hex));
       refresh();
     }),
   );
@@ -2035,7 +2052,7 @@ $('colours').addEventListener('keydown', (e) => {
   }
 });
 
-const mayReplace = (closing) => !plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen'));
+const mayReplace = (closing) => !state.plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen'));
 async function openFile(file) {
   if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
 }
@@ -2044,8 +2061,8 @@ function closePlan() {
   setTool(null);
   select([]);
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-  plan = null;
-  sel = new Set();
+  state.plan = null;
+  state.sel = new Set();
   document.body.classList.remove('loaded');
   ['download', 'show-changes', 'undo', 'redo'].forEach((id) => {
     $(id).disabled = true;
@@ -2055,16 +2072,16 @@ function closePlan() {
 }
 function download() {
   const a = el('a', {
-    href: URL.createObjectURL(new Blob([plan.serialize()], { type: 'application/xml' })),
-    download: plan.name,
+    href: URL.createObjectURL(new Blob([state.plan.serialize()], { type: 'application/xml' })),
+    download: state.plan.name,
   });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  plan.markSaved();
+  state.plan.markSaved();
   refresh();
-  say(tr('file.downloaded', { name: plan.name }));
+  say(tr('file.downloaded', { name: state.plan.name }));
 }
 const pick = () => $('picker').click();
 $('picker').onchange = (e) => {
@@ -2109,7 +2126,7 @@ for (const t of ['dragover', 'drop'])
     if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]);
   });
 window.addEventListener('beforeunload', (e) => {
-  if (plan?.dirty) e.preventDefault();
+  if (state.plan?.dirty) e.preventDefault();
 });
 setTool(null);
 renderFile();
