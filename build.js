@@ -31,7 +31,7 @@ const otherTexts = {
 };
 const { outputFiles, warnings } = await esbuild.build({
   absWorkingDir: root,
-  entryPoints: ['src/ui.js'],
+  entryPoints: ['src/main.js'],
   bundle: true,
   write: false,
   format: 'iife',

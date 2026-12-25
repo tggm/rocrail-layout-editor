@@ -39,8 +39,8 @@ export default [
         {
           patterns: [
             {
-              regex: '^\\.\\./(components|dialogs|views)/',
-              message: 'Files in symbols may not import from components, dialogs or views.',
+              regex: '^\\.\\./((components|dialogs|views)/|(main|files)\\.js$)',
+              message: 'Files in symbols may not import from components, dialogs or views, nor main.js or files.js.',
             },
           ],
         },
@@ -54,7 +54,10 @@ export default [
         'error',
         {
           patterns: [
-            { regex: '^\\.\\./views/', message: 'Files in components and dialogs may not import from views.' },
+            {
+              regex: '^\\.\\./(views/|(main|files)\\.js$)',
+              message: 'Files in components and dialogs may not import from views, nor main.js or files.js.',
+            },
           ],
         },
       ],
@@ -62,7 +65,7 @@ export default [
   },
   // The interface needs a browser.
   {
-    files: ['src/{ui,dom,settings}.js', 'src/{symbols,components,dialogs,views}/**/*.js'],
+    files: ['src/{main,files,dom,settings}.js', 'src/{symbols,components,dialogs,views}/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
 ];

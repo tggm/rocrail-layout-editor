@@ -110,7 +110,7 @@ To test with plans of your own, put them in a folder `docs/samples` next to the 
 
 | Path | What it has |
 |---|---|
-| `src` | The folder `core` reads, checks and edits plans. `symbols` draws them, `components` has the parts of the page, `dialogs` the windows, `views` the plan with mouse and keyboard, and `ui.js` is the rest of the interface. `lang` has every text in English and German. `example-station.xml` is the example plan |
+| `src` | `main.js` starts the page, `state.js` holds the open plan and the selection, and `files.js` opens and downloads plans. The folder `core` reads, checks and edits plans, `symbols` draws the elements, `components` has the parts of the page, `dialogs` the windows, `views` the plan area with mouse and keyboard, and `lang` every text in English and German. `example-station.xml` is the example plan |
 | `dist` | The built page |
 | `test` | Tests, and the scripts that write the example and a plan with every type |
 
