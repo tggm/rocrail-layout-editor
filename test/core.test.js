@@ -7,6 +7,7 @@ import { commonFields, plannedChanges } from '../src/core/fields.js';
 import { setSymbols, shape } from '../src/core/shapes.js';
 import { mentions, renameChanges, idProblem } from '../src/core/rename.js';
 import { lightUp } from '../src/core/light-up.js';
+import { cellMap, brokenRoutes, check } from '../src/core/checks.js';
 import { I18n } from '../src/lang/i18n.js';
 import { PALETTE } from '../src/palette.js';
 
@@ -20,7 +21,7 @@ const open = (f) => new Plan(new Uint8Array(fs.readFileSync(file(f))), f);
 const xml = (s) => new Plan(new TextEncoder().encode(s));
 const str = (p) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(p.serialize());
 const at = (p, id) => p.els.findIndex((e, i) => p.id(i) === id);
-const find = (p, re) => p.check().find((c) => re.test(c.title));
+const find = (p, re) => check(p).find((c) => re.test(c.title));
 
 for (const f of files) {
   test(`${f}: saving without edits gives the same bytes`, () =>
@@ -50,7 +51,7 @@ test('every track joins its neighbours in the example and the demo plan', () => 
     ['gbert-railroad.xml', 0],
   ].filter(([f]) => has(f))) {
     const p = open(f),
-      m = p.cellMap(),
+      m = cellMap(p),
       bad = [];
     for (const [k, c] of m) {
       const [z, x, y] = k.split(':').map(Number);
@@ -408,9 +409,9 @@ test('routes that use something that does not exist are listed', () => {
     undefined,
     'hidden blocks, signals, outputs, other plans',
   );
-  assert.deepEqual(plan(st('r1', 'b1', 'b9', 'w1', 'w9', 'w9')).brokenRoutes(), [{ id: 'r1', missing: ['b9', 'w9'] }]);
+  assert.deepEqual(brokenRoutes(plan(st('r1', 'b1', 'b9', 'w1', 'w9', 'w9'))), [{ id: 'r1', missing: ['b9', 'w9'] }]);
   assert.deepEqual(
-    plan(st('r1', 'w1', 'b2', 'b1')).brokenRoutes(),
+    brokenRoutes(plan(st('r1', 'w1', 'b2', 'b1'))),
     [{ id: 'r1', missing: ['w1', 'b1'] }],
     'the wrong kind of element',
   );
@@ -427,9 +428,9 @@ test('routes that use something that does not exist are listed', () => {
   assert.equal(many.items[5], 'and 3 more');
   const shown = plan('<st id="r1" bka="b1" bkb="gone" show="true" x="12" y="1"/>');
   shown.apply([{ i: at(shown, 'r1'), attr: 'id', value: 'r2' }]);
-  assert.deepEqual(shown.brokenRoutes(), [{ id: 'r2', missing: ['gone'] }], 'a route on the plan, with its new ID');
+  assert.deepEqual(brokenRoutes(shown), [{ id: 'r2', missing: ['gone'] }], 'a route on the plan, with its new ID');
   shown.remove([at(shown, 'r2')]);
-  assert.equal(shown.brokenRoutes().length, 1, 'deleting a route only hides it, so it still counts');
+  assert.equal(brokenRoutes(shown).length, 1, 'deleting a route only hides it, so it still counts');
 });
 test('a piece placed on track keeps its Route IDs', () => {
   const make = () =>
@@ -476,7 +477,7 @@ test('moving and turning a group: four turns bring it back, blocked moves do not
     start = all.map(box);
   const joins = () => {
       let n = 0;
-      const m = p.cellMap(),
+      const m = cellMap(p),
         st = { W: [-1, 0, 'E'], E: [1, 0, 'W'], N: [0, -1, 'S'], S: [0, 1, 'N'] };
       for (const [k, c] of m) {
         const [z, x, y] = k.split(':').map(Number);

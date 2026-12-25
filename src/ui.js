@@ -8,6 +8,7 @@ import { FIELDS, commonFields, plannedChanges } from './core/fields.js';
 import { setSymbols, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
 import { references, mentions, blockIdUsers, renameChanges, idProblem } from './core/rename.js';
 import { lightUp } from './core/light-up.js';
+import { check } from './core/checks.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -1704,7 +1705,7 @@ document.querySelectorAll('dialog').forEach((d) => {
 
 // ---------- checks panel ----------
 function renderChecks() {
-  checks = plan.check();
+  checks = check(plan);
   $('checks').replaceChildren(
     ...checks.map((c) => {
       const b = el('button', {
