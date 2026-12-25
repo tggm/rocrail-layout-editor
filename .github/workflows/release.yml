@@ -1,11 +1,11 @@
-# Every push to master or structure: checks the code, builds and tests. Push a version tag only after this has passed.
+# Every push to master: checks the code, builds and tests. Push a version tag only after this has passed.
 # A version tag such as v0.1.0: the same, then makes a release with the page and puts the page
 # on GitHub Pages. The website is skipped while the repository is private.
 name: Test and release
 
 on:
   push:
-    branches: [master, structure]
+    branches: [master]
     tags: ['v*']
 
 permissions:
