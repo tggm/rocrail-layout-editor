@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Plan, UnknownElements, setSymbols, shape, commonFields, plannedChanges } from '../src/core.js';
+import { Plan, UnknownElements, commonFields, plannedChanges } from '../src/core.js';
+import { setSymbols, shape } from '../src/core/shapes.js';
 import { I18n } from '../src/lang/i18n.js';
 import { PALETTE } from '../src/palette.js';
 

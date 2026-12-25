@@ -3,18 +3,8 @@
 // The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
 // Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, GPL-2.0-or-later
 import { I18n } from './lang/i18n.js';
-import {
-  Plan,
-  setSymbols,
-  FIELDS,
-  commonFields,
-  plannedChanges,
-  shape,
-  footprint,
-  TURNS,
-  CLOCKWISE,
-  ANTICLOCKWISE,
-} from './core.js';
+import { Plan, FIELDS, commonFields, plannedChanges } from './core.js';
+import { setSymbols, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
