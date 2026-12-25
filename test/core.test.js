@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Plan, UnknownElements } from '../src/core.js';
+import { Plan, UnknownElements } from '../src/core/plan.js';
 import { commonFields, plannedChanges } from '../src/core/fields.js';
 import { setSymbols, shape } from '../src/core/shapes.js';
 import { I18n } from '../src/lang/i18n.js';

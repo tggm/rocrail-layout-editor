@@ -110,7 +110,7 @@ To test with plans of your own, put them in a folder `docs/samples` next to the 
 
 | Path | What it has |
 |---|---|
-| `src` | `core.js` reads, checks and edits plans. `ui.js` is the interface. `palette.js` lists the pieces to build with. `lang` has every text in English and German. `example-station.xml` is the example plan |
+| `src` | The folder `core` reads, checks and edits plans. `ui.js` is the interface. `palette.js` lists the pieces to build with. `lang` has every text in English and German. `example-station.xml` is the example plan |
 | `dist` | The built page |
 | `test` | Tests, and the scripts that write the example and a plan with every type |
 

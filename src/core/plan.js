@@ -1,9 +1,9 @@
-// Layout editor: reads, checks and edits Rocrail plan files without rewriting them.
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { I18n } from './lang/i18n.js';
-import { decode, encode, unescapeXml, escapeXml, TAG, ATTR } from './core/xml.js';
-import { CCW, OPP, STEP, TURNS, DRAWN, int, clamp, shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './core/shapes.js';
+// Reads, checks and edits Rocrail plan files without rewriting them.
+import { I18n } from '../lang/i18n.js';
+import { decode, encode, unescapeXml, escapeXml, TAG, ATTR } from './xml.js';
+import { CCW, OPP, STEP, TURNS, DRAWN, int, clamp, shape, footprint, CLOCKWISE, ANTICLOCKWISE } from './shapes.js';
 
 const { tr } = I18n;
 const PREFIX = { seltab: 'st' };
@@ -11,16 +11,15 @@ const PREFIX = { seltab: 'st' };
 const REFERENCED = ['bk', 'sb', 'fb', 'co', 'tt', 'seltab'];
 const BG = ['bgred', 'bggreen', 'bgblue'];
 
-// ---------- plan ----------
 // Thrown when a plan has elements that the editor cannot draw. Opening it anyway could damage it.
-class UnknownElements extends Error {
+export class UnknownElements extends Error {
   constructor(unknown) {
     super('Unknown elements');
     this.unknown = unknown;
   }
 }
 
-class Plan {
+export class Plan {
   constructor(bytes, name = 'layout.xml') {
     const { text, encoding } = decode(bytes);
     this.name = name;
@@ -935,5 +934,3 @@ class Plan {
     return out;
   }
 }
-
-export { Plan, UnknownElements };

@@ -13,6 +13,23 @@ export default [
   { files: ['test/core.test.js'], rules: { 'no-regex-spaces': 'off' } },
   // The code of the page also runs in Node, for the tests: only names that both have.
   { files: ['src/**/*.js'], languageOptions: { globals: globals['shared-node-browser'] } },
+  // The core knows nothing of the interface, so it also works without one.
+  {
+    files: ['src/core/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./lang/[\\w.-]+$)',
+              message: 'Files in core may import only from core and lang.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // The interface needs a browser.
   { files: ['src/ui.js'], languageOptions: { globals: globals.browser } },
 ];
