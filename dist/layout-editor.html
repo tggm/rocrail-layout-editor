@@ -2248,8 +2248,7 @@ dialog .x {
     }
   };
 
-  // src/core.js
-  var { tr, has } = I18n;
+  // src/core/xml.js
   function decode(bytes) {
     try {
       return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), encoding: "utf-8" };
@@ -2271,6 +2270,11 @@ dialog .x {
     s = quote === '"' ? s.replace(/"/g, "&quot;") : s.replace(/'/g, "&apos;");
     return encoding === "latin1" ? Array.from(s, (c) => c.codePointAt(0) > 255 ? `&#${c.codePointAt(0)};` : c).join("") : s;
   }
+  var TAG = /<!-{2}[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>|<(\/?)([A-Za-z_][\w.:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  var ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+
+  // src/core.js
+  var { tr, has } = I18n;
   var CCW = { W: "S", S: "E", E: "N", N: "W" };
   var OPP = { W: "E", E: "W", N: "S", S: "N" };
   var STEP = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] };
@@ -2478,8 +2482,6 @@ dialog .x {
   var PREFIX = { seltab: "st" };
   var REFERENCED = ["bk", "sb", "fb", "co", "tt", "seltab"];
   var BG = ["bgred", "bggreen", "bgblue"];
-  var TAG = /<!-{2}[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>|<(\/?)([A-Za-z_][\w.:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
-  var ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
   var UnknownElements = class extends Error {
     constructor(unknown) {
       super("Unknown elements");
