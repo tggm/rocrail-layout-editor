@@ -9,6 +9,7 @@ import { mentions, renameChanges, idProblem } from '../src/core/rename.js';
 import { lightUp } from '../src/core/light-up.js';
 import { cellMap, brokenRoutes, check } from '../src/core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from '../src/core/levels.js';
+import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from '../src/core/placing.js';
 import { I18n } from '../src/lang/i18n.js';
 import { PALETTE } from '../src/palette.js';
 
@@ -181,7 +182,7 @@ test('track of type accessory: one tile, a warning, and a straight on top repair
   assert.deepEqual(p.box(0), { x: 1, y: 1, w: 1, h: 1 });
   assert.deepEqual(bad().els, [0]);
   assert.equal(str(p).includes('type="accessory"'), true);
-  p.place([{ tag: 'tk', attrs: { type: 'straight', x: 1, y: 1, z: 0 } }]);
+  place(p, [{ tag: 'tk', attrs: { type: 'straight', x: 1, y: 1, z: 0 } }]);
   assert.equal(bad(), undefined);
   assert.equal(p.get(p.lastAdded[0], 'blockid'), 'b');
 });
@@ -280,7 +281,7 @@ test('tall symbols turn with their tracks', () => {
         .join(' ');
   const seen = [ends()];
   for (let n = 0; n < 4; n++) {
-    assert.ok(p.rotate([0], true));
+    assert.ok(rotate(p, [0], true));
     seen.push(ends());
   }
   assert.deepEqual(seen, ['5:5W 5:6W', '6:5N 5:5N', '8:6E 8:5E', '5:8S 6:8S', '5:5W 5:6W']);
@@ -298,7 +299,7 @@ test('every type turns four times and comes back', () => {
       const s = look(i),
         b = p.box(i);
       for (let n = 1; n <= 4; n++) {
-        assert.ok(p.rotate([i], true));
+        assert.ok(rotate(p, [i], true));
         const q = p.box(i);
         assert.deepEqual([q.w, q.h], n % 2 ? [b.h, b.w] : [b.w, b.h], p.id(i));
       }
@@ -321,9 +322,9 @@ test('facing: one value for many elements, refused when there is no room', () =>
 test('turned there and back leaves the file as it was', () => {
   const p = xml('<plan><tklist><tk id="t" x="3" y="3"/></tklist></plan>'),
     b = str(p);
-  p.rotate([0], true);
+  rotate(p, [0], true);
   assert.notEqual(str(p), b);
-  p.rotate([0], false);
+  rotate(p, [0], false);
   assert.equal(str(p), b);
   assert.ok(!p.dirty);
   p.undo();
@@ -343,7 +344,7 @@ const tag = (p, t) => p.live().filter((e) => e.tag === t).length;
 test('a new element is written on its own line and nothing else changes', () => {
   const p = open('example-station.xml'),
     before = p.text;
-  p.place([{ tag: 'tk', attrs: { type: 'curve', x: 40, y: 2, z: 0, ori: 'north' } }]);
+  place(p, [{ tag: 'tk', attrs: { type: 'curve', x: 40, y: 2, z: 0, ori: 'north' } }]);
   const out = str(p),
     line = out.split('\n').find((l) => l.includes('x="40"'));
   assert.match(line, /^    <tk id="tk\d+" type="curve" x="40" y="2" z="0" ori="north"\/>$/);
@@ -362,7 +363,7 @@ test('missing, empty and self-closing lists are filled in', () => {
     '<plan>\n  <bklist/>\n</plan>\n',
   ]) {
     const p = xml(s);
-    p.place([
+    place(p, [
       { tag: 'tk', attrs: { type: 'straight', x: 1, y: 1, z: 0 } },
       { tag: 'tk', attrs: { type: 'straight', x: 2, y: 1, z: 0 } },
       { tag: 'fb', attrs: { x: 3, y: 1, z: 0 } },
@@ -386,13 +387,13 @@ test('removing takes the whole line, children included, and undo puts it back', 
   p.undo();
   assert.equal(str(p), s);
   p.remove([0, 1]);
-  p.place([{ tag: 'bk', attrs: { x: 1, y: 1, z: 0 } }]);
+  place(p, [{ tag: 'bk', attrs: { x: 1, y: 1, z: 0 } }]);
   assert.equal(tag(xml(str(p)), 'bk'), 1);
 });
 test('added then removed leaves the file as it was', () => {
   const p = open('example-station.xml'),
     b = p.text;
-  p.place([{ tag: 'fb', attrs: { x: 0, y: 9, z: 0 } }]);
+  place(p, [{ tag: 'fb', attrs: { x: 0, y: 9, z: 0 } }]);
   p.remove(p.lastAdded);
   assert.equal(str(p), b);
   assert.ok(!p.dirty);
@@ -439,7 +440,7 @@ test('a piece placed on track keeps its Route IDs', () => {
       '<plan><tklist><tk id="a" type="straight" x="1" y="1" routeids="[b1-]-[b2+],north"/><tk id="b" type="straight" x="2" y="1" routeids="north,[b1-]-[b3+]"/><tk id="c" type="straight" x="3" y="1"/></tklist></plan>',
     );
   const put = (p, tag, attrs) => {
-    p.place([{ tag, attrs: { z: 0, y: 1, ...attrs } }]);
+    place(p, [{ tag, attrs: { z: 0, y: 1, ...attrs } }]);
     return p.get(p.lastAdded[0], 'routeids');
   };
   assert.equal(put(make(), 'sw', { type: 'left', x: 1 }), '[b1-]-[b2+],north');
@@ -460,13 +461,13 @@ test('a piece placed on track keeps its Route IDs', () => {
 });
 test('placing on plain track replaces it and keeps its Block ID, anything else blocks', () => {
   const p = open('example-station.xml'),
-    t = p.occupied(0).get('10:3');
+    t = occupied(p, 0).get('10:3');
   p.apply([{ i: t, attr: 'blockid', value: 'fbEast1' }]);
-  assert.equal(p.place([{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]), 2);
+  assert.equal(place(p, [{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]), 2);
   assert.ok(p.els[t].gone);
   assert.equal(p.get(p.lastAdded[0], 'blockid'), 'fbEast1');
-  assert.equal(p.place([{ tag: 'tk', attrs: { type: 'straight', x: 5, y: 3, z: 0 } }]), 0);
-  assert.equal(p.place([{ tag: 'bk', attrs: { x: -1, y: 9, z: 0 } }]), 0);
+  assert.equal(place(p, [{ tag: 'tk', attrs: { type: 'straight', x: 5, y: 3, z: 0 } }]), 0);
+  assert.equal(place(p, [{ tag: 'bk', attrs: { x: -1, y: 9, z: 0 } }]), 0);
   p.undo();
   assert.ok(!p.els[t].gone);
 });
@@ -488,19 +489,19 @@ test('moving and turning a group: four turns bring it back, blocked moves do not
     },
     n = joins();
   for (let k = 0; k < 4; k++) {
-    assert.ok(p.rotate(all, true));
+    assert.ok(rotate(p, all, true));
     assert.equal(joins(), n, 'tracks still join after turn ' + (k + 1));
   }
   assert.deepEqual(all.map(box), start);
-  assert.ok(p.rotate(all, false));
-  assert.ok(p.rotate(all, true));
+  assert.ok(rotate(p, all, false));
+  assert.ok(rotate(p, all, true));
   assert.deepEqual(all.map(box), start);
   for (let k = 0; k < 6; k++) p.undo();
   assert.equal(str(p), b);
   const sw = at(p, 'sw1');
-  assert.ok(!p.move([sw], 1, 0));
-  assert.ok(!p.move([sw], 0, -9));
-  assert.ok(p.move([sw], 0, 5));
+  assert.ok(!move(p, [sw], 1, 0));
+  assert.ok(!move(p, [sw], 0, -9));
+  assert.ok(move(p, [sw], 0, 5));
   assert.equal(p.get(sw, 'y'), '8');
 });
 test('mentions and renaming', () => {
@@ -518,18 +519,18 @@ test('mentions and renaming', () => {
 test('moves stop at column 0, row 0, hidden elements do not hold them back, and blockers are named', () => {
   const p = open('example-station.xml'),
     all = p.live().map((e) => e.i);
-  assert.deepEqual(p.withinPlan(all, -9, -9), { dx: -1, dy: -1 });
-  assert.ok(p.move(all, -1, -1));
-  assert.deepEqual(p.withinPlan(all, -1, 3), { dx: 0, dy: 3 });
-  assert.equal(p.landing('tk', { type: 'straight', x: -1, y: 0 }, new Map()).outside, true);
+  assert.deepEqual(withinPlan(p, all, -9, -9), { dx: -1, dy: -1 });
+  assert.ok(move(p, all, -1, -1));
+  assert.deepEqual(withinPlan(p, all, -1, 3), { dx: 0, dy: 3 });
+  assert.equal(landing(p, 'tk', { type: 'straight', x: -1, y: 0 }, new Map()).outside, true);
   const q = xml(
     '<plan><fblist><fb id="h" show="false"/><fb id="a" x="5" y="5"/><fb id="b" x="4" y="5"/></fblist></plan>',
   );
-  assert.deepEqual(q.withinPlan([0, 1], -3, 0), { dx: -3, dy: 0 });
-  assert.ok(q.move([0, 1], -3, 0));
+  assert.deepEqual(withinPlan(q, [0, 1], -3, 0), { dx: -3, dy: 0 });
+  assert.ok(move(q, [0, 1], -3, 0));
   assert.equal(q.box(0).x, 0);
   assert.equal(q.box(1).x, 2);
-  assert.deepEqual(q.obstacles(q.moved([1], 2, 0)), { outside: false, blockers: [2] });
+  assert.deepEqual(obstacles(q, moved(q, [1], 2, 0)), { outside: false, blockers: [2] });
 });
 test('tile colours: three numbers, black means none, clearing and undo', () => {
   const p = open('example-station.xml'),
@@ -546,9 +547,9 @@ test('tile colours: three numbers, black means none, clearing and undo', () => {
   assert.equal(str(p), b);
   p.apply(p.colourChanges([0], '#000000'));
   assert.equal(p.colour(0), '#010101');
-  const t = p.occupied(0).get('10:3');
+  const t = occupied(p, 0).get('10:3');
   p.apply(p.colourChanges([t], '#ffe066'));
-  p.place([{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]);
+  place(p, [{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]);
   assert.equal(p.colour(p.lastAdded[0]), '#ffe066');
 });
 test('search: fields, exact addresses, order, every attribute', () => {
@@ -581,7 +582,7 @@ const palette = PALETTE.flatMap(([, items]) => items);
 test('every piece in the palette can be placed, saved and opened again', () => {
   const p = xml('<plan></plan>');
   palette.forEach(([name, tag, attrs], n) =>
-    assert.ok(p.place([{ tag, attrs: { ...attrs, x: (n % 8) * 14, y: Math.floor(n / 8) * 10, z: 0 } }]), name),
+    assert.ok(place(p, [{ tag, attrs: { ...attrs, x: (n % 8) * 14, y: Math.floor(n / 8) * 10, z: 0 } }]), name),
   );
   const again = new Plan(p.serialize()),
     look = (q) =>
@@ -659,7 +660,7 @@ test('levels: an element on a new level is saved with it, and the level is then 
   const p = xml('<plan></plan>'),
     z = addLevel(p, 'Upper');
   assert.equal(z, 1);
-  p.place([{ tag: 'tk', attrs: { type: 'straight', x: 2, y: 2, z } }]);
+  place(p, [{ tag: 'tk', attrs: { type: 'straight', x: 2, y: 2, z } }]);
   assert.equal(removeLevel(p, z), false);
   const again = new Plan(p.serialize());
   assert.deepEqual(levelList(again), [

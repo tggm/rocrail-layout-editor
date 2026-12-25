@@ -10,6 +10,7 @@ import { references, mentions, blockIdUsers, renameChanges, idProblem } from './
 import { lightUp } from './core/light-up.js';
 import { check } from './core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
+import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -1181,7 +1182,7 @@ function buildItems() {
 }
 function moveBy() {
   const k = T * view.k;
-  return plan.withinPlan([...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k));
+  return withinPlan(plan, [...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k));
 }
 function paintGhost() {
   const g = $('ghost');
@@ -1190,7 +1191,7 @@ function paintGhost() {
   if (drag?.move) {
     const { dx, dy } = moveBy(),
       els = [...sel],
-      { blockers } = plan.obstacles(plan.moved(els, dx, dy));
+      { blockers } = obstacles(plan, moved(plan, els, dx, dy));
     g.setAttribute('class', blockers.length ? 'bad' : '');
     $('grid').style.display = '';
     markBlockers(blockers);
@@ -1199,7 +1200,7 @@ function paintGhost() {
     g.append(m);
     return;
   }
-  const map = plan.occupied(level);
+  const map = occupied(plan, level);
   g.setAttribute('class', '');
   for (const { tag, attrs } of buildItems()) {
     const get = (a) => attrs[a],
@@ -1214,13 +1215,13 @@ function paintGhost() {
       );
     n.append(svg('rect', { class: 'hit', x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
     n.classList.add('on');
-    if (!plan.landing(tag, attrs, map).ok) n.classList.add('bad');
+    if (!landing(plan, tag, attrs, map).ok) n.classList.add('bad');
     g.append(n);
   }
 }
 function build(items) {
   if (!items.length) return;
-  const n = plan.place(items);
+  const n = place(plan, items);
   if (!n) {
     say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr('place.edge') : tr('place.noRoom'), true);
     paintGhost();
@@ -1249,23 +1250,23 @@ const nameList = (els) =>
   });
 function moveSelection(wx, wy) {
   const els = [...sel],
-    { dx, dy } = plan.withinPlan(els, wx, wy);
+    { dx, dy } = withinPlan(plan, els, wx, wy);
   if (!dx && !dy) {
     say(tr('place.edge'), true);
     return;
   }
-  if (plan.move(els, dx, dy)) refresh();
-  else say(nameList(plan.obstacles(plan.moved(els, dx, dy)).blockers), true);
+  if (move(plan, els, dx, dy)) refresh();
+  else say(nameList(obstacles(plan, moved(plan, els, dx, dy)).blockers), true);
 }
 function turn(clockwise) {
   if (!sel.size) return;
-  if (plan.rotate([...sel], clockwise)) refresh();
+  if (rotate(plan, [...sel], clockwise)) refresh();
   else say(tr('rotate.noRoom'), true);
 }
 function addSpace(dx, dy) {
   const els = visible();
   if (els.length) {
-    plan.move(els, dx, dy);
+    move(plan, els, dx, dy);
     refresh();
     say(tr(dx ? 'space.columns' : 'space.rows', { n: dx || dy }));
   }

@@ -4,6 +4,7 @@
 import { I18n } from '../lang/i18n.js';
 import { int, footprint } from './shapes.js';
 import { references } from './rename.js';
+import { obstacles } from './placing.js';
 
 const { tr, has } = I18n;
 // The names and help texts are in lang/: field.addr, field.addr.help, option.ori.west.
@@ -124,7 +125,7 @@ export function plannedChanges(plan, els, form) {
             used.add(`${plan.level(q.i)}:${q.x + (n % q.w)}:${q.y + Math.floor(n / q.w)}`);
             total++;
           }
-      if (turned.length && (plan.obstacles(t).blockers.length || used.size < total))
+      if (turned.length && (obstacles(plan, t).blockers.length || used.size < total))
         errors[attr] = tr('error.noRoomToFace');
       else turned.forEach((i) => changes.push({ i, attr, value: v }));
       continue;

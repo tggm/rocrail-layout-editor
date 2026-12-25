@@ -2759,133 +2759,6 @@ dialog .x {
       this.counters[tag] = n;
       return p + n;
     }
-    // ---------- building ----------
-    // Cells in use on a level: "x:y" -> element. Texts and hidden elements do not count.
-    occupied(z, except = /* @__PURE__ */ new Set()) {
-      const map = /* @__PURE__ */ new Map();
-      for (const { i, tag } of this.live()) {
-        if (except.has(i) || tag === "tx" || this.hidden(i) || this.level(i) !== z) continue;
-        const b = this.box(i);
-        for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) map.set(`${x}:${y}`, i);
-      }
-      return map;
-    }
-    // What happens when a new element lands on x, y. Plain track gives way; anything else is in the way.
-    landing(tag, attrs, map) {
-      const f = footprint(
-        shape(tag, (a) => attrs[a]),
-        attrs.ori
-      ), replaced = /* @__PURE__ */ new Set();
-      if (attrs.x < 0 || attrs.y < 0) return { ok: false, outside: true, replaced: [] };
-      if (tag !== "tx")
-        for (let x = attrs.x; x < attrs.x + f.w; x++)
-          for (let y = attrs.y; y < attrs.y + f.h; y++) {
-            const i = map.get(`${x}:${y}`);
-            if (i === void 0) continue;
-            if (this.els[i]?.tag !== "tk") return { ok: false, replaced: [] };
-            replaced.add(i);
-          }
-      return { ok: true, replaced: [...replaced] };
-    }
-    // items: [{ tag, attrs }] with x, y and z set. Skips the ones that do not fit. The Block ID and Route IDs of replaced track are kept.
-    place(items) {
-      const add = [], remove = /* @__PURE__ */ new Set(), map = this.occupied(int(items[0]?.attrs.z));
-      for (const { tag, attrs } of items) {
-        const l = this.landing(tag, attrs, map);
-        if (!l.ok) continue;
-        const heir = ["tk", "sw", "fb", "sg"].includes(tag), block = l.replaced.map((i) => this.get(i, "blockid")).find(Boolean), routes = [
-          ...new Set(
-            l.replaced.flatMap((i) => (this.get(i, "routeids") || "").split(",")).map((r) => r.trim()).filter(Boolean)
-          )
-        ].join(","), keep = { ...heir && block ? { blockid: block } : {}, ...heir && routes ? { routeids: routes } : {} }, tinted = l.replaced.find((i) => this.colour(i));
-        if (tinted !== void 0)
-          BG.forEach((a) => {
-            keep[a] = this.get(tinted, a) || "0";
-          });
-        l.replaced.forEach((i) => remove.add(i));
-        add.push({ tag, attrs: { ...attrs, ...keep } });
-        if (tag !== "tx") {
-          const f = footprint(
-            shape(tag, (a) => attrs[a]),
-            attrs.ori
-          );
-          for (let x = attrs.x; x < attrs.x + f.w; x++)
-            for (let y = attrs.y; y < attrs.y + f.h; y++) map.set(`${x}:${y}`, -1);
-        }
-      }
-      return add.length ? this.transact({ add, remove: [...remove] }) : 0;
-    }
-    _bounds(els) {
-      const b = els.map((i) => this.box(i));
-      const x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y));
-      return { x, y, w: Math.max(...b.map((q) => q.x + q.w)) - x, h: Math.max(...b.map((q) => q.y + q.h)) - y };
-    }
-    // targets: [{ i, x, y, w, h }]. Says what stops them: the edge of the plan (column 0, row 0), or other elements.
-    obstacles(targets2) {
-      const ids2 = new Set(targets2.map((t) => t.i)), maps = /* @__PURE__ */ new Map(), blockers = /* @__PURE__ */ new Set();
-      let outside = false;
-      for (const t of targets2) {
-        if (t.x < 0 || t.y < 0) outside = true;
-        if (this.els[t.i].tag === "tx" || this.hidden(t.i)) continue;
-        const z = this.level(t.i);
-        if (!maps.has(z)) maps.set(z, this.occupied(z, ids2));
-        const map = maps.get(z);
-        for (let x = t.x; x < t.x + t.w; x++)
-          for (let y = t.y; y < t.y + t.h; y++) if (map.has(`${x}:${y}`)) blockers.add(map.get(`${x}:${y}`));
-      }
-      return { outside, blockers: [...blockers] };
-    }
-    fits(targets2) {
-      const o = this.obstacles(targets2);
-      return !o.outside && !o.blockers.length;
-    }
-    // Hidden elements often sit at 0,0. They follow the move but never hold it back.
-    moved(els, dx, dy) {
-      return els.map((i) => {
-        const b = this.box(i), h = this.hidden(i);
-        return { i, x: h ? Math.max(0, b.x + dx) : b.x + dx, y: h ? Math.max(0, b.y + dy) : b.y + dy, w: b.w, h: b.h };
-      });
-    }
-    // Cuts a move short at the edge of the plan.
-    withinPlan(els, dx, dy) {
-      const s = els.filter((i) => !this.hidden(i));
-      if (!s.length) return { dx, dy };
-      const g = this._bounds(s);
-      return { dx: Math.max(dx, -g.x), dy: Math.max(dy, -g.y) };
-    }
-    move(els, dx, dy) {
-      const t = this.moved(els, dx, dy);
-      if (!this.fits(t)) return false;
-      this.apply(
-        t.flatMap(({ i, x, y }) => [
-          { i, attr: "x", value: String(x) },
-          { i, attr: "y", value: String(y) }
-        ])
-      );
-      return true;
-    }
-    // Turns the selection as one piece, around its top left corner.
-    rotate(els, clockwise = true) {
-      const g = this._bounds(els), t = els.map((i) => {
-        const b = this.box(i), rx = b.x - g.x, ry = b.y - g.y;
-        return {
-          i,
-          w: b.h,
-          h: b.w,
-          x: g.x + (clockwise ? g.h - ry - b.h : ry),
-          y: g.y + (clockwise ? rx : g.w - rx - b.w)
-        };
-      });
-      if (!this.fits(t)) return false;
-      this.apply(
-        t.flatMap(({ i, x, y }) => [
-          { i, attr: "x", value: String(x) },
-          { i, attr: "y", value: String(y) },
-          { i, attr: "ori", value: (clockwise ? CLOCKWISE : ANTICLOCKWISE)[this.ori(i)] }
-        ])
-      );
-      return true;
-    }
     // Routes only leave the plan. The route itself stays in the file.
     remove(els) {
       const st = els.filter((i) => this.els[i].tag === "st");
@@ -3022,6 +2895,127 @@ dialog .x {
     return plan2.live().some((e) => e.i !== i && e.tag === plan2.els[i].tag && plan2.id(e.i) === name) ? tr2("id.taken") : "";
   }
 
+  // src/core/placing.js
+  function occupied(plan2, z, except = /* @__PURE__ */ new Set()) {
+    const map = /* @__PURE__ */ new Map();
+    for (const { i, tag } of plan2.live()) {
+      if (except.has(i) || tag === "tx" || plan2.hidden(i) || plan2.level(i) !== z) continue;
+      const b = plan2.box(i);
+      for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.h; y++) map.set(`${x}:${y}`, i);
+    }
+    return map;
+  }
+  function landing(plan2, tag, attrs, map) {
+    const f = footprint(
+      shape(tag, (a) => attrs[a]),
+      attrs.ori
+    ), replaced = /* @__PURE__ */ new Set();
+    if (attrs.x < 0 || attrs.y < 0) return { ok: false, outside: true, replaced: [] };
+    if (tag !== "tx")
+      for (let x = attrs.x; x < attrs.x + f.w; x++)
+        for (let y = attrs.y; y < attrs.y + f.h; y++) {
+          const i = map.get(`${x}:${y}`);
+          if (i === void 0) continue;
+          if (plan2.els[i]?.tag !== "tk") return { ok: false, replaced: [] };
+          replaced.add(i);
+        }
+    return { ok: true, replaced: [...replaced] };
+  }
+  function place(plan2, items) {
+    const add = [], remove = /* @__PURE__ */ new Set(), map = occupied(plan2, int(items[0]?.attrs.z));
+    for (const { tag, attrs } of items) {
+      const l = landing(plan2, tag, attrs, map);
+      if (!l.ok) continue;
+      const heir = ["tk", "sw", "fb", "sg"].includes(tag), block = l.replaced.map((i) => plan2.get(i, "blockid")).find(Boolean), routes = [
+        ...new Set(
+          l.replaced.flatMap((i) => (plan2.get(i, "routeids") || "").split(",")).map((r) => r.trim()).filter(Boolean)
+        )
+      ].join(","), keep = { ...heir && block ? { blockid: block } : {}, ...heir && routes ? { routeids: routes } : {} }, tinted = l.replaced.find((i) => plan2.colour(i));
+      if (tinted !== void 0)
+        BG.forEach((a) => {
+          keep[a] = plan2.get(tinted, a) || "0";
+        });
+      l.replaced.forEach((i) => remove.add(i));
+      add.push({ tag, attrs: { ...attrs, ...keep } });
+      if (tag !== "tx") {
+        const f = footprint(
+          shape(tag, (a) => attrs[a]),
+          attrs.ori
+        );
+        for (let x = attrs.x; x < attrs.x + f.w; x++)
+          for (let y = attrs.y; y < attrs.y + f.h; y++) map.set(`${x}:${y}`, -1);
+      }
+    }
+    return add.length ? plan2.transact({ add, remove: [...remove] }) : 0;
+  }
+  function bounds(plan2, els) {
+    const b = els.map((i) => plan2.box(i));
+    const x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y));
+    return { x, y, w: Math.max(...b.map((q) => q.x + q.w)) - x, h: Math.max(...b.map((q) => q.y + q.h)) - y };
+  }
+  function obstacles(plan2, targets2) {
+    const ids2 = new Set(targets2.map((t) => t.i)), maps = /* @__PURE__ */ new Map(), blockers = /* @__PURE__ */ new Set();
+    let outside = false;
+    for (const t of targets2) {
+      if (t.x < 0 || t.y < 0) outside = true;
+      if (plan2.els[t.i].tag === "tx" || plan2.hidden(t.i)) continue;
+      const z = plan2.level(t.i);
+      if (!maps.has(z)) maps.set(z, occupied(plan2, z, ids2));
+      const map = maps.get(z);
+      for (let x = t.x; x < t.x + t.w; x++)
+        for (let y = t.y; y < t.y + t.h; y++) if (map.has(`${x}:${y}`)) blockers.add(map.get(`${x}:${y}`));
+    }
+    return { outside, blockers: [...blockers] };
+  }
+  function fits(plan2, targets2) {
+    const o = obstacles(plan2, targets2);
+    return !o.outside && !o.blockers.length;
+  }
+  function moved(plan2, els, dx, dy) {
+    return els.map((i) => {
+      const b = plan2.box(i), h = plan2.hidden(i);
+      return { i, x: h ? Math.max(0, b.x + dx) : b.x + dx, y: h ? Math.max(0, b.y + dy) : b.y + dy, w: b.w, h: b.h };
+    });
+  }
+  function withinPlan(plan2, els, dx, dy) {
+    const s = els.filter((i) => !plan2.hidden(i));
+    if (!s.length) return { dx, dy };
+    const g = bounds(plan2, s);
+    return { dx: Math.max(dx, -g.x), dy: Math.max(dy, -g.y) };
+  }
+  function move(plan2, els, dx, dy) {
+    const t = moved(plan2, els, dx, dy);
+    if (!fits(plan2, t)) return false;
+    plan2.apply(
+      t.flatMap(({ i, x, y }) => [
+        { i, attr: "x", value: String(x) },
+        { i, attr: "y", value: String(y) }
+      ])
+    );
+    return true;
+  }
+  function rotate(plan2, els, clockwise = true) {
+    const g = bounds(plan2, els), t = els.map((i) => {
+      const b = plan2.box(i), rx = b.x - g.x, ry = b.y - g.y;
+      return {
+        i,
+        w: b.h,
+        h: b.w,
+        x: g.x + (clockwise ? g.h - ry - b.h : ry),
+        y: g.y + (clockwise ? rx : g.w - rx - b.w)
+      };
+    });
+    if (!fits(plan2, t)) return false;
+    plan2.apply(
+      t.flatMap(({ i, x, y }) => [
+        { i, attr: "x", value: String(x) },
+        { i, attr: "y", value: String(y) },
+        { i, attr: "ori", value: (clockwise ? CLOCKWISE : ANTICLOCKWISE)[plan2.ori(i)] }
+      ])
+    );
+    return true;
+  }
+
   // src/core/fields.js
   var { tr: tr3, has } = I18n;
   var FIELDS = {
@@ -3121,7 +3115,7 @@ dialog .x {
               used.add(`${plan2.level(q.i)}:${q.x + n % q.w}:${q.y + Math.floor(n / q.w)}`);
               total++;
             }
-        if (turned.length && (plan2.obstacles(t).blockers.length || used.size < total))
+        if (turned.length && (obstacles(plan2, t).blockers.length || used.size < total))
           errors[attr] = tr3("error.noRoomToFace");
         else turned.forEach((i) => changes.push({ i, attr, value: v }));
         continue;
@@ -3924,7 +3918,7 @@ ${tr6("plan.hidden")}` : ""}`
     drawEdge();
   }
   function drawEdge() {
-    const b = bounds(visible()), far = 1e5, n = (v) => Math.max(40, Math.ceil(v / T) + 20), cols = n(b ? b.x + b.w : 0), rows = n(b ? b.y + b.h : 0), s = $("sheet");
+    const b = bounds2(visible()), far = 1e5, n = (v) => Math.max(40, Math.ceil(v / T) + 20), cols = n(b ? b.x + b.w : 0), rows = n(b ? b.y + b.h : 0), s = $("sheet");
     s.replaceChildren(
       svg("path", { class: "off", d: `M${-far} ${-far}H${far}V0H0V${far}H${-far}Z` }),
       svg("path", { class: "edge", d: `M0 ${far}V0H${far}` })
@@ -3991,7 +3985,7 @@ ${tr6("plan.hidden")}` : ""}`
     paintSelection();
   }
   var size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
-  function bounds(els) {
+  function bounds2(els) {
     let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
     for (const i of els) {
       const q = plan.box(i);
@@ -4007,7 +4001,7 @@ ${tr6("plan.hidden")}` : ""}`
     return p.hidden ? 0 : p.offsetTop + p.offsetHeight;
   };
   function fit(els = visible(), max = 2) {
-    const b = bounds(els), { w, h } = size();
+    const b = bounds2(els), { w, h } = size();
     if (!b) {
       view = { x: MARGIN, y: MARGIN, k: 1 };
       paintView();
@@ -4415,10 +4409,10 @@ ${tr6("plan.hidden")}` : ""}`
     if (plan) refresh();
   }
   async function loadSymbols(list) {
-    const found = [...list].filter((f) => SYMBOL.test(f.name) && f.size < 2e5), place = (f) => f.webkitRelativePath || f.name, state = (f) => /-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1, map = /* @__PURE__ */ new Map();
+    const found = [...list].filter((f) => SYMBOL.test(f.name) && f.size < 2e5), place2 = (f) => f.webkitRelativePath || f.name, state = (f) => /-off\./i.test(f.name) ? 0 : /-on\./i.test(f.name) ? 2 : 1, map = /* @__PURE__ */ new Map();
     let bad = 0;
     found.sort(
-      (a, b) => state(a) - state(b) || /dynthemes/i.test(place(a)) - /dynthemes/i.test(place(b)) || place(a).localeCompare(place(b))
+      (a, b) => state(a) - state(b) || /dynthemes/i.test(place2(a)) - /dynthemes/i.test(place2(b)) || place2(a).localeCompare(place2(b))
     );
     for (const f of found) {
       const name = f.name.replace(/(-off|-on)?\.svg$/i, ""), key = /signalaspect/i.test(name) ? name : name.toLowerCase();
@@ -4479,14 +4473,14 @@ ${tr6("plan.hidden")}` : ""}`
   }
   function moveBy() {
     const k = T * view.k;
-    return plan.withinPlan([...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k));
+    return withinPlan(plan, [...sel], Math.round((drag.x1 - drag.x0) / k), Math.round((drag.y1 - drag.y0) / k));
   }
   function paintGhost() {
     const g = $("ghost");
     g.replaceChildren();
     layer.classList.toggle("moving", !!drag?.move);
     if (drag?.move) {
-      const { dx, dy } = moveBy(), els = [...sel], { blockers } = plan.obstacles(plan.moved(els, dx, dy));
+      const { dx, dy } = moveBy(), els = [...sel], { blockers } = obstacles(plan, moved(plan, els, dx, dy));
       g.setAttribute("class", blockers.length ? "bad" : "");
       $("grid").style.display = "";
       markBlockers(blockers);
@@ -4495,7 +4489,7 @@ ${tr6("plan.hidden")}` : ""}`
       g.append(m);
       return;
     }
-    const map = plan.occupied(level);
+    const map = occupied(plan, level);
     g.setAttribute("class", "");
     for (const { tag, attrs } of buildItems()) {
       const get = (a) => attrs[a], o = attrs.ori || "west", f = footprint(shape(tag, get), o), n = drawSymbol(
@@ -4507,13 +4501,13 @@ ${tr6("plan.hidden")}` : ""}`
       );
       n.append(svg("rect", { class: "hit", x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
       n.classList.add("on");
-      if (!plan.landing(tag, attrs, map).ok) n.classList.add("bad");
+      if (!landing(plan, tag, attrs, map).ok) n.classList.add("bad");
       g.append(n);
     }
   }
   function build(items) {
     if (!items.length) return;
-    const n = plan.place(items);
+    const n = place(plan, items);
     if (!n) {
       say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr6("place.edge") : tr6("place.noRoom"), true);
       paintGhost();
@@ -4537,23 +4531,23 @@ ${tr6("plan.hidden")}` : ""}`
     ids: els.slice(0, 3).map((i) => plan.id(i)).join(", ")
   });
   function moveSelection(wx, wy) {
-    const els = [...sel], { dx, dy } = plan.withinPlan(els, wx, wy);
+    const els = [...sel], { dx, dy } = withinPlan(plan, els, wx, wy);
     if (!dx && !dy) {
       say(tr6("place.edge"), true);
       return;
     }
-    if (plan.move(els, dx, dy)) refresh();
-    else say(nameList(plan.obstacles(plan.moved(els, dx, dy)).blockers), true);
+    if (move(plan, els, dx, dy)) refresh();
+    else say(nameList(obstacles(plan, moved(plan, els, dx, dy)).blockers), true);
   }
   function turn(clockwise) {
     if (!sel.size) return;
-    if (plan.rotate([...sel], clockwise)) refresh();
+    if (rotate(plan, [...sel], clockwise)) refresh();
     else say(tr6("rotate.noRoom"), true);
   }
   function addSpace(dx, dy) {
     const els = visible();
     if (els.length) {
-      plan.move(els, dx, dy);
+      move(plan, els, dx, dy);
       refresh();
       say(tr6(dx ? "space.columns" : "space.rows", { n: dx || dy }));
     }
@@ -4838,10 +4832,10 @@ ${tr6("plan.hidden")}` : ""}`
     say(tr6("props.changed", { n }));
   });
   document.querySelectorAll(".has-tip").forEach((t) => {
-    const tip = t.querySelector(".tip"), place = () => {
+    const tip = t.querySelector(".tip"), place2 = () => {
       tip.style.left = `${Math.min(0, $("stage").getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`;
     };
-    for (const e of ["pointerenter", "focusin"]) t.addEventListener(e, place);
+    for (const e of ["pointerenter", "focusin"]) t.addEventListener(e, place2);
     for (const e of ["pointerleave", "focusout"]) t.addEventListener(e, () => t.classList.remove("quiet"));
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && t.matches(":hover, :focus-within")) t.classList.add("quiet");
@@ -4962,7 +4956,7 @@ ${tr6("plan.hidden")}` : ""}`
     const z = plan.level(els[0]);
     if (z !== level && !els.some((i) => plan.level(i) === level)) setLevel(z);
     select(els.filter((i) => plan.level(i) === level));
-    const b = bounds(sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
+    const b = bounds2(sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
     if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70)
       fit([...sel], view.k > 1 ? view.k : 1);
     canvas.focus({ preventScroll: true });
