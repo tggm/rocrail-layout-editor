@@ -1,7 +1,8 @@
 // Writes a plan with every element type in its four orientations, to check the drawings by eye.
 // Run with: node test/make-all-types.js all-types.xml
-const fs = require('fs'),
-  L = {};
+import fs from 'node:fs';
+
+const L = {};
 let n = 0,
   y = 1;
 const put = (tag, x, yy, a) => {

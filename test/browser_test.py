@@ -1,5 +1,5 @@
 # Drives the built page in Chrome. Run with: python test/browser_test.py [folder for screenshots]
-import json, os, pathlib, re, sys, traceback
+import json, os, pathlib, re, subprocess, sys, traceback
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
@@ -15,6 +15,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe, args=['--no-sandbox']) if exe else p.chromium.launch(channel='chrome'); page = b.new_page(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
     errors = []; page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     page.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri())
+    # one classic script, with the licence and the credit for the symbols
+    scripts = page.evaluate('[...document.scripts].map(s => [s.hasAttribute("type") || s.hasAttribute("src"), s.textContent])'); assert len(scripts) == 1 and not scripts[0][0] and all(t in scripts[0][1] for t in ('Rob Versluis', 'GPL-2.0-or-later', 'Copyright (C) 2026 Tiago Matias and contributors', 'GPL-3.0-or-later'))
     shot = lambda n: SHOTS and page.screenshot(path=os.path.join(SHOTS, n + '.png')); text = lambda s: page.inner_text(s)
     def save():
         with page.expect_download() as d: page.click('#download')
@@ -173,7 +175,7 @@ with sync_playwright() as p:
     # a background from an older version that is no longer offered falls back to grey
     u.evaluate("localStorage.setItem('layout-editor-bg', '#123456')"); u.reload(); assert u.get_attribute('#light-up', 'aria-pressed') == 'true' and u.get_attribute('#swatches button[aria-label=Grey]', 'aria-pressed') == 'true'; u.close()
     # languages. Until German is complete there is no switch. A stand-in for German marks every text, so that a text outside lang/ shows up
-    html = open(os.path.join(ROOT, 'dist', 'layout-editor.html'), encoding='utf-8').read(); line = re.search(r'const TEXTS = (.*);\n', html); texts = json.loads(line.group(1)); full = lambda v: v != '' if isinstance(v, str) else bool(v['one'] and v['other']); ready = all(full(v) for v in texts['de'].values())
+    texts = {l: json.loads(pathlib.Path(ROOT, 'src', 'lang', l + '.json').read_text(encoding='utf-8')) for l in ('en', 'de')}; full = lambda v: v != '' if isinstance(v, str) else bool(v['one'] and v['other']); ready = all(full(v) for v in texts['de'].values())
     v = b.new_page(); v.goto(pathlib.Path(ROOT, 'dist/layout-editor.html').as_uri()); assert v.is_visible('#language') == ready; v.close()
     # the real German at 1280 px: the top bar stays on one row, and no word in the palette breaks without a hyphen.
     # Measured in Arial, because the fonts of Linux are much wider, and on Windows also in its own font
@@ -187,7 +189,9 @@ with sync_playwright() as p:
             for (const m of n.data.matchAll(/[^\\s\\u00ad-]+/g)) { const top = at => { const r = document.createRange(); r.setStart(n, at); r.setEnd(n, at + 1); return Math.round([...r.getClientRects()].pop()?.top ?? 0); }; if (top(m.index) !== top(m.index + m[0].length - 1)) out.push(n.data); } }
           return out; }'''); assert not broken, broken; ctx.close()
     mark = lambda s: '⟦' + s + 'ä' * round(len(s) * .3) + '⟧'; texts['de'] = {k: mark(s) if isinstance(s, str) else {f: mark(x) for f, x in s.items()} for k, s in texts['en'].items()}
-    trial = os.path.join(own, 'trial.html'); open(trial, 'w', encoding='utf-8').write(html[:line.start(1)] + json.dumps(texts).replace('<', '\\u003c') + html[line.end(1):])
+    trial = os.path.join(own, 'trial.html'); lang = os.path.join(own, 'lang'); os.mkdir(lang)
+    for l in texts: pathlib.Path(lang, l + '.json').write_text(json.dumps(texts[l]), encoding='utf-8')
+    subprocess.run(['node', os.path.join(ROOT, 'build.js'), '--lang', lang, '--out', trial], check=True)
     # Texts without a mark: what is visible outside the drawing, except names, numbers, IDs and the change log
     UNMARKED = '''() => { const out = [], all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let open = 0;
       const names = /^([A-Z]|EN|DE|GNU GPL|ETH \\/ ERC20|0x\\w+|[-+−×✕0-9 %.,:#()]*|.*\\.xml)$/;

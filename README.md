@@ -67,13 +67,16 @@ See what changed in each version in the [change log](CHANGELOG.md).
 
 ## 🔧 Build and run
 
-You need [Node](https://nodejs.org) 20 or later. There are no packages to install. Run these in the folder that has `build.js`.
+You need [Node](https://nodejs.org) 22.13 or later. Run these in the folder that has `build.js`. The first one is needed only once.
 
 ```
+npm ci
 node build.js
 ```
 
-This writes `dist/layout-editor.html`. Open that file in a browser: there is no server to start.
+`npm ci` gets the packages for building and testing. The page itself needs none of them and has none of them in it.
+
+`node build.js` writes `dist/layout-editor.html`. Open that file in a browser: there is no server to start.
 
 | System | Open the page |
 |---|---|
@@ -93,7 +96,7 @@ node --watch-path=src build.js
 node --test test/core.test.js
 ```
 
-This tests the plan logic. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
+This tests the plan logic. `npm run check` does more: it checks the code for mistakes and its format, builds the page and runs this test. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
 
 ```
 python test/browser_test.py
@@ -107,7 +110,7 @@ To test with plans of your own, put them in a folder `docs/samples` next to the 
 
 | Path | What it has |
 |---|---|
-| `src` | `core.js` reads, checks and edits plans. `ui.js` is the interface. `lang` has every text in English and German. `example-station.xml` is the example plan |
+| `src` | `core.js` reads, checks and edits plans. `ui.js` is the interface. `palette.js` lists the pieces to build with. `lang` has every text in English and German. `example-station.xml` is the example plan |
 | `dist` | The built page |
 | `test` | Tests, and the scripts that write the example and a plan with every type |
 

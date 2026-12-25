@@ -1,13 +1,16 @@
-const test = require('node:test'),
-  assert = require('node:assert'),
-  fs = require('fs'),
-  path = require('path');
-const { Plan, UnknownElements, setSymbols, shape, commonFields, plannedChanges } = require('../src/core.js');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Plan, UnknownElements, setSymbols, shape, commonFields, plannedChanges } from '../src/core.js';
+import { I18n } from '../src/i18n.js';
+import { PALETTE } from '../src/palette.js';
+
 // Only the example is in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.
-const extra = path.join(__dirname, '../../docs/samples'),
+const extra = path.join(import.meta.dirname, '../../docs/samples'),
   plans = fs.existsSync(extra) ? fs.readdirSync(extra).filter((f) => f.endsWith('.xml')) : [];
 const files = ['example-station.xml', ...plans],
-  file = (f) => (f === files[0] ? path.join(__dirname, '../src', f) : path.join(extra, f));
+  file = (f) => (f === files[0] ? path.join(import.meta.dirname, '../src', f) : path.join(extra, f));
 const has = (f) => files.includes(f);
 const open = (f) => new Plan(new Uint8Array(fs.readFileSync(file(f))), f);
 const xml = (s) => new Plan(new TextEncoder().encode(s));
@@ -568,10 +571,7 @@ test('search: fields, exact addresses, order, every attribute', () => {
   p.transact({ remove: [0] });
   assert.equal(ids('tunnel'), '');
 });
-// The palette is in ui.js, which needs a browser. It is plain data, so it can be read from the text.
-const palette = new Function(
-  `return ${fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8').match(/const PALETTE = (\[[\s\S]*?\n  \]);/)[1]}`,
-)().flatMap(([, items]) => items);
+const palette = PALETTE.flatMap(([, items]) => items);
 test('every piece in the palette can be placed, saved and opened again', () => {
   const p = xml('<plan></plan>');
   palette.forEach(([name, tag, attrs], n) =>
@@ -710,10 +710,12 @@ test('light up: direct Block IDs only, both ways, and nothing changes', () => {
 });
 
 // ---------- languages ----------
-const I18n = require('../src/i18n.js'),
-  LANG = Object.fromEntries(
-    ['en', 'de'].map((l) => [l, JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lang/${l}.json`), 'utf8'))]),
-  );
+const LANG = Object.fromEntries(
+  ['en', 'de'].map((l) => [
+    l,
+    JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `../src/lang/${l}.json`), 'utf8')),
+  ]),
+);
 test('languages: the same texts, forms and placeholders. A German text may be empty while it is not translated yet', () => {
   assert.deepEqual(Object.keys(LANG.de), Object.keys(LANG.en), 'same keys in the same order');
   const forms = (v) => (typeof v === 'string' ? { text: v } : v),
@@ -732,8 +734,12 @@ test('languages: the same texts, forms and placeholders. A German text may be em
   assert.deepEqual(bad, []);
 });
 test('languages: every text that the code asks for exists, and none is left over', () => {
-  const read = (f) => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'),
-    code = read('core.js') + read('ui.js'),
+  const read = (f) => fs.readFileSync(path.join(import.meta.dirname, '../src', f), 'utf8'),
+    code = fs
+      .readdirSync(path.join(import.meta.dirname, '../src'), { recursive: true })
+      .filter((f) => f.endsWith('.js'))
+      .map(read)
+      .join('\n'),
     page = read('index.html');
   const fixed = new Set(
       [...code.matchAll(/'([a-zA-Z]+(?:\.[a-zA-Z0-9]+)*)'/g), ...page.matchAll(/data-t(?:-[a-z-]+)?="([^"]+)"/g)]
@@ -742,7 +748,7 @@ test('languages: every text that the code asks for exists, and none is left over
     ),
     built = /^(kind|road|type|facing|group|piece|legend|colour|field|option)\./;
   assert.deepEqual(
-    [...page.matchAll(/data-t(?:-[a-z-]+)?="([^"]+)"/g), ...code.matchAll(/\btr\('([^']+)'/g)]
+    [...page.matchAll(/data-t(?:-[a-z-]+)?="([^"]+)"/g), ...code.matchAll(/\btr\(\s*'([^']+)'/g)]
       .map((m) => m[1])
       .filter((k) => !(k in LANG.en)),
     [],

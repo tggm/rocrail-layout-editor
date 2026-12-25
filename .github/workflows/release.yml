@@ -1,11 +1,11 @@
-# Every push to master: builds and tests. Push a version tag only after this has passed.
+# Every push to master or structure: checks the code, builds and tests. Push a version tag only after this has passed.
 # A version tag such as v0.1.0: the same, then makes a release with the page and puts the page
 # on GitHub Pages. The website is skipped while the repository is private.
 name: Test and release
 
 on:
   push:
-    branches: [master]
+    branches: [master, structure]
     tags: ['v*']
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -28,6 +29,10 @@ jobs:
           version=$(sed -n "s/^const VERSION = '\(.*\)';$/\1/p" build.js)
           echo "build.js: v$version, tag: $GITHUB_REF_NAME"
           test "v$version" = "$GITHUB_REF_NAME"
+      - name: Lint and format
+        run: |
+          npm run lint
+          npm run format:check
       - name: Build, and check that dist was up to date
         run: |
           node build.js

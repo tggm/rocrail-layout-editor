@@ -1,6 +1,7 @@
 // Writes src/example-station.xml: two stations joined by a double junction.
-const fs = require('fs'),
-  path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+
 const out = { tk: [], sw: [], fb: [], bk: [], tx: [] };
 let n = 0;
 const at = (x, y, ori) => `x="${x}" y="${y}" z="0"${ori ? ` ori="${ori}"` : ''}`;
@@ -58,6 +59,6 @@ out.tx.push(
 );
 const list = (t) => `  <${t}list>\n${out[t].map((l) => '    ' + l).join('\n')}\n  </${t}list>\n`;
 fs.writeFileSync(
-  path.join(__dirname, '../src/example-station.xml'),
+  path.join(import.meta.dirname, '../src/example-station.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n${['tk', 'sw', 'fb', 'bk', 'tx'].map(list).join('')}</plan>\n`,
 );
