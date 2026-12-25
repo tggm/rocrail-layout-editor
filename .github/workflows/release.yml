@@ -37,7 +37,7 @@ jobs:
         run: |
           node build.js
           git diff --exit-code --stat -- dist
-      - run: node --test test/core.test.js
+      - run: npm test
       - run: pip install playwright
       - run: python test/browser_test.py
       - name: Prepare the website

@@ -93,10 +93,10 @@ node --watch-path=src build.js
 ## 🧪 Test
 
 ```
-node --test test/core.test.js
+npm test
 ```
 
-This tests the plan logic. `npm run check` does more: it checks the code for mistakes and its format, builds the page and runs this test. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
+These tests check the plan logic, the texts and the palette. `npm run check` does more: it checks the code for mistakes and its format, builds the page and runs these tests. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
 
 ```
 python test/browser_test.py
