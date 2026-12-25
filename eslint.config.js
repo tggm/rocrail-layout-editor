@@ -1,4 +1,5 @@
-const js = require('@eslint/js'), globals = require('globals');
+const js = require('@eslint/js'),
+  globals = require('globals');
 
 const readonly = (...names) => Object.fromEntries(names.map((name) => [name, 'readonly']));
 

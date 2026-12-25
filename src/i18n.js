@@ -12,8 +12,13 @@ const I18n = (() => {
     has: (key) => key in all.en,
     // The text for a key. {name} is filled in from values. A text with one and other goes by the number n.
     tr(key, values = {}) {
-      const mine = all[self.lang]?.[key], entry = filled(mine) ? mine : all.en[key]; if (entry === undefined) return key;
-      return (typeof entry === 'string' ? entry : values.n === 1 ? entry.one : entry.other).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+      const mine = all[self.lang]?.[key],
+        entry = filled(mine) ? mine : all.en[key];
+      if (entry === undefined) return key;
+      return (typeof entry === 'string' ? entry : values.n === 1 ? entry.one : entry.other).replace(
+        /\{(\w+)\}/g,
+        (m, k) => (k in values ? String(values[k]) : m),
+      );
     },
   };
   return self;
