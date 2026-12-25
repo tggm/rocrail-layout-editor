@@ -1,6 +1,6 @@
 // Writes a plan with every element type in its four orientations, to check the drawings by eye.
 // Run with: node test/make-all-types.js all-types.xml
-const fs = require('fs'), path = require('path'), L = {}; let n = 0, y = 1;
+const fs = require('fs'), L = {}; let n = 0, y = 1;
 const put = (tag, x, yy, a) => { (L[tag] ||= []).push(`    <${tag} id="${a.id || tag + ++n}" x="${x}" y="${yy}" z="0"${Object.entries(a).filter(([k]) => k !== 'id').map(([k, v]) => ` ${k}="${v}"`).join('')}/>`); };
 const O = ['west', 'north', 'east', 'south']; let col = 1;
 const row = (label, tag, a, size = 1) => { put('tx', col, y, { text: label, cx: 4, cy: 1 }); O.forEach((ori, i) => put(tag, col + 5 + i * (size + 1), y, { ...a, ori })); y += size + 1; };

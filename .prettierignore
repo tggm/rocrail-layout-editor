@@ -1,0 +1,9 @@
+# Only JavaScript and CSS are formatted.
+*
+!*/
+!*.js
+!*.css
+
+dist/
+node_modules/
+screenshots/
