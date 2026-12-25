@@ -1,0 +1,5 @@
+# Commits that only change the layout of the code. GitHub skips them in blame. For git blame on your PC:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format JavaScript and CSS with Prettier
+dab11c4024c4417dee8942553625c51616bef21b
