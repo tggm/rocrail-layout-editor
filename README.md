@@ -96,23 +96,26 @@ node --watch-path=src build.js
 npm test
 ```
 
-These tests check the plan logic, the texts and the palette. `npm run check` does more: it checks the code for mistakes and its format, builds the page and runs these tests. A second test drives the built page in Chrome. It needs Python, and `pip install playwright` once.
+These tests check the plan logic, the texts and the palette. A second test drives the built page in Chrome, so build first. It needs Chrome, Python 3.10 or later, and `pip install playwright` once. It uses the clipboard.
 
 ```
 python test/browser/run.py
 ```
 
-Add names to run only some of its files, for example `levels find`. Add `--screenshots FOLDER` to keep pictures of the steps. This test uses the clipboard.
+Add `--screenshots FOLDER` to keep pictures of the steps.
 
-To test with plans of your own, put them in a folder `docs/samples` next to the folder of this repository. The tests work without them. `node test/make-all-types.js FILE` writes a plan with every element type.
+To test with plans of your own, put them in a folder `docs/samples` next to the folder of this repository. The tests work without them.
+
+To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). It has the other commands, where to add something, and the rules.
 
 ## 📁 Files
 
 | Path | What it has |
 |---|---|
-| `src` | `main.js` starts the page, `state.js` holds the open plan and the selection, and `files.js` opens and downloads plans. The folder `core` reads, checks and edits plans, `symbols` draws the elements, `components` has the parts of the page, `dialogs` the windows, `views` the plan area with mouse and keyboard, `styles` the CSS of each part, and `lang` every text in English and German. `example-station.xml` is the example plan |
+| `src` | The code, the styles, the texts and the example plan. See [the table of its folders](CONTRIBUTING.md#folders) |
 | `dist` | The built page |
-| `test` | Tests, and the scripts that write the example and a plan with every type |
+| `test` | The tests, and the scripts that write the example and a plan with every type |
+| `build.js` | Joins everything in `src` into the page. It has the version number |
 
 ## 📄 Licence
 
