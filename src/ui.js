@@ -12,7 +12,7 @@ import { check } from './core/checks.js';
 import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
 import { occupied, landing, place, obstacles, moved, withinPlan, move, rotate } from './core/placing.js';
 import { search } from './core/find.js';
-import { state } from './state.js';
+import { state, dropDeleted, onChange, refresh, onLanguage, languageChanged } from './state.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -239,14 +239,7 @@ function setLanguage(lang) {
   } catch (_) {
     /* not available */
   }
-  $('toast').hidden = true;
-  $('colours').hidden = true;
-  closeMenu();
-  applyTexts();
-  setTool(null);
-  drawPalette();
-  useSymbols(files);
-  if (!state.plan) renderFile();
+  languageChanged();
 }
 document.querySelectorAll('#language button').forEach((b) => {
   b.onclick = () => setLanguage(b.dataset.lang);
@@ -615,7 +608,7 @@ function litText(ids, lit, owners) {
 const byKind = (els) => KINDS.map((k) => [k, els.filter((i) => state.plan.kind(i) === k)]).filter(([, e]) => e.length);
 function select(els) {
   state.sel = new Set(els);
-  $('colours').hidden = true;
+  hideColours();
   paintSelection();
 }
 
@@ -688,7 +681,7 @@ let drag = null,
   hover = null;
 canvas.addEventListener('pointerdown', (e) => {
   closeMenu();
-  $('colours').hidden = true;
+  hideColours();
   if (!state.plan || e.button === 2) return;
   hover = null;
   if (e.button === 1) e.preventDefault();
@@ -1893,19 +1886,11 @@ $('level-delete').onclick = () => {
   refresh();
   say(tr('levels.deleted', { name: title }));
 };
-function refresh() {
-  if ($('toast').classList.contains('bad')) $('toast').hidden = true;
-  // Undo, or deleting the last element, can take the level away.
+// Undo, or deleting the last element, can take the level away.
+function keepLevel() {
   const zs = levelList(state.plan).map((l) => l.z);
   if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
   else renderLevels();
-  state.sel = new Set([...state.sel].filter((i) => !state.plan.els[i].gone));
-  draw();
-  renderChecks();
-  renderFind();
-  $('undo').disabled = !state.plan.past.length;
-  $('redo').disabled = !state.plan.future.length;
-  renderFile();
 }
 function renderFile() {
   const dirty = !!state.plan?.dirty;
@@ -1914,6 +1899,10 @@ function renderFile() {
   $('file-name').title = state.plan ? state.plan.name : '';
   $('file-state').textContent = dirty ? tr('file.dirty') : '';
   document.title = state.plan ? `${dirty ? '• ' : ''}${state.plan.name} - ${tr('app.name')}` : tr('app.name');
+}
+function renderUndo() {
+  $('undo').disabled = !state.plan.past.length;
+  $('redo').disabled = !state.plan.future.length;
 }
 const undo = () => {
     if (state.plan.undo()) refresh();
@@ -1934,6 +1923,12 @@ function say(t, bad) {
     },
     bad ? 9000 : 3500,
   );
+}
+function hideToast() {
+  $('toast').hidden = true;
+}
+function hideBadToast() {
+  if ($('toast').classList.contains('bad')) $('toast').hidden = true;
 }
 // Stops: the plan in use stays as it is, and the new one is not opened.
 function openUnknown(list, name) {
@@ -1971,7 +1966,7 @@ function load(bytes, name) {
   state.plan = next;
   state.sel = new Set();
   $('find').value = '';
-  $('toast').hidden = true;
+  hideToast();
   document.body.classList.add('loaded');
   const all = levelList(state.plan);
   state.level = (all.find((l) => l.count) || all[0]).z;
@@ -2043,11 +2038,14 @@ function openColours() {
   p.hidden = false;
   p.querySelector('button').focus();
 }
+function hideColours() {
+  $('colours').hidden = true;
+}
 $('sel-colour').onclick = openColours;
 $('colours').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.stopPropagation();
-    $('colours').hidden = true;
+    hideColours();
     canvas.focus({ preventScroll: true });
   }
 });
@@ -2068,7 +2066,7 @@ function closePlan() {
     $(id).disabled = true;
   });
   renderFile();
-  $('toast').hidden = true;
+  hideToast();
 }
 function download() {
   const a = el('a', {
@@ -2128,6 +2126,35 @@ for (const t of ['dragover', 'drop'])
 window.addEventListener('beforeunload', (e) => {
   if (state.plan?.dirty) e.preventDefault();
 });
+
+// ---------- what follows a change ----------
+// The order matters: the functions are called from top to bottom.
+// After every change to the plan
+onChange(hideBadToast);
+// Before drawing, because it can show another level
+onChange(keepLevel);
+// Before drawing, which also shows how many elements are selected
+onChange(dropDeleted);
+onChange(draw);
+onChange(renderChecks);
+onChange(renderFind);
+onChange(renderUndo);
+onChange(renderFile);
+// After the language has changed
+onLanguage(hideToast);
+onLanguage(hideColours);
+onLanguage(closeMenu);
+onLanguage(applyTexts);
+onLanguage(() => setTool(null));
+onLanguage(drawPalette);
+// With an open plan, this also draws everything that depends on the plan again
+onLanguage(() => useSymbols(files));
+// Without a plan, only the file name and the title are left
+onLanguage(() => {
+  if (!state.plan) renderFile();
+});
+
+// ---------- start ----------
 setTool(null);
 renderFile();
 let ids = '',

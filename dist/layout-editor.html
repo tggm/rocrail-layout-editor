@@ -3371,6 +3371,23 @@ dialog .x {
     // The number of the level that is shown.
     level: 0
   };
+  function dropDeleted() {
+    state.sel = new Set([...state.sel].filter((i) => !state.plan.els[i].gone));
+  }
+  var changeListeners = [];
+  function onChange(fn) {
+    changeListeners.push(fn);
+  }
+  function refresh() {
+    for (const fn of changeListeners) fn();
+  }
+  var languageListeners = [];
+  function onLanguage(fn) {
+    languageListeners.push(fn);
+  }
+  function languageChanged() {
+    for (const fn of languageListeners) fn();
+  }
 
   // src/palette.js
   var PALETTE = [
@@ -3703,14 +3720,7 @@ dialog .x {
       localStorage.setItem("layout-editor-language", lang);
     } catch (_) {
     }
-    $("toast").hidden = true;
-    $("colours").hidden = true;
-    closeMenu();
-    applyTexts();
-    setTool(null);
-    drawPalette();
-    useSymbols(files);
-    if (!state.plan) renderFile();
+    languageChanged();
   }
   document.querySelectorAll("#language button").forEach((b) => {
     b.onclick = () => setLanguage(b.dataset.lang);
@@ -3986,7 +3996,7 @@ ${tr6("plan.hidden")}` : ""}`
   var byKind = (els) => KINDS.map((k) => [k, els.filter((i) => state.plan.kind(i) === k)]).filter(([, e]) => e.length);
   function select(els) {
     state.sel = new Set(els);
-    $("colours").hidden = true;
+    hideColours();
     paintSelection();
   }
   var view = { x: 0, y: 0, k: 1 };
@@ -4045,7 +4055,7 @@ ${tr6("plan.hidden")}` : ""}`
   var hover = null;
   canvas.addEventListener("pointerdown", (e) => {
     closeMenu();
-    $("colours").hidden = true;
+    hideColours();
     if (!state.plan || e.button === 2) return;
     hover = null;
     if (e.button === 1) e.preventDefault();
@@ -5099,18 +5109,10 @@ ${tr6("plan.hidden")}` : ""}`
     refresh();
     say(tr6("levels.deleted", { name: title }));
   };
-  function refresh() {
-    if ($("toast").classList.contains("bad")) $("toast").hidden = true;
+  function keepLevel() {
     const zs = levelList(state.plan).map((l) => l.z);
     if (!zs.includes(state.level)) setLevel(zs.filter((z) => z < state.level).pop() ?? zs[0]);
     else renderLevels();
-    state.sel = new Set([...state.sel].filter((i) => !state.plan.els[i].gone));
-    draw();
-    renderChecks();
-    renderFind();
-    $("undo").disabled = !state.plan.past.length;
-    $("redo").disabled = !state.plan.future.length;
-    renderFile();
   }
   function renderFile() {
     const dirty = !!state.plan?.dirty;
@@ -5119,6 +5121,10 @@ ${tr6("plan.hidden")}` : ""}`
     $("file-name").title = state.plan ? state.plan.name : "";
     $("file-state").textContent = dirty ? tr6("file.dirty") : "";
     document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr6("app.name")}` : tr6("app.name");
+  }
+  function renderUndo() {
+    $("undo").disabled = !state.plan.past.length;
+    $("redo").disabled = !state.plan.future.length;
   }
   var undo = () => {
     if (state.plan.undo()) refresh();
@@ -5139,6 +5145,12 @@ ${tr6("plan.hidden")}` : ""}`
       },
       bad ? 9e3 : 3500
     );
+  }
+  function hideToast() {
+    $("toast").hidden = true;
+  }
+  function hideBadToast() {
+    if ($("toast").classList.contains("bad")) $("toast").hidden = true;
   }
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown = list.slice(0, 200);
@@ -5174,7 +5186,7 @@ ${tr6("plan.hidden")}` : ""}`
     state.plan = next;
     state.sel = /* @__PURE__ */ new Set();
     $("find").value = "";
-    $("toast").hidden = true;
+    hideToast();
     document.body.classList.add("loaded");
     const all2 = levelList(state.plan);
     state.level = (all2.find((l) => l.count) || all2[0]).z;
@@ -5238,11 +5250,14 @@ ${tr6("plan.hidden")}` : ""}`
     p.hidden = false;
     p.querySelector("button").focus();
   }
+  function hideColours() {
+    $("colours").hidden = true;
+  }
   $("sel-colour").onclick = openColours;
   $("colours").addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      $("colours").hidden = true;
+      hideColours();
       canvas.focus({ preventScroll: true });
     }
   });
@@ -5262,7 +5277,7 @@ ${tr6("plan.hidden")}` : ""}`
       $(id).disabled = true;
     });
     renderFile();
-    $("toast").hidden = true;
+    hideToast();
   }
   function download() {
     const a = el("a", {
@@ -5321,6 +5336,24 @@ ${tr6("plan.hidden")}` : ""}`
     });
   window.addEventListener("beforeunload", (e) => {
     if (state.plan?.dirty) e.preventDefault();
+  });
+  onChange(hideBadToast);
+  onChange(keepLevel);
+  onChange(dropDeleted);
+  onChange(draw);
+  onChange(renderChecks);
+  onChange(renderFind);
+  onChange(renderUndo);
+  onChange(renderFile);
+  onLanguage(hideToast);
+  onLanguage(hideColours);
+  onLanguage(closeMenu);
+  onLanguage(applyTexts);
+  onLanguage(() => setTool(null));
+  onLanguage(drawPalette);
+  onLanguage(() => useSymbols(files));
+  onLanguage(() => {
+    if (!state.plan) renderFile();
   });
   setTool(null);
   renderFile();
