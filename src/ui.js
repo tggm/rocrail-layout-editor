@@ -9,6 +9,7 @@ import { setSymbols, shape, footprint, TURNS, CLOCKWISE, ANTICLOCKWISE } from '.
 import { references, mentions, blockIdUsers, renameChanges, idProblem } from './core/rename.js';
 import { lightUp } from './core/light-up.js';
 import { check } from './core/checks.js';
+import { levelList, freeLevel, levelNameProblem, addLevel, renameLevel, removeLevel } from './core/levels.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -589,7 +590,7 @@ function litText(ids, lit, owners) {
   if (!ids.length) return sel.size === 1 ? tr('lit.none.one') : tr('lit.none.other');
   const n = lit.length,
     one = ids.length === 1,
-    titles = new Map(plan.levelList().map((l) => [l.z, l.title]));
+    titles = new Map(levelList(plan).map((l) => [l.z, l.title]));
   const total = one
     ? n
       ? tr('lit.count', { n, id: ids[0] })
@@ -1805,7 +1806,7 @@ function setLevel(z) {
 }
 function renderLevels() {
   $('level-tabs').replaceChildren(
-    ...plan.levelList().map(({ z, title }) => {
+    ...levelList(plan).map(({ z, title }) => {
       const b = el('button', { type: 'button', textContent: title, title });
       b.setAttribute('aria-pressed', String(z === level));
       b.onclick = () => {
@@ -1824,13 +1825,13 @@ function askLevelName(z) {
   $('l-title').textContent = z === null ? tr('levels.newTitle') : tr('levels.renameTitle');
   $('l-ok').textContent = z === null ? tr('levels.add') : tr('levels.rename');
   $('l-note').textContent = '';
-  $('l-name').value = z === null ? `Level ${plan.freeLevel()}` : plan.levelList().find((l) => l.z === z).title;
+  $('l-name').value = z === null ? `Level ${freeLevel(plan)}` : levelList(plan).find((l) => l.z === z).title;
   $('level-name').showModal();
   $('l-name').focus();
   $('l-name').select();
 }
 $('level-new').onclick = () => {
-  if (plan.freeLevel() === undefined) say(tr('levels.full'), true);
+  if (freeLevel(plan) === undefined) say(tr('levels.full'), true);
   else askLevelName(null);
 };
 $('level-rename').onclick = () => askLevelName(level);
@@ -1840,7 +1841,7 @@ $('l-name').oninput = () => {
 $('l-form').onsubmit = (e) => {
   e.preventDefault();
   const name = $('l-name').value.trim(),
-    problem = plan.levelNameProblem(renaming, name);
+    problem = levelNameProblem(plan, renaming, name);
   if (problem) {
     $('l-note').textContent = problem;
     $('l-name').focus();
@@ -1848,16 +1849,16 @@ $('l-form').onsubmit = (e) => {
   }
   $('level-name').close();
   if (renaming === null) {
-    setLevel(plan.addLevel(name));
+    setLevel(addLevel(plan, name));
     refresh();
     say(tr('levels.added', { name }));
   } else {
-    plan.renameLevel(renaming, name);
+    renameLevel(plan, renaming, name);
     refresh();
   }
 };
 $('level-delete').onclick = () => {
-  const all = plan.levelList(),
+  const all = levelList(plan),
     n = all.findIndex((l) => l.z === level),
     { title, count } = all[n];
   if (all.length < 2) {
@@ -1868,7 +1869,7 @@ $('level-delete').onclick = () => {
     say(tr('levels.notEmpty', { name: title, n: count }), true);
     return;
   }
-  plan.removeLevel(level);
+  removeLevel(plan, level);
   setLevel((all[n - 1] || all[n + 1]).z);
   refresh();
   say(tr('levels.deleted', { name: title }));
@@ -1876,7 +1877,7 @@ $('level-delete').onclick = () => {
 function refresh() {
   if ($('toast').classList.contains('bad')) $('toast').hidden = true;
   // Undo, or deleting the last element, can take the level away.
-  const zs = plan.levelList().map((l) => l.z);
+  const zs = levelList(plan).map((l) => l.z);
   if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]);
   else renderLevels();
   sel = new Set([...sel].filter((i) => !plan.els[i].gone));
@@ -1953,7 +1954,7 @@ function load(bytes, name) {
   $('find').value = '';
   $('toast').hidden = true;
   document.body.classList.add('loaded');
-  const all = plan.levelList();
+  const all = levelList(plan);
   level = (all.find((l) => l.count) || all[0]).z;
   ['download', 'show-changes'].forEach((id) => {
     $(id).disabled = false;

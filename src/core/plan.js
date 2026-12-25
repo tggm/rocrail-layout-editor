@@ -304,6 +304,13 @@ export class Plan {
       else if ('gone' in c) this.els[c.i].gone = back ? !c.gone : c.gone;
       else this._set(c.i, c.attr, back ? c.before : c.after);
   }
+  // Does a finished step, such as a change of levels, and adds it to the undo history.
+  applyStep(step) {
+    this._run(step, false);
+    if (this.savedAt > this.past.length) this.savedAt = -1;
+    this.past.push(step);
+    this.future = [];
+  }
   undo() {
     const s = this.past.pop();
     if (!s) return false;
@@ -325,78 +332,6 @@ export class Plan {
     while (used.has(p + n)) n++;
     this.counters[tag] = n;
     return p + n;
-  }
-
-  // ---------- levels ----------
-  // Every level that has an entry in the file or an element on it: [{ z, title, count }], by number.
-  levelList() {
-    const m = new Map(),
-      at = (z, title) => {
-        if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 });
-        return m.get(z);
-      };
-    for (const l of this.levels) if (!l.gone) at(l.z, l.title);
-    for (const { i } of this.live()) at(this.level(i)).count++;
-    if (!m.size) at(0);
-    return [...m.values()].sort((a, b) => a.z - b.z);
-  }
-  // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
-  freeLevel() {
-    const used = new Set(this.levelList().map((l) => l.z)),
-      next = Math.max(...used) + 1;
-    return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z));
-  }
-  levelNameProblem(z, name) {
-    if (!name.trim()) return tr('levels.needsName');
-    return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase())
-      ? tr('levels.sameName')
-      : '';
-  }
-  // Returns the number of the new level, or undefined when all ten are in use.
-  addLevel(name) {
-    const z = this.freeLevel();
-    if (z === undefined) return undefined;
-    this._levelStep([...(this.levels.some((l) => !l.gone) ? [] : this._unlisted()), this._newLevel(z, name.trim())]);
-    return z;
-  }
-  renameLevel(z, name) {
-    const title = name.trim(),
-      l = this.levels.find((q) => !q.gone && q.z === z);
-    if (l) {
-      if (l.title !== title) this._levelStep([{ level: l, before: { title: l.title }, after: { title } }]);
-      return;
-    }
-    if (this.levelList().find((q) => q.z === z)?.title === title) return;
-    this._levelStep([...(this.levels.some((q) => !q.gone) ? [] : this._unlisted(z)), this._newLevel(z, title)]);
-  }
-  // Only an empty level can go, and never the last one. The other levels keep their numbers.
-  removeLevel(z) {
-    const all = this.levelList(),
-      l = all.find((q) => q.z === z);
-    if (!l || l.count || all.length < 2) return false;
-    const gone = this.levels
-      .filter((q) => !q.gone && q.z === z)
-      .map((level) => ({ level, before: { gone: false }, after: { gone: true } }));
-    this._levelStep([...gone, ...(this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z))]);
-    return true;
-  }
-  // The name Level 0 goes into the file, so it is the same in every language.
-  // A plan without any level entry works, but once it has one, the others need one too.
-  _unlisted(except) {
-    return this.levelList()
-      .filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z))
-      .map((l) => this._newLevel(l.z, l.title));
-  }
-  _newLevel(z, title) {
-    const level = { z, title, attrs: new Map(), gone: true, added: true };
-    this.levels.push(level);
-    return { level, before: { gone: true }, after: { gone: false } };
-  }
-  _levelStep(step) {
-    this._run(step, false);
-    if (this.savedAt > this.past.length) this.savedAt = -1;
-    this.past.push(step);
-    this.future = [];
   }
 
   // ---------- building ----------

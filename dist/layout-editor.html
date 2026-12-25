@@ -2731,6 +2731,13 @@ dialog .x {
         else if ("gone" in c) this.els[c.i].gone = back ? !c.gone : c.gone;
         else this._set(c.i, c.attr, back ? c.before : c.after);
     }
+    // Does a finished step, such as a change of levels, and adds it to the undo history.
+    applyStep(step) {
+      this._run(step, false);
+      if (this.savedAt > this.past.length) this.savedAt = -1;
+      this.past.push(step);
+      this.future = [];
+    }
     undo() {
       const s = this.past.pop();
       if (!s) return false;
@@ -2751,67 +2758,6 @@ dialog .x {
       while (used.has(p + n)) n++;
       this.counters[tag] = n;
       return p + n;
-    }
-    // ---------- levels ----------
-    // Every level that has an entry in the file or an element on it: [{ z, title, count }], by number.
-    levelList() {
-      const m = /* @__PURE__ */ new Map(), at = (z, title) => {
-        if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 });
-        return m.get(z);
-      };
-      for (const l of this.levels) if (!l.gone) at(l.z, l.title);
-      for (const { i } of this.live()) at(this.level(i)).count++;
-      if (!m.size) at(0);
-      return [...m.values()].sort((a, b) => a.z - b.z);
-    }
-    // Rocrail numbers levels from 0 to 9. The first number after the last level, or else the first free one.
-    freeLevel() {
-      const used = new Set(this.levelList().map((l) => l.z)), next = Math.max(...used) + 1;
-      return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z));
-    }
-    levelNameProblem(z, name) {
-      if (!name.trim()) return tr("levels.needsName");
-      return this.levelList().some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr("levels.sameName") : "";
-    }
-    // Returns the number of the new level, or undefined when all ten are in use.
-    addLevel(name) {
-      const z = this.freeLevel();
-      if (z === void 0) return void 0;
-      this._levelStep([...this.levels.some((l) => !l.gone) ? [] : this._unlisted(), this._newLevel(z, name.trim())]);
-      return z;
-    }
-    renameLevel(z, name) {
-      const title = name.trim(), l = this.levels.find((q) => !q.gone && q.z === z);
-      if (l) {
-        if (l.title !== title) this._levelStep([{ level: l, before: { title: l.title }, after: { title } }]);
-        return;
-      }
-      if (this.levelList().find((q) => q.z === z)?.title === title) return;
-      this._levelStep([...this.levels.some((q) => !q.gone) ? [] : this._unlisted(z), this._newLevel(z, title)]);
-    }
-    // Only an empty level can go, and never the last one. The other levels keep their numbers.
-    removeLevel(z) {
-      const all2 = this.levelList(), l = all2.find((q) => q.z === z);
-      if (!l || l.count || all2.length < 2) return false;
-      const gone = this.levels.filter((q) => !q.gone && q.z === z).map((level2) => ({ level: level2, before: { gone: false }, after: { gone: true } }));
-      this._levelStep([...gone, ...this.levels.some((q) => !q.gone && q.z !== z) ? [] : this._unlisted(z)]);
-      return true;
-    }
-    // The name Level 0 goes into the file, so it is the same in every language.
-    // A plan without any level entry works, but once it has one, the others need one too.
-    _unlisted(except) {
-      return this.levelList().filter((l) => l.z !== except && !this.levels.some((q) => !q.gone && q.z === l.z)).map((l) => this._newLevel(l.z, l.title));
-    }
-    _newLevel(z, title) {
-      const level2 = { z, title, attrs: /* @__PURE__ */ new Map(), gone: true, added: true };
-      this.levels.push(level2);
-      return { level: level2, before: { gone: true }, after: { gone: false } };
-    }
-    _levelStep(step) {
-      this._run(step, false);
-      if (this.savedAt > this.past.length) this.savedAt = -1;
-      this.past.push(step);
-      this.future = [];
     }
     // ---------- building ----------
     // Cells in use on a level: "x:y" -> element. Texts and hidden elements do not count.
@@ -3371,6 +3317,57 @@ dialog .x {
     return out;
   }
 
+  // src/core/levels.js
+  var { tr: tr5 } = I18n;
+  function levelList(plan2) {
+    const m = /* @__PURE__ */ new Map(), at = (z, title) => {
+      if (!m.has(z)) m.set(z, { z, title: title || `Level ${z}`, count: 0 });
+      return m.get(z);
+    };
+    for (const l of plan2.levels) if (!l.gone) at(l.z, l.title);
+    for (const { i } of plan2.live()) at(plan2.level(i)).count++;
+    if (!m.size) at(0);
+    return [...m.values()].sort((a, b) => a.z - b.z);
+  }
+  function freeLevel(plan2) {
+    const used = new Set(levelList(plan2).map((l) => l.z)), next = Math.max(...used) + 1;
+    return next <= 9 ? next : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((z) => !used.has(z));
+  }
+  function levelNameProblem(plan2, z, name) {
+    if (!name.trim()) return tr5("levels.needsName");
+    return levelList(plan2).some((l) => l.z !== z && l.title.toLowerCase() === name.trim().toLowerCase()) ? tr5("levels.sameName") : "";
+  }
+  function addLevel(plan2, name) {
+    const z = freeLevel(plan2);
+    if (z === void 0) return void 0;
+    plan2.applyStep([...plan2.levels.some((l) => !l.gone) ? [] : unlisted(plan2), newLevel(plan2, z, name.trim())]);
+    return z;
+  }
+  function renameLevel(plan2, z, name) {
+    const title = name.trim(), l = plan2.levels.find((q) => !q.gone && q.z === z);
+    if (l) {
+      if (l.title !== title) plan2.applyStep([{ level: l, before: { title: l.title }, after: { title } }]);
+      return;
+    }
+    if (levelList(plan2).find((q) => q.z === z)?.title === title) return;
+    plan2.applyStep([...plan2.levels.some((q) => !q.gone) ? [] : unlisted(plan2, z), newLevel(plan2, z, title)]);
+  }
+  function removeLevel(plan2, z) {
+    const all2 = levelList(plan2), l = all2.find((q) => q.z === z);
+    if (!l || l.count || all2.length < 2) return false;
+    const gone = plan2.levels.filter((q) => !q.gone && q.z === z).map((level2) => ({ level: level2, before: { gone: false }, after: { gone: true } }));
+    plan2.applyStep([...gone, ...plan2.levels.some((q) => !q.gone && q.z !== z) ? [] : unlisted(plan2, z)]);
+    return true;
+  }
+  function unlisted(plan2, except) {
+    return levelList(plan2).filter((l) => l.z !== except && !plan2.levels.some((q) => !q.gone && q.z === l.z)).map((l) => newLevel(plan2, l.z, l.title));
+  }
+  function newLevel(plan2, z, title) {
+    const level2 = { z, title, attrs: /* @__PURE__ */ new Map(), gone: true, added: true };
+    plan2.levels.push(level2);
+    return { level: level2, before: { gone: true }, after: { gone: false } };
+  }
+
   // src/palette.js
   var PALETTE = [
     [
@@ -3511,7 +3508,7 @@ dialog .x {
   var example_station_default = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n  <tklist>\n    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>\n    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>\n    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>\n    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>\n    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>\n    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>\n    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>\n    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>\n    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>\n    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>\n    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>\n    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>\n    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>\n    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>\n    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>\n    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>\n    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>\n    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>\n    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>\n    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>\n    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>\n    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>\n    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>\n    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>\n    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>\n    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>\n    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>\n    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>\n    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>\n    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>\n    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>\n    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>\n    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>\n    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>\n    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>\n    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>\n    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>\n    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>\n    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>\n    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>\n  </tklist>\n  <swlist>\n    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n  </swlist>\n  <fblist>\n    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>\n  </fblist>\n  <bklist>\n    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n  </bklist>\n  <txlist>\n    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>\n    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>\n  </txlist>\n</plan>\n';
 
   // src/ui.js
-  var { tr: tr5 } = I18n;
+  var { tr: tr6 } = I18n;
   var $ = (id) => document.getElementById(id);
   var NS = "http://www.w3.org/2000/svg";
   var svg = (tag, attrs = {}, ...kids) => {
@@ -3528,7 +3525,7 @@ dialog .x {
   var T = 42;
   var MARGIN = 40;
   var KINDS = ["tk", "sw", "x", "fb", "bk", "sb", "sg", "co", "tx", "tt", "seltab", "dec", "st"];
-  var kindName = (k, n) => tr5(`kind.${k}`, { n });
+  var kindName = (k, n) => tr6(`kind.${k}`, { n });
   var cap = (s) => s[0].toUpperCase() + s.slice(1);
   var count = (k, n) => `${n} ${kindName(k, n)}`;
   var LEG = {
@@ -3677,12 +3674,12 @@ dialog .x {
   var path = (ls, n) => ls.map((l) => LEG[l][n] || "").join("");
   function applyTexts() {
     for (const n of document.querySelectorAll("[data-t]")) {
-      const text = tr5(n.dataset.t, { v: n.dataset.v }), slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
+      const text = tr6(n.dataset.t, { v: n.dataset.v }), slots = new Map([...n.children].filter((c) => c.dataset.slot).map((c) => [c.dataset.slot, c]));
       if (slots.size) n.replaceChildren(...text.split(/\{(\w+)\}/).map((part, k) => k % 2 ? slots.get(part) : part));
       else n.textContent = text;
     }
     for (const a of ["title", "aria-label", "placeholder"])
-      for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr5(n.getAttribute(`data-t-${a}`)));
+      for (const n of document.querySelectorAll(`[data-t-${a}]`)) n.setAttribute(a, tr6(n.getAttribute(`data-t-${a}`)));
     document.documentElement.lang = I18n.lang;
     document.querySelectorAll("#language button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === I18n.lang)));
   }
@@ -3780,7 +3777,7 @@ dialog .x {
   var toggleIds = () => showIds(!canvas.classList.contains("ids"));
   var nameOf = (i) => {
     const k = plan.kind(i), s = plan.shape(i);
-    return s.type === "traverser" ? tr5("kind.traverser") : s.road ? tr5(`road.${s.type === "accessory" ? "accessory" : k}`) : s.type === "accessory" ? tr5("kind.accessory") : kindName(k, 1);
+    return s.type === "traverser" ? tr6("kind.traverser") : s.road ? tr6(`road.${s.type === "accessory" ? "accessory" : k}`) : s.type === "accessory" ? tr6("kind.accessory") : kindName(k, 1);
   };
   function boxText(label, w, h, vertical, big) {
     const long = vertical ? h : w, size2 = Math.min(big || 16, (long - 12) / (Math.max(label.length, 1) * 0.52));
@@ -3827,8 +3824,8 @@ dialog .x {
       svg(
         "title",
         {},
-        `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, "blockid") ? "\n" + tr5("plan.blockId", { id: plan.get(i, "blockid") }) : ""}${plan.hidden(i) ? `
-${tr5("plan.hidden")}` : ""}`
+        `${cap(nameOf(i))} ${plan.id(i)}${plan.get(i, "blockid") ? "\n" + tr6("plan.blockId", { id: plan.get(i, "blockid") }) : ""}${plan.hidden(i) ? `
+${tr6("plan.hidden")}` : ""}`
       )
     );
     return g;
@@ -3950,7 +3947,7 @@ ${tr5("plan.hidden")}` : ""}`
     $("selection").hidden = !n;
     if (n) {
       const [f] = sel;
-      $("sel-title").textContent = n === 1 ? plan.id(f) || tr5("noId") : tr5("selection.count", { n });
+      $("sel-title").textContent = n === 1 ? plan.id(f) || tr6("noId") : tr6("selection.count", { n });
       $("sel-detail").textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(", ");
     }
     paintLit();
@@ -3976,15 +3973,15 @@ ${tr5("plan.hidden")}` : ""}`
     if (on) $("lit-note").textContent = litText(ids2, lit, owners);
   }
   function litText(ids2, lit, owners) {
-    if (!ids2.length) return sel.size === 1 ? tr5("lit.none.one") : tr5("lit.none.other");
-    const n = lit.length, one = ids2.length === 1, titles = new Map(plan.levelList().map((l) => [l.z, l.title]));
-    const total = one ? n ? tr5("lit.count", { n, id: ids2[0] }) : tr5("lit.count.zero", { id: ids2[0] }) : n ? tr5("lit.several", { n, ids: ids2.length }) : tr5("lit.several.zero", { ids: ids2.length });
-    const others = [...titles].map(([z, title]) => ({ title, n: z === level ? 0 : lit.filter((i) => plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr5("lit.onLevel", { n: l.n, level: l.title }));
-    const far = one ? owners.filter((i) => plan.level(i) !== level).map((i) => tr5("lit.elsewhere", { what: `${cap(nameOf(i))} ${plan.id(i)}`, level: titles.get(plan.level(i)) })) : [];
+    if (!ids2.length) return sel.size === 1 ? tr6("lit.none.one") : tr6("lit.none.other");
+    const n = lit.length, one = ids2.length === 1, titles = new Map(levelList(plan).map((l) => [l.z, l.title]));
+    const total = one ? n ? tr6("lit.count", { n, id: ids2[0] }) : tr6("lit.count.zero", { id: ids2[0] }) : n ? tr6("lit.several", { n, ids: ids2.length }) : tr6("lit.several.zero", { ids: ids2.length });
+    const others = [...titles].map(([z, title]) => ({ title, n: z === level ? 0 : lit.filter((i) => plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr6("lit.onLevel", { n: l.n, level: l.title }));
+    const far = one ? owners.filter((i) => plan.level(i) !== level).map((i) => tr6("lit.elsewhere", { what: `${cap(nameOf(i))} ${plan.id(i)}`, level: titles.get(plan.level(i)) })) : [];
     return [
       [total, ...others].join(", "),
       ...far,
-      ...one && n && !owners.length ? [tr5("lit.missing", { id: ids2[0] })] : []
+      ...one && n && !owners.length ? [tr6("lit.missing", { id: ids2[0] })] : []
     ].join(". ");
   }
   var byKind = (els) => KINDS.map((k) => [k, els.filter((i) => plan.kind(i) === k)]).filter(([, e]) => e.length);
@@ -4185,27 +4182,27 @@ ${tr5("plan.hidden")}` : ""}`
   });
   function openMenu(p, onElement) {
     const kinds = byKind([...sel]), items = onElement ? [
-      [tr5("menu.properties"), tr5("key.enter"), () => openProperties()],
-      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr5("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
+      [tr6("menu.properties"), tr6("key.enter"), () => openProperties()],
+      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr6("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
         [
-          tr5("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
+          tr6("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
           "",
           () => select(visible().filter((i) => plan.kind(i) === kinds[0][0]))
         ]
       ],
-      [tr5("menu.rotate"), "R", () => turn(true)],
-      [tr5("menu.rotateBack"), tr5("key.shiftR"), () => turn(false)],
-      [tr5("menu.colour"), "", () => openColours()],
-      [tr5("menu.delete"), tr5("key.delete"), () => removeSelection()],
-      [tr5("menu.invert"), "", () => select(visible().filter((i) => !sel.has(i)))],
-      [tr5("menu.clear"), tr5("key.esc"), () => select([])]
+      [tr6("menu.rotate"), "R", () => turn(true)],
+      [tr6("menu.rotateBack"), tr6("key.shiftR"), () => turn(false)],
+      [tr6("menu.colour"), "", () => openColours()],
+      [tr6("menu.delete"), tr6("key.delete"), () => removeSelection()],
+      [tr6("menu.invert"), "", () => select(visible().filter((i) => !sel.has(i)))],
+      [tr6("menu.clear"), tr6("key.esc"), () => select([])]
     ] : [
-      [tr5("menu.addColumns"), "", () => addSpace(5, 0)],
-      [tr5("menu.addRows"), "", () => addSpace(0, 5)],
-      [tr5("menu.all"), tr5("key.ctrlA"), () => select(visible())],
-      [tr5("menu.fit"), "F", () => fit()],
+      [tr6("menu.addColumns"), "", () => addSpace(5, 0)],
+      [tr6("menu.addRows"), "", () => addSpace(0, 5)],
+      [tr6("menu.all"), tr6("key.ctrlA"), () => select(visible())],
+      [tr6("menu.fit"), "F", () => fit()],
       [
-        isDark(bg) ? tr5("menu.light") : tr5("menu.dark"),
+        isDark(bg) ? tr6("menu.light") : tr6("menu.dark"),
         "",
         () => setBackground(isDark(bg) ? "#dfe4e0" : "#2b3431")
       ]
@@ -4322,16 +4319,16 @@ ${tr5("plan.hidden")}` : ""}`
     const rows = [...LEGENDS[tool ? "build" : "select"]];
     if (tool && tool.tag === "tk" && tool.attrs.type === "straight") rows.splice(1, 0, "line");
     $("legend").replaceChildren(
-      ...rows.map((k) => el("span", {}, el("b", { textContent: tr5(`legend.${k}`) }), `: ${tr5(`legend.${k}.does`)}`))
+      ...rows.map((k) => el("span", {}, el("b", { textContent: tr6(`legend.${k}`) }), `: ${tr6(`legend.${k}.does`)}`))
     );
   }
   function pieces(items) {
     const box = el("div", { className: "tools" });
     for (const [key, tag, attrs, own2] of items) {
-      const name = own2 || tr5(`piece.${key}`), f = footprint(
+      const name = own2 || tr6(`piece.${key}`), f = footprint(
         shape(tag, (a) => attrs[a]),
         "west"
-      ), b = el("button", { type: "button", title: tr5("piece.tip", { name }) }), pic = svg("svg", {
+      ), b = el("button", { type: "button", title: tr6("piece.tip", { name }) }), pic = svg("svg", {
         viewBox: `0 0 ${f.w * T} ${f.h * T}`,
         "aria-hidden": "true",
         style: `aspect-ratio: ${f.w} / ${f.h}`
@@ -4361,7 +4358,7 @@ ${tr5("plan.hidden")}` : ""}`
   });
   function drawPalette() {
     for (const { key, items, box } of groups)
-      box.replaceChildren(el("summary", { textContent: tr5(`group.${key}`) }), pieces(items));
+      box.replaceChildren(el("summary", { textContent: tr6(`group.${key}`) }), pieces(items));
   }
   drawPalette();
   var SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i;
@@ -4386,16 +4383,16 @@ ${tr5("plan.hidden")}` : ""}`
     const box = $("own"), open = el("button", {
       type: "button",
       id: "own-open",
-      textContent: map.size ? tr5("own.another") : tr5("own.choose")
+      textContent: map.size ? tr6("own.another") : tr6("own.choose")
     }), row = el(
       "div",
       { className: "own" },
-      el("p", { textContent: map.size ? tr5("own.count", { n: map.size }) : tr5("own.intro") }),
+      el("p", { textContent: map.size ? tr6("own.count", { n: map.size }) : tr6("own.intro") }),
       open
     );
     open.onclick = () => $("folder").click();
     if (map.size) {
-      const x = el("button", { type: "button", id: "own-remove", textContent: tr5("own.stop") });
+      const x = el("button", { type: "button", id: "own-remove", textContent: tr6("own.stop") });
       x.onclick = () => {
         try {
           localStorage.removeItem(STORE);
@@ -4407,11 +4404,11 @@ ${tr5("plan.hidden")}` : ""}`
     }
     const nr = (k) => parseInt(k.split("-")[1], 10), usable = [...map.keys()].filter((k) => /^(accessory|button)-/.test(k)).sort((a, b) => a.split("-")[0].localeCompare(b.split("-")[0]) || nr(a) - nr(b));
     box.replaceChildren(
-      el("summary", { textContent: tr5("own.title") }),
+      el("summary", { textContent: tr6("own.title") }),
       row,
       pieces(
         usable.map(
-          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr5("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr5("own.output", { number: nr(k) })]
+          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr6("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr6("own.output", { number: nr(k) })]
         )
       )
     );
@@ -4431,7 +4428,7 @@ ${tr5("plan.hidden")}` : ""}`
       else bad++;
     }
     if (!map.size) {
-      say(tr5("own.noneFound"), true);
+      say(tr6("own.noneFound"), true);
       return;
     }
     let kept = true;
@@ -4443,7 +4440,7 @@ ${tr5("plan.hidden")}` : ""}`
     useSymbols(map);
     $("own").open = true;
     say(
-      [tr5(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr5("own.notKept")]].join(". ")
+      [tr6(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr6("own.notKept")]].join(". ")
     );
   }
   $("folder").onchange = (e) => {
@@ -4506,7 +4503,7 @@ ${tr5("plan.hidden")}` : ""}`
         get,
         o,
         { x: attrs.x, y: attrs.y, ...f },
-        tag === "bk" || tag === "sb" ? tr5("plan.newBlock") : ""
+        tag === "bk" || tag === "sb" ? tr6("plan.newBlock") : ""
       );
       n.append(svg("rect", { class: "hit", x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
       n.classList.add("on");
@@ -4518,7 +4515,7 @@ ${tr5("plan.hidden")}` : ""}`
     if (!items.length) return;
     const n = plan.place(items);
     if (!n) {
-      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr5("place.edge") : tr5("place.noRoom"), true);
+      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr6("place.edge") : tr6("place.noRoom"), true);
       paintGhost();
       return;
     }
@@ -4534,7 +4531,7 @@ ${tr5("plan.hidden")}` : ""}`
     const s = new Set(els);
     nodes.forEach((n, i) => n.classList.toggle("blocks", s.has(i)));
   };
-  var nameList = (els) => tr5(els.length > 3 ? "place.blockedMore" : "place.blocked", {
+  var nameList = (els) => tr6(els.length > 3 ? "place.blockedMore" : "place.blocked", {
     n: els.length,
     more: els.length - 3,
     ids: els.slice(0, 3).map((i) => plan.id(i)).join(", ")
@@ -4542,7 +4539,7 @@ ${tr5("plan.hidden")}` : ""}`
   function moveSelection(wx, wy) {
     const els = [...sel], { dx, dy } = plan.withinPlan(els, wx, wy);
     if (!dx && !dy) {
-      say(tr5("place.edge"), true);
+      say(tr6("place.edge"), true);
       return;
     }
     if (plan.move(els, dx, dy)) refresh();
@@ -4551,24 +4548,24 @@ ${tr5("plan.hidden")}` : ""}`
   function turn(clockwise) {
     if (!sel.size) return;
     if (plan.rotate([...sel], clockwise)) refresh();
-    else say(tr5("rotate.noRoom"), true);
+    else say(tr6("rotate.noRoom"), true);
   }
   function addSpace(dx, dy) {
     const els = visible();
     if (els.length) {
       plan.move(els, dx, dy);
       refresh();
-      say(tr5(dx ? "space.columns" : "space.rows", { n: dx || dy }));
+      say(tr6(dx ? "space.columns" : "space.rows", { n: dx || dy }));
     }
   }
   function removeSelection() {
     const els = [...sel], used = els.filter(
       (i) => plan.els[i].tag !== "st" && mentions(plan, i) || blockIdUsers(plan, i).some((u) => !sel.has(u))
     );
-    if (used.length && !confirm(tr5("delete.used", { n: used.length, id: plan.id(used[0]) }))) return;
+    if (used.length && !confirm(tr6("delete.used", { n: used.length, id: plan.id(used[0]) }))) return;
     const n = plan.remove(els), routes = els.some((i) => plan.els[i].tag === "st");
     refresh();
-    say([tr5("delete.done", { n }), ...routes ? [tr5("delete.routes")] : []].join(". "));
+    say([tr6("delete.done", { n }), ...routes ? [tr6("delete.routes")] : []].join(". "));
   }
   var tab = "all";
   var form = {};
@@ -4586,18 +4583,18 @@ ${tr5("plan.hidden")}` : ""}`
   function renderProperties() {
     const kinds = byKind([...sel]), els = targets(), one = els.length === 1 && sel.size === 1, i0 = els[0];
     newId = null;
-    $("p-title").textContent = one ? plan.id(i0) || tr5("noId") : tr5("props.title", { n: els.length });
+    $("p-title").textContent = one ? plan.id(i0) || tr6("noId") : tr6("props.title", { n: els.length });
     const b = plan.box(i0);
-    $("p-sub").textContent = one ? tr5("props.position", {
-      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(plan.kind(i0)) && plan.shape(i0).type !== "accessory" ? ` (${tr5(`type.${plan.shape(i0).type}`)})` : ""}`,
+    $("p-sub").textContent = one ? tr6("props.position", {
+      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(plan.kind(i0)) && plan.shape(i0).type !== "accessory" ? ` (${tr6(`type.${plan.shape(i0).type}`)})` : ""}`,
       x: b.x,
       y: b.y,
-      facing: tr5(`facing.${plan.ori(i0)}`)
-    }) : tr5("props.shared");
+      facing: tr6(`facing.${plan.ori(i0)}`)
+    }) : tr6("props.shared");
     $("tabs").hidden = kinds.length < 2;
     $("tabs").replaceChildren(
       ...[
-        ["all", tr5("props.all", { n: sel.size })],
+        ["all", tr6("props.all", { n: sel.size })],
         ...kinds.map(([k, e]) => [k, `${cap(kindName(k, 2))} (${e.length})`])
       ].map(([k, t]) => {
         const x = el("button", { type: "button", textContent: t });
@@ -4613,12 +4610,12 @@ ${tr5("plan.hidden")}` : ""}`
     );
     const fields = commonFields(plan, els);
     $("fields").replaceChildren(...one ? [idField(i0)] : [], ...fields.map((a) => field(a, els)));
-    if (!fields.length) $("fields").append(el("p", { textContent: tr5("props.noneShared") }));
+    if (!fields.length) $("fields").append(el("p", { textContent: tr6("props.noneShared") }));
     $("raw").hidden = !one;
     if (one)
       $("raw-list").replaceChildren(
         ...[...plan.els[i0].attrs.keys()].map(
-          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: plan.get(i0, a) || tr5("empty") }))
+          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: plan.get(i0, a) || tr6("empty") }))
         )
       );
     updatePlanned();
@@ -4634,7 +4631,7 @@ ${tr5("plan.hidden")}` : ""}`
     }))
       input.setAttribute(k, v);
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", tr5("props.refs"));
+    list.setAttribute("aria-label", tr6("props.refs"));
     const close = () => {
       list.hidden = true;
       at = -1;
@@ -4725,10 +4722,10 @@ ${tr5("plan.hidden")}` : ""}`
     };
     if (f.type === "colour") {
       const now = [...new Set(els.map((i) => plan.colour(i)))], note2 = el("p", { className: "note", id: `${id}-note` });
-      note2.dataset.help = now.length > 1 ? tr5("colour.several") : now[0] ? tr5("colour.now", { hex: now[0] }) : tr5("colour.no");
+      note2.dataset.help = now.length > 1 ? tr6("colour.several") : now[0] ? tr6("colour.now", { hex: now[0] }) : tr6("colour.no");
       input = swatches(now.length > 1 ? null : now[0], (hex) => {
         form.bg = { value: hex };
-        note2.dataset.help = hex ? tr5("colour.willBe", { hex }) : tr5("colour.willBeNone");
+        note2.dataset.help = hex ? tr6("colour.willBe", { hex }) : tr6("colour.willBeNone");
         updatePlanned();
       });
       input.id = id;
@@ -4741,7 +4738,7 @@ ${tr5("plan.hidden")}` : ""}`
     if (f.options) {
       const at = (i) => attr === "ori" ? plan.ori(i) : plan.get(i, attr) || Object.keys(f.options)[0], now = [...new Set(els.map(at))];
       input = el("select", { id });
-      if (now.length > 1) input.append(el("option", { value: "", textContent: tr5("props.mixed") }));
+      if (now.length > 1) input.append(el("option", { value: "", textContent: tr6("props.mixed") }));
       for (const [v, t] of Object.entries(f.options)) input.append(el("option", { value: v, textContent: t }));
       input.value = now.length > 1 ? "" : now[0];
       input.onchange = () => {
@@ -4753,10 +4750,10 @@ ${tr5("plan.hidden")}` : ""}`
       input = el("select", { id });
       const v = values[0];
       if (mixed || v !== "true" && v !== "false")
-        input.append(el("option", { value: "", textContent: mixed ? tr5("props.mixed") : tr5("props.notSet") }));
+        input.append(el("option", { value: "", textContent: mixed ? tr6("props.mixed") : tr6("props.notSet") }));
       input.append(
-        el("option", { value: "true", textContent: tr5("props.on") }),
-        el("option", { value: "false", textContent: tr5("props.off") })
+        el("option", { value: "true", textContent: tr6("props.on") }),
+        el("option", { value: "false", textContent: tr6("props.off") })
       );
       input.value = mixed ? "" : v === "true" || v === "false" ? v : "";
       input.onchange = read;
@@ -4765,14 +4762,14 @@ ${tr5("plan.hidden")}` : ""}`
         id,
         type: "text",
         value: mixed ? "" : values[0],
-        placeholder: mixed ? tr5("props.several") : tr5("props.empty"),
+        placeholder: mixed ? tr6("props.several") : tr6("props.empty"),
         autocomplete: "off",
         spellcheck: false
       });
       if (f.type === "int") input.inputMode = "numeric";
       input.oninput = read;
     }
-    const help = attr === "addr1" && els.every((i) => plan.kind(i) === "x") ? tr5("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
+    const help = attr === "addr1" && els.every((i) => plan.kind(i) === "x") ? tr6("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
     note.dataset.help = help;
     input.setAttribute("aria-describedby", note.id);
     wrap.append(label, input);
@@ -4782,7 +4779,7 @@ ${tr5("plan.hidden")}` : ""}`
       c.onchange = () => {
         if (form[attr]) read();
       };
-      wrap.append(el("label", { className: "check" }, c, tr5("props.count")));
+      wrap.append(el("label", { className: "check" }, c, tr6("props.count")));
     }
     wrap.append(note);
     return wrap;
@@ -4796,13 +4793,13 @@ ${tr5("plan.hidden")}` : ""}`
       spellcheck: false,
       disabled: used > 0
     }), note = el("p", { className: "note", id: "f-id-note" });
-    note.dataset.help = used ? tr5("id.used") : tr5("id.follow");
+    note.dataset.help = used ? tr6("id.used") : tr6("id.follow");
     input.setAttribute("aria-describedby", note.id);
     input.oninput = () => {
       newId = input.value === plan.id(i) ? null : input.value;
       updatePlanned();
     };
-    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr5("id") }), input, note);
+    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr6("id") }), input, note);
   }
   function updatePlanned() {
     const els = targets(), { changes, errors, skipped } = plannedChanges(plan, els, form);
@@ -4818,9 +4815,9 @@ ${tr5("plan.hidden")}` : ""}`
     for (const attr of commonFields(plan, els)) {
       const note = $(`f-${attr}-note`), err = errors[attr];
       let t = err || note.dataset.help;
-      if (!err && attr === "blockid" && skipped.length) t = tr5("props.skipped", { id: form.blockid.value.trim() });
+      if (!err && attr === "blockid" && skipped.length) t = tr6("props.skipped", { id: form.blockid.value.trim() });
       if (!err && form[attr]?.count)
-        t = tr5("props.range", {
+        t = tr6("props.range", {
           from: parseInt(form[attr].value, 10),
           to: parseInt(form[attr].value, 10) + els.length - 1
         });
@@ -4828,7 +4825,7 @@ ${tr5("plan.hidden")}` : ""}`
       note.classList.toggle("error", !!err);
       $(`f-${attr}`).setAttribute("aria-invalid", String(!!err));
     }
-    $("planned").textContent = Object.keys(errors).length ? tr5("props.fix") : n ? tr5("props.willChange", { n }) : tr5("props.nothing");
+    $("planned").textContent = Object.keys(errors).length ? tr6("props.fix") : n ? tr6("props.willChange", { n }) : tr6("props.nothing");
     $("apply").disabled = !n || Object.keys(errors).length > 0;
     return changes;
   }
@@ -4838,7 +4835,7 @@ ${tr5("plan.hidden")}` : ""}`
     const n = plan.apply(updatePlanned());
     $("properties").close();
     refresh();
-    say(tr5("props.changed", { n }));
+    say(tr6("props.changed", { n }));
   });
   document.querySelectorAll(".has-tip").forEach((t) => {
     const tip = t.querySelector(".tip"), place = () => {
@@ -4870,11 +4867,11 @@ ${tr5("plan.hidden")}` : ""}`
   }
   function openChanges() {
     const d = changeList(), label = {
-      x: tr5("changes.column"),
-      y: tr5("changes.row"),
-      ori: tr5("field.ori"),
-      id: tr5("id"),
-      prev_id: tr5("changes.previousId")
+      x: tr6("changes.column"),
+      y: tr6("changes.row"),
+      ori: tr6("field.ori"),
+      id: tr6("id"),
+      prev_id: tr6("changes.previousId")
     };
     $("c-empty").hidden = d.length > 0;
     $("c-table").hidden = !d.length;
@@ -4887,11 +4884,11 @@ ${tr5("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr5(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
+              textContent: tr6(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
             })
           ] : [
-            el("td", { textContent: tr5("changes.levelName") }),
-            el("td", { textContent: c.before || tr5("empty") }),
+            el("td", { textContent: tr6("changes.levelName") }),
+            el("td", { textContent: c.before || tr6("empty") }),
             el("td", { textContent: c.after })
           ]
         ) : el(
@@ -4901,14 +4898,14 @@ ${tr5("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr5(c.whole === "added" ? "changes.added" : "changes.removed", {
+              textContent: tr6(c.whole === "added" ? "changes.added" : "changes.removed", {
                 what: cap(kindName(plan.kind(c.i), 1))
               })
             })
           ] : [
             el("td", { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
-            el("td", { textContent: c.before || tr5("empty") }),
-            el("td", { textContent: c.after || tr5("empty") })
+            el("td", { textContent: c.before || tr6("empty") }),
+            el("td", { textContent: c.after || tr6("empty") })
           ]
         )
       )
@@ -4919,16 +4916,16 @@ ${tr5("plan.hidden")}` : ""}`
   $("show-news").onclick = () => $("news").showModal();
   $("copy-eth").onclick = async () => {
     const b = $("copy-eth");
-    let t = tr5("about.copied");
+    let t = tr6("about.copied");
     try {
       await navigator.clipboard.writeText($("eth").textContent);
     } catch (_) {
       getSelection().selectAllChildren($("eth"));
-      t = tr5("about.pressCopy");
+      t = tr6("about.pressCopy");
     }
     b.textContent = t;
     setTimeout(() => {
-      b.textContent = tr5("about.copy");
+      b.textContent = tr6("about.copy");
     }, 2500);
   };
   document.querySelectorAll("dialog").forEach((d) => {
@@ -4946,7 +4943,7 @@ ${tr5("plan.hidden")}` : ""}`
         const b = el("button", {
           type: "button",
           className: "link",
-          textContent: c.els.length === 1 ? tr5("checks.selectOne") : tr5("checks.selectMany", { n: c.els.length })
+          textContent: c.els.length === 1 ? tr6("checks.selectOne") : tr6("checks.selectMany", { n: c.els.length })
         });
         b.onclick = () => showElements(c.els);
         return el(
@@ -4973,9 +4970,9 @@ ${tr5("plan.hidden")}` : ""}`
   function renderFind() {
     const found = plan ? plan.search($("find").value, $("find-in").value) : [], max = 50, note = $("find-note"), here = found.filter((f) => plan.level(f.i) === level), group = here.length ? here : found.filter((f) => plan.level(f.i) === plan.level(found[0].i));
     note.hidden = !$("find").value.trim();
-    note.textContent = found.length ? tr5(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr5("find.none");
+    note.textContent = found.length ? tr6(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr6("find.none");
     $("find-all").hidden = found.length < 2;
-    $("find-all").textContent = tr5(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
+    $("find-all").textContent = tr6(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
       n: group.length
     });
     $("find-all").onclick = () => goTo(group.map((f) => f.i));
@@ -4984,7 +4981,7 @@ ${tr5("plan.hidden")}` : ""}`
         const b = el(
           "button",
           { type: "button" },
-          el("strong", { textContent: plan.id(i) || tr5("noId") }),
+          el("strong", { textContent: plan.id(i) || tr6("noId") }),
           el("span", {
             textContent: `${nameOf(i)}${attr === "id" ? "" : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`
           })
@@ -5027,7 +5024,7 @@ ${tr5("plan.hidden")}` : ""}`
   }
   function renderLevels() {
     $("level-tabs").replaceChildren(
-      ...plan.levelList().map(({ z, title }) => {
+      ...levelList(plan).map(({ z, title }) => {
         const b = el("button", { type: "button", textContent: title, title });
         b.setAttribute("aria-pressed", String(z === level));
         b.onclick = () => {
@@ -5042,16 +5039,16 @@ ${tr5("plan.hidden")}` : ""}`
   var renaming = null;
   function askLevelName(z) {
     renaming = z;
-    $("l-title").textContent = z === null ? tr5("levels.newTitle") : tr5("levels.renameTitle");
-    $("l-ok").textContent = z === null ? tr5("levels.add") : tr5("levels.rename");
+    $("l-title").textContent = z === null ? tr6("levels.newTitle") : tr6("levels.renameTitle");
+    $("l-ok").textContent = z === null ? tr6("levels.add") : tr6("levels.rename");
     $("l-note").textContent = "";
-    $("l-name").value = z === null ? `Level ${plan.freeLevel()}` : plan.levelList().find((l) => l.z === z).title;
+    $("l-name").value = z === null ? `Level ${freeLevel(plan)}` : levelList(plan).find((l) => l.z === z).title;
     $("level-name").showModal();
     $("l-name").focus();
     $("l-name").select();
   }
   $("level-new").onclick = () => {
-    if (plan.freeLevel() === void 0) say(tr5("levels.full"), true);
+    if (freeLevel(plan) === void 0) say(tr6("levels.full"), true);
     else askLevelName(null);
   };
   $("level-rename").onclick = () => askLevelName(level);
@@ -5060,7 +5057,7 @@ ${tr5("plan.hidden")}` : ""}`
   };
   $("l-form").onsubmit = (e) => {
     e.preventDefault();
-    const name = $("l-name").value.trim(), problem = plan.levelNameProblem(renaming, name);
+    const name = $("l-name").value.trim(), problem = levelNameProblem(plan, renaming, name);
     if (problem) {
       $("l-note").textContent = problem;
       $("l-name").focus();
@@ -5068,32 +5065,32 @@ ${tr5("plan.hidden")}` : ""}`
     }
     $("level-name").close();
     if (renaming === null) {
-      setLevel(plan.addLevel(name));
+      setLevel(addLevel(plan, name));
       refresh();
-      say(tr5("levels.added", { name }));
+      say(tr6("levels.added", { name }));
     } else {
-      plan.renameLevel(renaming, name);
+      renameLevel(plan, renaming, name);
       refresh();
     }
   };
   $("level-delete").onclick = () => {
-    const all2 = plan.levelList(), n = all2.findIndex((l) => l.z === level), { title, count: count2 } = all2[n];
+    const all2 = levelList(plan), n = all2.findIndex((l) => l.z === level), { title, count: count2 } = all2[n];
     if (all2.length < 2) {
-      say(tr5("levels.last"), true);
+      say(tr6("levels.last"), true);
       return;
     }
     if (count2) {
-      say(tr5("levels.notEmpty", { name: title, n: count2 }), true);
+      say(tr6("levels.notEmpty", { name: title, n: count2 }), true);
       return;
     }
-    plan.removeLevel(level);
+    removeLevel(plan, level);
     setLevel((all2[n - 1] || all2[n + 1]).z);
     refresh();
-    say(tr5("levels.deleted", { name: title }));
+    say(tr6("levels.deleted", { name: title }));
   };
   function refresh() {
     if ($("toast").classList.contains("bad")) $("toast").hidden = true;
-    const zs = plan.levelList().map((l) => l.z);
+    const zs = levelList(plan).map((l) => l.z);
     if (!zs.includes(level)) setLevel(zs.filter((z) => z < level).pop() ?? zs[0]);
     else renderLevels();
     sel = new Set([...sel].filter((i) => !plan.els[i].gone));
@@ -5106,11 +5103,11 @@ ${tr5("plan.hidden")}` : ""}`
   }
   function renderFile() {
     const dirty = !!plan?.dirty;
-    $("show-changes").textContent = tr5("file.changes", { n: plan ? changeList().length : 0 });
+    $("show-changes").textContent = tr6("file.changes", { n: plan ? changeList().length : 0 });
     $("file-name").textContent = plan ? plan.name : "";
     $("file-name").title = plan ? plan.name : "";
-    $("file-state").textContent = dirty ? tr5("file.dirty") : "";
-    document.title = plan ? `${dirty ? "• " : ""}${plan.name} - ${tr5("app.name")}` : tr5("app.name");
+    $("file-state").textContent = dirty ? tr6("file.dirty") : "";
+    document.title = plan ? `${dirty ? "• " : ""}${plan.name} - ${tr6("app.name")}` : tr6("app.name");
   }
   var undo = () => {
     if (plan.undo()) refresh();
@@ -5134,20 +5131,20 @@ ${tr5("plan.hidden")}` : ""}`
   }
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown = list.slice(0, 200);
-    $("u-text").textContent = tr5("unknown.text", { name });
+    $("u-text").textContent = tr6("unknown.text", { name });
     $("u-body").replaceChildren(
       ...shown.map(
         (u) => el(
           "tr",
           {},
           el("td", { textContent: what(u) }),
-          el("td", { textContent: u.id || tr5("unknown.noId") }),
-          el("td", { textContent: tr5("unknown.position", { x: u.x, y: u.y }) })
+          el("td", { textContent: u.id || tr6("unknown.noId") }),
+          el("td", { textContent: tr6("unknown.position", { x: u.x, y: u.y }) })
         )
       )
     );
     $("u-more").hidden = list.length <= shown.length;
-    $("u-more").textContent = tr5("unknown.more", { n: list.length - shown.length });
+    $("u-more").textContent = tr6("unknown.more", { n: list.length - shown.length });
     $("unknown").showModal();
   }
   function load(bytes, name) {
@@ -5159,7 +5156,7 @@ ${tr5("plan.hidden")}` : ""}`
         openUnknown(e.unknown, name);
         return;
       }
-      say(tr5("file.notOpened", { name, reason: e.message }), true);
+      say(tr6("file.notOpened", { name, reason: e.message }), true);
       return;
     }
     setTool(null);
@@ -5168,7 +5165,7 @@ ${tr5("plan.hidden")}` : ""}`
     $("find").value = "";
     $("toast").hidden = true;
     document.body.classList.add("loaded");
-    const all2 = plan.levelList();
+    const all2 = levelList(plan);
     level = (all2.find((l) => l.count) || all2[0]).z;
     ["download", "show-changes"].forEach((id) => {
       $(id).disabled = false;
@@ -5190,9 +5187,9 @@ ${tr5("plan.hidden")}` : ""}`
     ["white", "#ffffff"]
   ];
   function swatches(current, pickColour) {
-    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr5("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
+    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr6("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
     for (const [key, hex] of COLOURS) {
-      const name = tr5(`colour.${key}`), b = el("button", { type: "button", title: name });
+      const name = tr6(`colour.${key}`), b = el("button", { type: "button", title: name });
       b.setAttribute("aria-label", name);
       b.dataset.hex = hex;
       b.style.setProperty("--c", hex);
@@ -5210,7 +5207,7 @@ ${tr5("plan.hidden")}` : ""}`
       mark(other.value);
       pickColour(other.value);
     };
-    box.append(el("label", {}, `${tr5("colour.other")} `, other), none);
+    box.append(el("label", {}, `${tr6("colour.other")} `, other), none);
     if (current !== null) mark(current);
     return box;
   }
@@ -5238,7 +5235,7 @@ ${tr5("plan.hidden")}` : ""}`
       canvas.focus({ preventScroll: true });
     }
   });
-  var mayReplace = (closing) => !plan?.dirty || confirm(tr5(closing ? "file.loseClose" : "file.loseOpen"));
+  var mayReplace = (closing) => !plan?.dirty || confirm(tr6(closing ? "file.loseClose" : "file.loseOpen"));
   async function openFile(file) {
     if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
   }
@@ -5267,7 +5264,7 @@ ${tr5("plan.hidden")}` : ""}`
     setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
     plan.markSaved();
     refresh();
-    say(tr5("file.downloaded", { name: plan.name }));
+    say(tr6("file.downloaded", { name: plan.name }));
   }
   var pick = () => $("picker").click();
   $("picker").onchange = (e) => {
