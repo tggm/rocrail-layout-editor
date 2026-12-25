@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Plan, UnknownElements, setSymbols, shape, commonFields, plannedChanges } from '../src/core.js';
-import { I18n } from '../src/i18n.js';
+import { I18n } from '../src/lang/i18n.js';
 import { PALETTE } from '../src/palette.js';
 
 // Only the example is in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.

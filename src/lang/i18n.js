@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The texts of the interface. They are in lang/en.json and lang/de.json, and build.js puts both into the page.
-import en from './lang/en.json' with { type: 'json' };
-import de from './lang/de.json' with { type: 'json' };
+import en from './en.json' with { type: 'json' };
+import de from './de.json' with { type: 'json' };
 
 const all = { en, de };
 const filled = (v) => (typeof v === 'string' ? v !== '' : !!v && !!v.one && !!v.other);

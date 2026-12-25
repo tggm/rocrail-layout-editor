@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
 // Copyright (C) 2002-2014 Rob Versluis, Rocrail.net, GPL-2.0-or-later
-import { I18n } from './i18n.js';
+import { I18n } from './lang/i18n.js';
 import {
   Plan,
   setSymbols,

@@ -1,7 +1,7 @@
 // Layout editor: reads, checks and edits Rocrail plan files without rewriting them.
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { I18n } from './i18n.js';
+import { I18n } from './lang/i18n.js';
 
 const { tr, has } = I18n;
 // ---------- bytes <-> text. Text always maps back to the same bytes. ----------
