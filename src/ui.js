@@ -19,6 +19,14 @@ import { T } from './symbols/parts.js';
 import { ownSymbols, setOwnSymbols, readSymbol } from './symbols/own.js';
 import { isDark, drawSymbol, drawElement } from './symbols/element.js';
 import { applyTexts, startLanguage } from './components/language.js';
+import { startTooltips } from './components/tooltips.js';
+import { say, hideToast, hideBadToast } from './components/toast.js';
+import { showLegend } from './components/legend.js';
+import { undo, redo, renderUndo, startUndo } from './components/undo.js';
+import { startAbout } from './dialogs/about.js';
+import { startClosing } from './dialogs/closing.js';
+import { changeList, openChanges } from './dialogs/changes.js';
+import { openUnknown } from './dialogs/unknown.js';
 import { PALETTE } from './palette.js';
 import EXAMPLE from './example-station.xml';
 
@@ -550,11 +558,6 @@ window.addEventListener('blur', stopPan);
 // ---------- building ----------
 const BLANK =
   '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
-// The texts are in lang/: legend.drag is the key, legend.drag.does what it does.
-const LEGENDS = {
-  select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'],
-  build: ['place', 'rotate', 'view', 'zoom', 'back'],
-};
 // The piece from the palette that is being placed, or null.
 let tool = null;
 function setTool(t) {
@@ -567,11 +570,7 @@ function setTool(t) {
   $('ghost').replaceChildren();
   if (tool) select([]);
   $('grid').style.display = tool ? '' : 'none';
-  const rows = [...LEGENDS[tool ? 'build' : 'select']];
-  if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, 'line');
-  $('legend').replaceChildren(
-    ...rows.map((k) => el('span', {}, el('b', { textContent: tr(`legend.${k}`) }), `: ${tr(`legend.${k}.does`)}`)),
-  );
+  showLegend(tool);
 }
 function pieces(items) {
   const box = el('div', { className: 'tools' });
@@ -1146,124 +1145,9 @@ $('p-form').addEventListener('submit', (e) => {
   say(tr('props.changed', { n }));
 });
 
-// ---------- tooltips ----------
-// They open to the right of the left edge of a button, and move left when the plan area ends before they do. Esc hides them.
-document.querySelectorAll('.has-tip').forEach((t) => {
-  const tip = t.querySelector('.tip'),
-    place = () => {
-      tip.style.left = `${Math.min(0, $('stage').getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`;
-    };
-  for (const e of ['pointerenter', 'focusin']) t.addEventListener(e, place);
-  for (const e of ['pointerleave', 'focusout']) t.addEventListener(e, () => t.classList.remove('quiet'));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && t.matches(':hover, :focus-within')) t.classList.add('quiet');
-  });
-});
-
-// ---------- changes ----------
-// The three colour numbers of a tile count as one change.
-function changeList() {
-  const out = [],
-    seen = new Map(),
-    hex = (v) =>
-      v.some((n) => parseInt(n, 10))
-        ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, '0')).join('')}`
-        : '';
-  for (const c of state.plan.diff()) {
-    if (!/^bg(red|green|blue)$/.test(c.attr || '')) {
-      out.push(c);
-      continue;
-    }
-    if (seen.has(c.i)) continue;
-    seen.set(c.i, 1);
-    out.push({
-      i: c.i,
-      attr: 'bg',
-      before: hex(['bgred', 'bggreen', 'bgblue'].map((a) => state.plan.original(c.i, a))),
-      after: state.plan.colour(c.i),
-    });
-  }
-  return [...state.plan.levelDiff(), ...out];
-}
-function openChanges() {
-  const d = changeList(),
-    label = {
-      x: tr('changes.column'),
-      y: tr('changes.row'),
-      ori: tr('field.ori'),
-      id: tr('id'),
-      prev_id: tr('changes.previousId'),
-    };
-  $('c-empty').hidden = d.length > 0;
-  $('c-table').hidden = !d.length;
-  $('c-body').replaceChildren(
-    ...d.slice(0, 2000).map((c) =>
-      c.level
-        ? el(
-            'tr',
-            {},
-            el('td', { textContent: c.level.title || `Level ${c.level.z}` }),
-            ...(c.whole
-              ? [
-                  el('td', {
-                    colSpan: 3,
-                    textContent: tr(c.whole === 'added' ? 'changes.levelAdded' : 'changes.levelRemoved'),
-                  }),
-                ]
-              : [
-                  el('td', { textContent: tr('changes.levelName') }),
-                  el('td', { textContent: c.before || tr('empty') }),
-                  el('td', { textContent: c.after }),
-                ]),
-          )
-        : el(
-            'tr',
-            {},
-            el('td', { textContent: state.plan.id(c.i) || state.plan.els[c.i].tag }),
-            ...(c.whole
-              ? [
-                  el('td', {
-                    colSpan: 3,
-                    textContent: tr(c.whole === 'added' ? 'changes.added' : 'changes.removed', {
-                      what: cap(kindName(state.plan.kind(c.i), 1)),
-                    }),
-                  }),
-                ]
-              : [
-                  el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
-                  el('td', { textContent: c.before || tr('empty') }),
-                  el('td', { textContent: c.after || tr('empty') }),
-                ]),
-          ),
-    ),
-  );
-  $('changes').showModal();
-}
-// ---------- about, change log ----------
-for (const id of ['show-about', 'about-first']) $(id).onclick = () => $('about').showModal();
-$('show-news').onclick = () => $('news').showModal();
-$('copy-eth').onclick = async () => {
-  const b = $('copy-eth');
-  let t = tr('about.copied');
-  try {
-    await navigator.clipboard.writeText($('eth').textContent);
-  } catch (_) {
-    getSelection().selectAllChildren($('eth'));
-    t = tr('about.pressCopy');
-  }
-  b.textContent = t;
-  setTimeout(() => {
-    b.textContent = tr('about.copy');
-  }, 2500);
-};
-document.querySelectorAll('dialog').forEach((d) => {
-  d.querySelectorAll('[data-close]').forEach((b) => {
-    b.onclick = () => d.close();
-  });
-  d.addEventListener('close', () => {
-    if (state.plan) focusPlan();
-  });
-});
+startTooltips();
+startAbout();
+startClosing();
 
 // ---------- checks panel ----------
 function renderChecks() {
@@ -1450,56 +1334,6 @@ function renderFile() {
   $('file-state').textContent = dirty ? tr('file.dirty') : '';
   document.title = state.plan ? `${dirty ? '• ' : ''}${state.plan.name} - ${tr('app.name')}` : tr('app.name');
 }
-function renderUndo() {
-  $('undo').disabled = !state.plan.past.length;
-  $('redo').disabled = !state.plan.future.length;
-}
-const undo = () => {
-    if (state.plan.undo()) refresh();
-  },
-  redo = () => {
-    if (state.plan.redo()) refresh();
-  };
-let timer;
-function say(t, bad) {
-  const s = $('toast');
-  s.textContent = t;
-  s.classList.toggle('bad', !!bad);
-  s.hidden = false;
-  clearTimeout(timer);
-  timer = setTimeout(
-    () => {
-      s.hidden = true;
-    },
-    bad ? 9000 : 3500,
-  );
-}
-function hideToast() {
-  $('toast').hidden = true;
-}
-function hideBadToast() {
-  if ($('toast').classList.contains('bad')) $('toast').hidden = true;
-}
-// Stops: the plan in use stays as it is, and the new one is not opened.
-function openUnknown(list, name) {
-  const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ''}>`,
-    shown = list.slice(0, 200);
-  $('u-text').textContent = tr('unknown.text', { name });
-  $('u-body').replaceChildren(
-    ...shown.map((u) =>
-      el(
-        'tr',
-        {},
-        el('td', { textContent: what(u) }),
-        el('td', { textContent: u.id || tr('unknown.noId') }),
-        el('td', { textContent: tr('unknown.position', { x: u.x, y: u.y }) }),
-      ),
-    ),
-  );
-  $('u-more').hidden = list.length <= shown.length;
-  $('u-more').textContent = tr('unknown.more', { n: list.length - shown.length });
-  $('unknown').showModal();
-}
 function load(bytes, name) {
   let next;
   try {
@@ -1642,8 +1476,7 @@ $('close').onclick = closePlan;
 $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml');
 $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
 $('download').onclick = download;
-$('undo').onclick = undo;
-$('redo').onclick = redo;
+startUndo();
 $('show-changes').onclick = openChanges;
 $('sel-props').onclick = () => openProperties();
 $('sel-rotate').onclick = () => turn(true);

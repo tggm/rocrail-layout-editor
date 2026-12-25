@@ -1,0 +1,21 @@
+// Copyright (C) 2026 Tiago Matias and contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The legend of keys and mouse actions at the bottom of the page.
+import { I18n } from '../lang/i18n.js';
+import { $, el } from '../dom.js';
+
+const { tr } = I18n;
+
+// The texts are in lang/: legend.drag is the key, legend.drag.does what it does.
+const LEGENDS = {
+  select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'],
+  build: ['place', 'rotate', 'view', 'zoom', 'back'],
+};
+// tool: the piece that is being placed, or null.
+export function showLegend(tool) {
+  const rows = [...LEGENDS[tool ? 'build' : 'select']];
+  if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, 'line');
+  $('legend').replaceChildren(
+    ...rows.map((k) => el('span', {}, el('b', { textContent: tr(`legend.${k}`) }), `: ${tr(`legend.${k}.does`)}`)),
+  );
+}

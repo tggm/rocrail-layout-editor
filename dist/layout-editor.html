@@ -3781,6 +3781,194 @@ ${tr7("plan.hidden")}` : ""}`
     });
   }
 
+  // src/components/tooltips.js
+  function startTooltips() {
+    document.querySelectorAll(".has-tip").forEach((t) => {
+      const tip = t.querySelector(".tip"), place2 = () => {
+        tip.style.left = `${Math.min(0, $("stage").getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`;
+      };
+      for (const e of ["pointerenter", "focusin"]) t.addEventListener(e, place2);
+      for (const e of ["pointerleave", "focusout"]) t.addEventListener(e, () => t.classList.remove("quiet"));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && t.matches(":hover, :focus-within")) t.classList.add("quiet");
+      });
+    });
+  }
+
+  // src/components/toast.js
+  var timer;
+  function say(t, bad) {
+    const s = $("toast");
+    s.textContent = t;
+    s.classList.toggle("bad", !!bad);
+    s.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        s.hidden = true;
+      },
+      bad ? 9e3 : 3500
+    );
+  }
+  function hideToast() {
+    $("toast").hidden = true;
+  }
+  function hideBadToast() {
+    if ($("toast").classList.contains("bad")) $("toast").hidden = true;
+  }
+
+  // src/components/legend.js
+  var { tr: tr9 } = I18n;
+  var LEGENDS = {
+    select: ["drag", "move", "add", "rotate", "view", "zoom", "menu", "ids", "find"],
+    build: ["place", "rotate", "view", "zoom", "back"]
+  };
+  function showLegend(tool2) {
+    const rows = [...LEGENDS[tool2 ? "build" : "select"]];
+    if (tool2 && tool2.tag === "tk" && tool2.attrs.type === "straight") rows.splice(1, 0, "line");
+    $("legend").replaceChildren(
+      ...rows.map((k) => el("span", {}, el("b", { textContent: tr9(`legend.${k}`) }), `: ${tr9(`legend.${k}.does`)}`))
+    );
+  }
+
+  // src/components/undo.js
+  function renderUndo() {
+    $("undo").disabled = !state.plan.past.length;
+    $("redo").disabled = !state.plan.future.length;
+  }
+  var undo = () => {
+    if (state.plan.undo()) refresh();
+  };
+  var redo = () => {
+    if (state.plan.redo()) refresh();
+  };
+  function startUndo() {
+    $("undo").onclick = undo;
+    $("redo").onclick = redo;
+  }
+
+  // src/dialogs/about.js
+  var { tr: tr10 } = I18n;
+  function startAbout() {
+    for (const id of ["show-about", "about-first"]) $(id).onclick = () => $("about").showModal();
+    $("show-news").onclick = () => $("news").showModal();
+    $("copy-eth").onclick = async () => {
+      const b = $("copy-eth");
+      let t = tr10("about.copied");
+      try {
+        await navigator.clipboard.writeText($("eth").textContent);
+      } catch (_) {
+        getSelection().selectAllChildren($("eth"));
+        t = tr10("about.pressCopy");
+      }
+      b.textContent = t;
+      setTimeout(() => {
+        b.textContent = tr10("about.copy");
+      }, 2500);
+    };
+  }
+
+  // src/dialogs/closing.js
+  function startClosing() {
+    document.querySelectorAll("dialog").forEach((d) => {
+      d.querySelectorAll("[data-close]").forEach((b) => {
+        b.onclick = () => d.close();
+      });
+      d.addEventListener("close", () => {
+        if (state.plan) focusPlan();
+      });
+    });
+  }
+
+  // src/dialogs/changes.js
+  var { tr: tr11 } = I18n;
+  function changeList() {
+    const out = [], seen = /* @__PURE__ */ new Map(), hex = (v) => v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, "0")).join("")}` : "";
+    for (const c of state.plan.diff()) {
+      if (!/^bg(red|green|blue)$/.test(c.attr || "")) {
+        out.push(c);
+        continue;
+      }
+      if (seen.has(c.i)) continue;
+      seen.set(c.i, 1);
+      out.push({
+        i: c.i,
+        attr: "bg",
+        before: hex(["bgred", "bggreen", "bgblue"].map((a) => state.plan.original(c.i, a))),
+        after: state.plan.colour(c.i)
+      });
+    }
+    return [...state.plan.levelDiff(), ...out];
+  }
+  function openChanges() {
+    const d = changeList(), label = {
+      x: tr11("changes.column"),
+      y: tr11("changes.row"),
+      ori: tr11("field.ori"),
+      id: tr11("id"),
+      prev_id: tr11("changes.previousId")
+    };
+    $("c-empty").hidden = d.length > 0;
+    $("c-table").hidden = !d.length;
+    $("c-body").replaceChildren(
+      ...d.slice(0, 2e3).map(
+        (c) => c.level ? el(
+          "tr",
+          {},
+          el("td", { textContent: c.level.title || `Level ${c.level.z}` }),
+          ...c.whole ? [
+            el("td", {
+              colSpan: 3,
+              textContent: tr11(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
+            })
+          ] : [
+            el("td", { textContent: tr11("changes.levelName") }),
+            el("td", { textContent: c.before || tr11("empty") }),
+            el("td", { textContent: c.after })
+          ]
+        ) : el(
+          "tr",
+          {},
+          el("td", { textContent: state.plan.id(c.i) || state.plan.els[c.i].tag }),
+          ...c.whole ? [
+            el("td", {
+              colSpan: 3,
+              textContent: tr11(c.whole === "added" ? "changes.added" : "changes.removed", {
+                what: cap(kindName(state.plan.kind(c.i), 1))
+              })
+            })
+          ] : [
+            el("td", { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
+            el("td", { textContent: c.before || tr11("empty") }),
+            el("td", { textContent: c.after || tr11("empty") })
+          ]
+        )
+      )
+    );
+    $("changes").showModal();
+  }
+
+  // src/dialogs/unknown.js
+  var { tr: tr12 } = I18n;
+  function openUnknown(list, name) {
+    const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown = list.slice(0, 200);
+    $("u-text").textContent = tr12("unknown.text", { name });
+    $("u-body").replaceChildren(
+      ...shown.map(
+        (u) => el(
+          "tr",
+          {},
+          el("td", { textContent: what(u) }),
+          el("td", { textContent: u.id || tr12("unknown.noId") }),
+          el("td", { textContent: tr12("unknown.position", { x: u.x, y: u.y }) })
+        )
+      )
+    );
+    $("u-more").hidden = list.length <= shown.length;
+    $("u-more").textContent = tr12("unknown.more", { n: list.length - shown.length });
+    $("unknown").showModal();
+  }
+
   // src/palette.js
   var PALETTE = [
     [
@@ -3921,7 +4109,7 @@ ${tr7("plan.hidden")}` : ""}`
   var example_station_default = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n  <tklist>\n    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>\n    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>\n    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>\n    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>\n    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>\n    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>\n    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>\n    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>\n    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>\n    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>\n    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>\n    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>\n    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>\n    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>\n    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>\n    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>\n    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>\n    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>\n    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>\n    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>\n    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>\n    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>\n    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>\n    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>\n    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>\n    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>\n    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>\n    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>\n    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>\n    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>\n    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>\n    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>\n    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>\n    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>\n    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>\n    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>\n    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>\n    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>\n    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>\n    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>\n  </tklist>\n  <swlist>\n    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n  </swlist>\n  <fblist>\n    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>\n  </fblist>\n  <bklist>\n    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n  </bklist>\n  <txlist>\n    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>\n    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>\n  </txlist>\n</plan>\n';
 
   // src/ui.js
-  var { tr: tr9 } = I18n;
+  var { tr: tr13 } = I18n;
   var MARGIN = 40;
   startLanguage();
   var canvas = $("canvas");
@@ -3998,7 +4186,7 @@ ${tr7("plan.hidden")}` : ""}`
     $("selection").hidden = !n;
     if (n) {
       const [f] = state.sel;
-      $("sel-title").textContent = n === 1 ? state.plan.id(f) || tr9("noId") : tr9("selection.count", { n });
+      $("sel-title").textContent = n === 1 ? state.plan.id(f) || tr13("noId") : tr13("selection.count", { n });
       $("sel-detail").textContent = n === 1 ? nameOf(f) : kinds.map(([k, e]) => count(k, e.length)).join(", ");
     }
     paintLit();
@@ -4024,12 +4212,12 @@ ${tr7("plan.hidden")}` : ""}`
     if (on) $("lit-note").textContent = litText(ids2, lit, owners);
   }
   function litText(ids2, lit, owners) {
-    if (!ids2.length) return state.sel.size === 1 ? tr9("lit.none.one") : tr9("lit.none.other");
+    if (!ids2.length) return state.sel.size === 1 ? tr13("lit.none.one") : tr13("lit.none.other");
     const n = lit.length, one = ids2.length === 1, titles = new Map(levelList(state.plan).map((l) => [l.z, l.title]));
-    const total = one ? n ? tr9("lit.count", { n, id: ids2[0] }) : tr9("lit.count.zero", { id: ids2[0] }) : n ? tr9("lit.several", { n, ids: ids2.length }) : tr9("lit.several.zero", { ids: ids2.length });
-    const others = [...titles].map(([z, title]) => ({ title, n: z === state.level ? 0 : lit.filter((i) => state.plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr9("lit.onLevel", { n: l.n, level: l.title }));
+    const total = one ? n ? tr13("lit.count", { n, id: ids2[0] }) : tr13("lit.count.zero", { id: ids2[0] }) : n ? tr13("lit.several", { n, ids: ids2.length }) : tr13("lit.several.zero", { ids: ids2.length });
+    const others = [...titles].map(([z, title]) => ({ title, n: z === state.level ? 0 : lit.filter((i) => state.plan.level(i) === z).length })).filter((l) => l.n).map((l) => tr13("lit.onLevel", { n: l.n, level: l.title }));
     const far = one ? owners.filter((i) => state.plan.level(i) !== state.level).map(
-      (i) => tr9("lit.elsewhere", {
+      (i) => tr13("lit.elsewhere", {
         what: `${cap(nameOf(i))} ${state.plan.id(i)}`,
         level: titles.get(state.plan.level(i))
       })
@@ -4037,7 +4225,7 @@ ${tr7("plan.hidden")}` : ""}`
     return [
       [total, ...others].join(", "),
       ...far,
-      ...one && n && !owners.length ? [tr9("lit.missing", { id: ids2[0] })] : []
+      ...one && n && !owners.length ? [tr13("lit.missing", { id: ids2[0] })] : []
     ].join(". ");
   }
   function select(els) {
@@ -4240,27 +4428,27 @@ ${tr7("plan.hidden")}` : ""}`
   });
   function openMenu(p, onElement) {
     const kinds = byKind([...state.sel]), items = onElement ? [
-      [tr9("menu.properties"), tr9("key.enter"), () => openProperties()],
-      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr9("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
+      [tr13("menu.properties"), tr13("key.enter"), () => openProperties()],
+      ...kinds.length > 1 ? kinds.map(([k, e]) => [tr13("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
         [
-          tr9("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
+          tr13("menu.allKind", { kinds: kindName(kinds[0][0], 2) }),
           "",
           () => select(visible().filter((i) => state.plan.kind(i) === kinds[0][0]))
         ]
       ],
-      [tr9("menu.rotate"), "R", () => turn(true)],
-      [tr9("menu.rotateBack"), tr9("key.shiftR"), () => turn(false)],
-      [tr9("menu.colour"), "", () => openColours()],
-      [tr9("menu.delete"), tr9("key.delete"), () => removeSelection()],
-      [tr9("menu.invert"), "", () => select(visible().filter((i) => !state.sel.has(i)))],
-      [tr9("menu.clear"), tr9("key.esc"), () => select([])]
+      [tr13("menu.rotate"), "R", () => turn(true)],
+      [tr13("menu.rotateBack"), tr13("key.shiftR"), () => turn(false)],
+      [tr13("menu.colour"), "", () => openColours()],
+      [tr13("menu.delete"), tr13("key.delete"), () => removeSelection()],
+      [tr13("menu.invert"), "", () => select(visible().filter((i) => !state.sel.has(i)))],
+      [tr13("menu.clear"), tr13("key.esc"), () => select([])]
     ] : [
-      [tr9("menu.addColumns"), "", () => addSpace(5, 0)],
-      [tr9("menu.addRows"), "", () => addSpace(0, 5)],
-      [tr9("menu.all"), tr9("key.ctrlA"), () => select(visible())],
-      [tr9("menu.fit"), "F", () => fit()],
+      [tr13("menu.addColumns"), "", () => addSpace(5, 0)],
+      [tr13("menu.addRows"), "", () => addSpace(0, 5)],
+      [tr13("menu.all"), tr13("key.ctrlA"), () => select(visible())],
+      [tr13("menu.fit"), "F", () => fit()],
       [
-        isDark(bg) ? tr9("menu.light") : tr9("menu.dark"),
+        isDark(bg) ? tr13("menu.light") : tr13("menu.dark"),
         "",
         () => setBackground(isDark(bg) ? "#dfe4e0" : "#2b3431")
       ]
@@ -4364,10 +4552,6 @@ ${tr7("plan.hidden")}` : ""}`
   });
   window.addEventListener("blur", stopPan);
   var BLANK = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
-  var LEGENDS = {
-    select: ["drag", "move", "add", "rotate", "view", "zoom", "menu", "ids", "find"],
-    build: ["place", "rotate", "view", "zoom", "back"]
-  };
   var tool = null;
   function setTool(t) {
     tool = t ? { tag: t.tag, attrs: t.attrs, button: t.button, ori: t.button.dataset.ori || "west" } : null;
@@ -4377,19 +4561,15 @@ ${tr7("plan.hidden")}` : ""}`
     $("ghost").replaceChildren();
     if (tool) select([]);
     $("grid").style.display = tool ? "" : "none";
-    const rows = [...LEGENDS[tool ? "build" : "select"]];
-    if (tool && tool.tag === "tk" && tool.attrs.type === "straight") rows.splice(1, 0, "line");
-    $("legend").replaceChildren(
-      ...rows.map((k) => el("span", {}, el("b", { textContent: tr9(`legend.${k}`) }), `: ${tr9(`legend.${k}.does`)}`))
-    );
+    showLegend(tool);
   }
   function pieces(items) {
     const box = el("div", { className: "tools" });
     for (const [key, tag, attrs, own2] of items) {
-      const name = own2 || tr9(`piece.${key}`), f = footprint(
+      const name = own2 || tr13(`piece.${key}`), f = footprint(
         shape(tag, (a) => attrs[a]),
         "west"
-      ), b = el("button", { type: "button", title: tr9("piece.tip", { name }) }), pic = svg("svg", {
+      ), b = el("button", { type: "button", title: tr13("piece.tip", { name }) }), pic = svg("svg", {
         viewBox: `0 0 ${f.w * T} ${f.h * T}`,
         "aria-hidden": "true",
         style: `aspect-ratio: ${f.w} / ${f.h}`
@@ -4419,7 +4599,7 @@ ${tr7("plan.hidden")}` : ""}`
   });
   function drawPalette() {
     for (const { key, items, box } of groups)
-      box.replaceChildren(el("summary", { textContent: tr9(`group.${key}`) }), pieces(items));
+      box.replaceChildren(el("summary", { textContent: tr13(`group.${key}`) }), pieces(items));
   }
   drawPalette();
   var SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i;
@@ -4430,16 +4610,16 @@ ${tr7("plan.hidden")}` : ""}`
     const box = $("own"), open = el("button", {
       type: "button",
       id: "own-open",
-      textContent: map.size ? tr9("own.another") : tr9("own.choose")
+      textContent: map.size ? tr13("own.another") : tr13("own.choose")
     }), row = el(
       "div",
       { className: "own" },
-      el("p", { textContent: map.size ? tr9("own.count", { n: map.size }) : tr9("own.intro") }),
+      el("p", { textContent: map.size ? tr13("own.count", { n: map.size }) : tr13("own.intro") }),
       open
     );
     open.onclick = () => $("folder").click();
     if (map.size) {
-      const x = el("button", { type: "button", id: "own-remove", textContent: tr9("own.stop") });
+      const x = el("button", { type: "button", id: "own-remove", textContent: tr13("own.stop") });
       x.onclick = () => {
         forget(STORE);
         useSymbols(/* @__PURE__ */ new Map());
@@ -4448,11 +4628,11 @@ ${tr7("plan.hidden")}` : ""}`
     }
     const nr = (k) => parseInt(k.split("-")[1], 10), usable = [...map.keys()].filter((k) => /^(accessory|button)-/.test(k)).sort((a, b) => a.split("-")[0].localeCompare(b.split("-")[0]) || nr(a) - nr(b));
     box.replaceChildren(
-      el("summary", { textContent: tr9("own.title") }),
+      el("summary", { textContent: tr13("own.title") }),
       row,
       pieces(
         usable.map(
-          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr9("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr9("own.output", { number: nr(k) })]
+          (k) => k[0] === "a" ? ["", "sw", { type: "accessory", accnr: String(nr(k)) }, tr13("own.accessory", { number: nr(k) })] : ["", "co", { svgtype: String(nr(k)) }, tr13("own.output", { number: nr(k) })]
         )
       )
     );
@@ -4472,14 +4652,14 @@ ${tr7("plan.hidden")}` : ""}`
       else bad++;
     }
     if (!map.size) {
-      say(tr9("own.noneFound"), true);
+      say(tr13("own.noneFound"), true);
       return;
     }
     const kept = remember(STORE, JSON.stringify([...map]));
     useSymbols(map);
     $("own").open = true;
     say(
-      [tr9(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr9("own.notKept")]].join(". ")
+      [tr13(bad ? "own.loadedSome" : "own.loaded", { n: map.size, bad }), ...kept ? [] : [tr13("own.notKept")]].join(". ")
     );
   }
   $("folder").onchange = (e) => {
@@ -4547,7 +4727,7 @@ ${tr7("plan.hidden")}` : ""}`
         get,
         o,
         { x: attrs.x, y: attrs.y, ...f },
-        tag === "bk" || tag === "sb" ? tr9("plan.newBlock") : ""
+        tag === "bk" || tag === "sb" ? tr13("plan.newBlock") : ""
       );
       n.append(svg("rect", { class: "hit", x: 0.75, y: 0.75, width: f.w * T - 1.5, height: f.h * T - 1.5, rx: 3 }));
       n.classList.add("on");
@@ -4559,7 +4739,7 @@ ${tr7("plan.hidden")}` : ""}`
     if (!items.length) return;
     const n = place(state.plan, items);
     if (!n) {
-      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr9("place.edge") : tr9("place.noRoom"), true);
+      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr13("place.edge") : tr13("place.noRoom"), true);
       paintGhost();
       return;
     }
@@ -4575,7 +4755,7 @@ ${tr7("plan.hidden")}` : ""}`
     const s = new Set(els);
     nodes.forEach((n, i) => n.classList.toggle("blocks", s.has(i)));
   };
-  var nameList = (els) => tr9(els.length > 3 ? "place.blockedMore" : "place.blocked", {
+  var nameList = (els) => tr13(els.length > 3 ? "place.blockedMore" : "place.blocked", {
     n: els.length,
     more: els.length - 3,
     ids: els.slice(0, 3).map((i) => state.plan.id(i)).join(", ")
@@ -4583,7 +4763,7 @@ ${tr7("plan.hidden")}` : ""}`
   function moveSelection(wx, wy) {
     const els = [...state.sel], { dx, dy } = withinPlan(state.plan, els, wx, wy);
     if (!dx && !dy) {
-      say(tr9("place.edge"), true);
+      say(tr13("place.edge"), true);
       return;
     }
     if (move(state.plan, els, dx, dy)) refresh();
@@ -4592,24 +4772,24 @@ ${tr7("plan.hidden")}` : ""}`
   function turn(clockwise) {
     if (!state.sel.size) return;
     if (rotate(state.plan, [...state.sel], clockwise)) refresh();
-    else say(tr9("rotate.noRoom"), true);
+    else say(tr13("rotate.noRoom"), true);
   }
   function addSpace(dx, dy) {
     const els = visible();
     if (els.length) {
       move(state.plan, els, dx, dy);
       refresh();
-      say(tr9(dx ? "space.columns" : "space.rows", { n: dx || dy }));
+      say(tr13(dx ? "space.columns" : "space.rows", { n: dx || dy }));
     }
   }
   function removeSelection() {
     const els = [...state.sel], used = els.filter(
       (i) => state.plan.els[i].tag !== "st" && mentions(state.plan, i) || blockIdUsers(state.plan, i).some((u) => !state.sel.has(u))
     );
-    if (used.length && !confirm(tr9("delete.used", { n: used.length, id: state.plan.id(used[0]) }))) return;
+    if (used.length && !confirm(tr13("delete.used", { n: used.length, id: state.plan.id(used[0]) }))) return;
     const n = state.plan.remove(els), routes = els.some((i) => state.plan.els[i].tag === "st");
     refresh();
-    say([tr9("delete.done", { n }), ...routes ? [tr9("delete.routes")] : []].join(". "));
+    say([tr13("delete.done", { n }), ...routes ? [tr13("delete.routes")] : []].join(". "));
   }
   var tab = "all";
   var form = {};
@@ -4627,18 +4807,18 @@ ${tr7("plan.hidden")}` : ""}`
   function renderProperties() {
     const kinds = byKind([...state.sel]), els = targets(), one = els.length === 1 && state.sel.size === 1, i0 = els[0];
     newId = null;
-    $("p-title").textContent = one ? state.plan.id(i0) || tr9("noId") : tr9("props.title", { n: els.length });
+    $("p-title").textContent = one ? state.plan.id(i0) || tr13("noId") : tr13("props.title", { n: els.length });
     const b = state.plan.box(i0);
-    $("p-sub").textContent = one ? tr9("props.position", {
-      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(state.plan.kind(i0)) && state.plan.shape(i0).type !== "accessory" ? ` (${tr9(`type.${state.plan.shape(i0).type}`)})` : ""}`,
+    $("p-sub").textContent = one ? tr13("props.position", {
+      what: `${cap(nameOf(i0))}${["tk", "sw", "x"].includes(state.plan.kind(i0)) && state.plan.shape(i0).type !== "accessory" ? ` (${tr13(`type.${state.plan.shape(i0).type}`)})` : ""}`,
       x: b.x,
       y: b.y,
-      facing: tr9(`facing.${state.plan.ori(i0)}`)
-    }) : tr9("props.shared");
+      facing: tr13(`facing.${state.plan.ori(i0)}`)
+    }) : tr13("props.shared");
     $("tabs").hidden = kinds.length < 2;
     $("tabs").replaceChildren(
       ...[
-        ["all", tr9("props.all", { n: state.sel.size })],
+        ["all", tr13("props.all", { n: state.sel.size })],
         ...kinds.map(([k, e]) => [k, `${cap(kindName(k, 2))} (${e.length})`])
       ].map(([k, t]) => {
         const x = el("button", { type: "button", textContent: t });
@@ -4654,12 +4834,12 @@ ${tr7("plan.hidden")}` : ""}`
     );
     const fields = commonFields(state.plan, els);
     $("fields").replaceChildren(...one ? [idField(i0)] : [], ...fields.map((a) => field(a, els)));
-    if (!fields.length) $("fields").append(el("p", { textContent: tr9("props.noneShared") }));
+    if (!fields.length) $("fields").append(el("p", { textContent: tr13("props.noneShared") }));
     $("raw").hidden = !one;
     if (one)
       $("raw-list").replaceChildren(
         ...[...state.plan.els[i0].attrs.keys()].map(
-          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: state.plan.get(i0, a) || tr9("empty") }))
+          (a) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: state.plan.get(i0, a) || tr13("empty") }))
         )
       );
     updatePlanned();
@@ -4675,7 +4855,7 @@ ${tr7("plan.hidden")}` : ""}`
     }))
       input.setAttribute(k, v);
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", tr9("props.refs"));
+    list.setAttribute("aria-label", tr13("props.refs"));
     const close = () => {
       list.hidden = true;
       at = -1;
@@ -4766,10 +4946,10 @@ ${tr7("plan.hidden")}` : ""}`
     };
     if (f.type === "colour") {
       const now = [...new Set(els.map((i) => state.plan.colour(i)))], note2 = el("p", { className: "note", id: `${id}-note` });
-      note2.dataset.help = now.length > 1 ? tr9("colour.several") : now[0] ? tr9("colour.now", { hex: now[0] }) : tr9("colour.no");
+      note2.dataset.help = now.length > 1 ? tr13("colour.several") : now[0] ? tr13("colour.now", { hex: now[0] }) : tr13("colour.no");
       input = swatches(now.length > 1 ? null : now[0], (hex) => {
         form.bg = { value: hex };
-        note2.dataset.help = hex ? tr9("colour.willBe", { hex }) : tr9("colour.willBeNone");
+        note2.dataset.help = hex ? tr13("colour.willBe", { hex }) : tr13("colour.willBeNone");
         updatePlanned();
       });
       input.id = id;
@@ -4782,7 +4962,7 @@ ${tr7("plan.hidden")}` : ""}`
     if (f.options) {
       const at = (i) => attr === "ori" ? state.plan.ori(i) : state.plan.get(i, attr) || Object.keys(f.options)[0], now = [...new Set(els.map(at))];
       input = el("select", { id });
-      if (now.length > 1) input.append(el("option", { value: "", textContent: tr9("props.mixed") }));
+      if (now.length > 1) input.append(el("option", { value: "", textContent: tr13("props.mixed") }));
       for (const [v, t] of Object.entries(f.options)) input.append(el("option", { value: v, textContent: t }));
       input.value = now.length > 1 ? "" : now[0];
       input.onchange = () => {
@@ -4794,10 +4974,10 @@ ${tr7("plan.hidden")}` : ""}`
       input = el("select", { id });
       const v = values[0];
       if (mixed || v !== "true" && v !== "false")
-        input.append(el("option", { value: "", textContent: mixed ? tr9("props.mixed") : tr9("props.notSet") }));
+        input.append(el("option", { value: "", textContent: mixed ? tr13("props.mixed") : tr13("props.notSet") }));
       input.append(
-        el("option", { value: "true", textContent: tr9("props.on") }),
-        el("option", { value: "false", textContent: tr9("props.off") })
+        el("option", { value: "true", textContent: tr13("props.on") }),
+        el("option", { value: "false", textContent: tr13("props.off") })
       );
       input.value = mixed ? "" : v === "true" || v === "false" ? v : "";
       input.onchange = read;
@@ -4806,14 +4986,14 @@ ${tr7("plan.hidden")}` : ""}`
         id,
         type: "text",
         value: mixed ? "" : values[0],
-        placeholder: mixed ? tr9("props.several") : tr9("props.empty"),
+        placeholder: mixed ? tr13("props.several") : tr13("props.empty"),
         autocomplete: "off",
         spellcheck: false
       });
       if (f.type === "int") input.inputMode = "numeric";
       input.oninput = read;
     }
-    const help = attr === "addr1" && els.every((i) => state.plan.kind(i) === "x") ? tr9("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
+    const help = attr === "addr1" && els.every((i) => state.plan.kind(i) === "x") ? tr13("props.slipHelp") : f.help || "", note = el("p", { className: "note", id: `${id}-note`, textContent: help });
     note.dataset.help = help;
     input.setAttribute("aria-describedby", note.id);
     wrap.append(label, input);
@@ -4823,7 +5003,7 @@ ${tr7("plan.hidden")}` : ""}`
       c.onchange = () => {
         if (form[attr]) read();
       };
-      wrap.append(el("label", { className: "check" }, c, tr9("props.count")));
+      wrap.append(el("label", { className: "check" }, c, tr13("props.count")));
     }
     wrap.append(note);
     return wrap;
@@ -4837,13 +5017,13 @@ ${tr7("plan.hidden")}` : ""}`
       spellcheck: false,
       disabled: used > 0
     }), note = el("p", { className: "note", id: "f-id-note" });
-    note.dataset.help = used ? tr9("id.used") : tr9("id.follow");
+    note.dataset.help = used ? tr13("id.used") : tr13("id.follow");
     input.setAttribute("aria-describedby", note.id);
     input.oninput = () => {
       newId = input.value === state.plan.id(i) ? null : input.value;
       updatePlanned();
     };
-    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr9("id") }), input, note);
+    return el("div", { className: "field" }, el("label", { htmlFor: "f-id", textContent: tr13("id") }), input, note);
   }
   function updatePlanned() {
     const els = targets(), { changes, errors, skipped } = plannedChanges(state.plan, els, form);
@@ -4859,9 +5039,9 @@ ${tr7("plan.hidden")}` : ""}`
     for (const attr of commonFields(state.plan, els)) {
       const note = $(`f-${attr}-note`), err = errors[attr];
       let t = err || note.dataset.help;
-      if (!err && attr === "blockid" && skipped.length) t = tr9("props.skipped", { id: form.blockid.value.trim() });
+      if (!err && attr === "blockid" && skipped.length) t = tr13("props.skipped", { id: form.blockid.value.trim() });
       if (!err && form[attr]?.count)
-        t = tr9("props.range", {
+        t = tr13("props.range", {
           from: parseInt(form[attr].value, 10),
           to: parseInt(form[attr].value, 10) + els.length - 1
         });
@@ -4869,7 +5049,7 @@ ${tr7("plan.hidden")}` : ""}`
       note.classList.toggle("error", !!err);
       $(`f-${attr}`).setAttribute("aria-invalid", String(!!err));
     }
-    $("planned").textContent = Object.keys(errors).length ? tr9("props.fix") : n ? tr9("props.willChange", { n }) : tr9("props.nothing");
+    $("planned").textContent = Object.keys(errors).length ? tr13("props.fix") : n ? tr13("props.willChange", { n }) : tr13("props.nothing");
     $("apply").disabled = !n || Object.keys(errors).length > 0;
     return changes;
   }
@@ -4879,107 +5059,11 @@ ${tr7("plan.hidden")}` : ""}`
     const n = state.plan.apply(updatePlanned());
     $("properties").close();
     refresh();
-    say(tr9("props.changed", { n }));
+    say(tr13("props.changed", { n }));
   });
-  document.querySelectorAll(".has-tip").forEach((t) => {
-    const tip = t.querySelector(".tip"), place2 = () => {
-      tip.style.left = `${Math.min(0, $("stage").getBoundingClientRect().right - 16 - tip.offsetWidth - t.getBoundingClientRect().left)}px`;
-    };
-    for (const e of ["pointerenter", "focusin"]) t.addEventListener(e, place2);
-    for (const e of ["pointerleave", "focusout"]) t.addEventListener(e, () => t.classList.remove("quiet"));
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && t.matches(":hover, :focus-within")) t.classList.add("quiet");
-    });
-  });
-  function changeList() {
-    const out = [], seen = /* @__PURE__ */ new Map(), hex = (v) => v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, "0")).join("")}` : "";
-    for (const c of state.plan.diff()) {
-      if (!/^bg(red|green|blue)$/.test(c.attr || "")) {
-        out.push(c);
-        continue;
-      }
-      if (seen.has(c.i)) continue;
-      seen.set(c.i, 1);
-      out.push({
-        i: c.i,
-        attr: "bg",
-        before: hex(["bgred", "bggreen", "bgblue"].map((a) => state.plan.original(c.i, a))),
-        after: state.plan.colour(c.i)
-      });
-    }
-    return [...state.plan.levelDiff(), ...out];
-  }
-  function openChanges() {
-    const d = changeList(), label = {
-      x: tr9("changes.column"),
-      y: tr9("changes.row"),
-      ori: tr9("field.ori"),
-      id: tr9("id"),
-      prev_id: tr9("changes.previousId")
-    };
-    $("c-empty").hidden = d.length > 0;
-    $("c-table").hidden = !d.length;
-    $("c-body").replaceChildren(
-      ...d.slice(0, 2e3).map(
-        (c) => c.level ? el(
-          "tr",
-          {},
-          el("td", { textContent: c.level.title || `Level ${c.level.z}` }),
-          ...c.whole ? [
-            el("td", {
-              colSpan: 3,
-              textContent: tr9(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
-            })
-          ] : [
-            el("td", { textContent: tr9("changes.levelName") }),
-            el("td", { textContent: c.before || tr9("empty") }),
-            el("td", { textContent: c.after })
-          ]
-        ) : el(
-          "tr",
-          {},
-          el("td", { textContent: state.plan.id(c.i) || state.plan.els[c.i].tag }),
-          ...c.whole ? [
-            el("td", {
-              colSpan: 3,
-              textContent: tr9(c.whole === "added" ? "changes.added" : "changes.removed", {
-                what: cap(kindName(state.plan.kind(c.i), 1))
-              })
-            })
-          ] : [
-            el("td", { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
-            el("td", { textContent: c.before || tr9("empty") }),
-            el("td", { textContent: c.after || tr9("empty") })
-          ]
-        )
-      )
-    );
-    $("changes").showModal();
-  }
-  for (const id of ["show-about", "about-first"]) $(id).onclick = () => $("about").showModal();
-  $("show-news").onclick = () => $("news").showModal();
-  $("copy-eth").onclick = async () => {
-    const b = $("copy-eth");
-    let t = tr9("about.copied");
-    try {
-      await navigator.clipboard.writeText($("eth").textContent);
-    } catch (_) {
-      getSelection().selectAllChildren($("eth"));
-      t = tr9("about.pressCopy");
-    }
-    b.textContent = t;
-    setTimeout(() => {
-      b.textContent = tr9("about.copy");
-    }, 2500);
-  };
-  document.querySelectorAll("dialog").forEach((d) => {
-    d.querySelectorAll("[data-close]").forEach((b) => {
-      b.onclick = () => d.close();
-    });
-    d.addEventListener("close", () => {
-      if (state.plan) focusPlan();
-    });
-  });
+  startTooltips();
+  startAbout();
+  startClosing();
   function renderChecks() {
     const checks = check(state.plan);
     $("checks").replaceChildren(
@@ -4987,7 +5071,7 @@ ${tr7("plan.hidden")}` : ""}`
         const b = el("button", {
           type: "button",
           className: "link",
-          textContent: c.els.length === 1 ? tr9("checks.selectOne") : tr9("checks.selectMany", { n: c.els.length })
+          textContent: c.els.length === 1 ? tr13("checks.selectOne") : tr13("checks.selectMany", { n: c.els.length })
         });
         b.onclick = () => showElements(c.els);
         return el(
@@ -5014,9 +5098,9 @@ ${tr7("plan.hidden")}` : ""}`
   function renderFind() {
     const found = state.plan ? search(state.plan, $("find").value, $("find-in").value) : [], max = 50, note = $("find-note"), here = found.filter((f) => state.plan.level(f.i) === state.level), group = here.length ? here : found.filter((f) => state.plan.level(f.i) === state.plan.level(found[0].i));
     note.hidden = !$("find").value.trim();
-    note.textContent = found.length ? tr9(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr9("find.none");
+    note.textContent = found.length ? tr13(found.length > max ? "find.countMax" : "find.count", { n: found.length, max }) : tr13("find.none");
     $("find-all").hidden = found.length < 2;
-    $("find-all").textContent = tr9(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
+    $("find-all").textContent = tr13(group.length < found.length ? "find.selectLevel" : "find.selectAll", {
       n: group.length
     });
     $("find-all").onclick = () => goTo(group.map((f) => f.i));
@@ -5025,7 +5109,7 @@ ${tr7("plan.hidden")}` : ""}`
         const b = el(
           "button",
           { type: "button" },
-          el("strong", { textContent: state.plan.id(i) || tr9("noId") }),
+          el("strong", { textContent: state.plan.id(i) || tr13("noId") }),
           el("span", {
             textContent: `${nameOf(i)}${attr === "id" ? "" : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`
           })
@@ -5083,8 +5167,8 @@ ${tr7("plan.hidden")}` : ""}`
   var renaming = null;
   function askLevelName(z) {
     renaming = z;
-    $("l-title").textContent = z === null ? tr9("levels.newTitle") : tr9("levels.renameTitle");
-    $("l-ok").textContent = z === null ? tr9("levels.add") : tr9("levels.rename");
+    $("l-title").textContent = z === null ? tr13("levels.newTitle") : tr13("levels.renameTitle");
+    $("l-ok").textContent = z === null ? tr13("levels.add") : tr13("levels.rename");
     $("l-note").textContent = "";
     $("l-name").value = z === null ? `Level ${freeLevel(state.plan)}` : levelList(state.plan).find((l) => l.z === z).title;
     $("level-name").showModal();
@@ -5092,7 +5176,7 @@ ${tr7("plan.hidden")}` : ""}`
     $("l-name").select();
   }
   $("level-new").onclick = () => {
-    if (freeLevel(state.plan) === void 0) say(tr9("levels.full"), true);
+    if (freeLevel(state.plan) === void 0) say(tr13("levels.full"), true);
     else askLevelName(null);
   };
   $("level-rename").onclick = () => askLevelName(state.level);
@@ -5111,7 +5195,7 @@ ${tr7("plan.hidden")}` : ""}`
     if (renaming === null) {
       setLevel(addLevel(state.plan, name));
       refresh();
-      say(tr9("levels.added", { name }));
+      say(tr13("levels.added", { name }));
     } else {
       renameLevel(state.plan, renaming, name);
       refresh();
@@ -5120,17 +5204,17 @@ ${tr7("plan.hidden")}` : ""}`
   $("level-delete").onclick = () => {
     const all2 = levelList(state.plan), n = all2.findIndex((l) => l.z === state.level), { title, count: count2 } = all2[n];
     if (all2.length < 2) {
-      say(tr9("levels.last"), true);
+      say(tr13("levels.last"), true);
       return;
     }
     if (count2) {
-      say(tr9("levels.notEmpty", { name: title, n: count2 }), true);
+      say(tr13("levels.notEmpty", { name: title, n: count2 }), true);
       return;
     }
     removeLevel(state.plan, state.level);
     setLevel((all2[n - 1] || all2[n + 1]).z);
     refresh();
-    say(tr9("levels.deleted", { name: title }));
+    say(tr13("levels.deleted", { name: title }));
   };
   function keepLevel() {
     const zs = levelList(state.plan).map((l) => l.z);
@@ -5139,59 +5223,11 @@ ${tr7("plan.hidden")}` : ""}`
   }
   function renderFile() {
     const dirty = !!state.plan?.dirty;
-    $("show-changes").textContent = tr9("file.changes", { n: state.plan ? changeList().length : 0 });
+    $("show-changes").textContent = tr13("file.changes", { n: state.plan ? changeList().length : 0 });
     $("file-name").textContent = state.plan ? state.plan.name : "";
     $("file-name").title = state.plan ? state.plan.name : "";
-    $("file-state").textContent = dirty ? tr9("file.dirty") : "";
-    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr9("app.name")}` : tr9("app.name");
-  }
-  function renderUndo() {
-    $("undo").disabled = !state.plan.past.length;
-    $("redo").disabled = !state.plan.future.length;
-  }
-  var undo = () => {
-    if (state.plan.undo()) refresh();
-  };
-  var redo = () => {
-    if (state.plan.redo()) refresh();
-  };
-  var timer;
-  function say(t, bad) {
-    const s = $("toast");
-    s.textContent = t;
-    s.classList.toggle("bad", !!bad);
-    s.hidden = false;
-    clearTimeout(timer);
-    timer = setTimeout(
-      () => {
-        s.hidden = true;
-      },
-      bad ? 9e3 : 3500
-    );
-  }
-  function hideToast() {
-    $("toast").hidden = true;
-  }
-  function hideBadToast() {
-    if ($("toast").classList.contains("bad")) $("toast").hidden = true;
-  }
-  function openUnknown(list, name) {
-    const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown = list.slice(0, 200);
-    $("u-text").textContent = tr9("unknown.text", { name });
-    $("u-body").replaceChildren(
-      ...shown.map(
-        (u) => el(
-          "tr",
-          {},
-          el("td", { textContent: what(u) }),
-          el("td", { textContent: u.id || tr9("unknown.noId") }),
-          el("td", { textContent: tr9("unknown.position", { x: u.x, y: u.y }) })
-        )
-      )
-    );
-    $("u-more").hidden = list.length <= shown.length;
-    $("u-more").textContent = tr9("unknown.more", { n: list.length - shown.length });
-    $("unknown").showModal();
+    $("file-state").textContent = dirty ? tr13("file.dirty") : "";
+    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr13("app.name")}` : tr13("app.name");
   }
   function load(bytes, name) {
     let next;
@@ -5202,7 +5238,7 @@ ${tr7("plan.hidden")}` : ""}`
         openUnknown(e.unknown, name);
         return;
       }
-      say(tr9("file.notOpened", { name, reason: e.message }), true);
+      say(tr13("file.notOpened", { name, reason: e.message }), true);
       return;
     }
     setTool(null);
@@ -5233,9 +5269,9 @@ ${tr7("plan.hidden")}` : ""}`
     ["white", "#ffffff"]
   ];
   function swatches(current, pickColour) {
-    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr9("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
+    const box = el("div", { className: "swatches" }), other = el("input", { type: "color", value: current || "#ffe066" }), none = el("button", { type: "button", className: "none", textContent: tr13("colour.none") }), mark = (hex) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.hex ?? "") === hex)));
     for (const [key, hex] of COLOURS) {
-      const name = tr9(`colour.${key}`), b = el("button", { type: "button", title: name });
+      const name = tr13(`colour.${key}`), b = el("button", { type: "button", title: name });
       b.setAttribute("aria-label", name);
       b.dataset.hex = hex;
       b.style.setProperty("--c", hex);
@@ -5253,7 +5289,7 @@ ${tr7("plan.hidden")}` : ""}`
       mark(other.value);
       pickColour(other.value);
     };
-    box.append(el("label", {}, `${tr9("colour.other")} `, other), none);
+    box.append(el("label", {}, `${tr13("colour.other")} `, other), none);
     if (current !== null) mark(current);
     return box;
   }
@@ -5284,7 +5320,7 @@ ${tr7("plan.hidden")}` : ""}`
       focusPlan();
     }
   });
-  var mayReplace = (closing) => !state.plan?.dirty || confirm(tr9(closing ? "file.loseClose" : "file.loseOpen"));
+  var mayReplace = (closing) => !state.plan?.dirty || confirm(tr13(closing ? "file.loseClose" : "file.loseOpen"));
   async function openFile(file) {
     if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
   }
@@ -5313,7 +5349,7 @@ ${tr7("plan.hidden")}` : ""}`
     setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
     state.plan.markSaved();
     refresh();
-    say(tr9("file.downloaded", { name: state.plan.name }));
+    say(tr13("file.downloaded", { name: state.plan.name }));
   }
   var pick = () => $("picker").click();
   $("picker").onchange = (e) => {
@@ -5326,8 +5362,7 @@ ${tr7("plan.hidden")}` : ""}`
   $("new-plan").onclick = () => load(new TextEncoder().encode(BLANK), "plan.xml");
   $("example").onclick = () => load(new TextEncoder().encode(example_station_default), "example-station.xml");
   $("download").onclick = download;
-  $("undo").onclick = undo;
-  $("redo").onclick = redo;
+  startUndo();
   $("show-changes").onclick = openChanges;
   $("sel-props").onclick = () => openProperties();
   $("sel-rotate").onclick = () => turn(true);
