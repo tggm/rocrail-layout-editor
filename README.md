@@ -49,7 +49,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 
 - 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
 - ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
-- 📋 **Tables of blocks and sensors:** see all of them in one place, sort and filter them, and change values directly in the cells, in one row or many at once. Paste cells from a spreadsheet, number addresses, and save a table as CSV. For blocks this includes waiting times, speeds and signals.
+- 📋 **Tables of blocks and sensors:** see all of them in one place, sort and filter them, and change values directly in the cells, in one row or many at once. Paste cells from a spreadsheet, number addresses, and save a table as CSV. For blocks this includes waiting times, speeds, signals and options such as mainline.
 - 🔀 **Table of routes:** see which blocks each route joins, what it switches, and what is missing on the plan. It is only for reading.
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.

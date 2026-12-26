@@ -148,13 +148,14 @@ def it_fits_in_german(page):
         page.click('#language [data-lang=de]')
     show_blocks(page)
     tops = set()
-    for tab in ('main', 'sensors', 'wait', 'speed', 'signals'):
+    for tab in ('main', 'sensors', 'wait', 'speed', 'signals', 'options'):
         page.click(f'#tab-{tab}')
         broken = page.evaluate(BROKEN_HEADS)
         assert broken == [], broken
         tops.add(round(page.locator('#table-view').bounding_box()['y']))
     assert len(tops) == 1, f'the table moves: {tops}'
     shot(page, '72-tools-de')
+    shot(page, '74-options-de')
     page.click('#tab-all')
     shot(page, '73-all-de')
     assert rows(page) == ['b1', 'b2', 'b3']

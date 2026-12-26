@@ -162,9 +162,10 @@ def texts_of_the_tables(page):
     open_example(page)
     page.click('#view-tables')
     check_marked(page, 'blocks')
-    for tab in ('sensors', 'wait', 'speed', 'signals'):
+    for tab in ('sensors', 'wait', 'speed', 'signals', 'options'):
         page.click(f'#tab-{tab}')
         check_marked(page, tab)
+    page.click('#tab-signals')
     # with all its options
     cell(page, 'bkStationEast1', 'signal').locator('select').focus()
     check_marked(page, 'a list of signals')

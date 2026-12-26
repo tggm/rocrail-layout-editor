@@ -30,6 +30,10 @@ const TABLES = {
         columns: ['speed', 'speedpercent', 'exitspeed', 'exitspeedpercent', 'stopspeed', 'stopspeedpercent', 'maxkmh'],
       },
       signals: { label: 'tables.signals', columns: ['signal', 'wsignal', 'signalR', 'wsignalR'] },
+      options: {
+        label: 'tables.options',
+        columns: ['mainline', 'gomanual', 'allowbbt', 'freeblockonenter', 'centertrain', 'acceptident', 'acceptghost'],
+      },
       // Everything else that the file has, see otherFields().
       all: { label: 'tables.all', columns: [] },
     },

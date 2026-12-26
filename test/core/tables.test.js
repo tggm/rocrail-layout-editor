@@ -34,7 +34,7 @@ test('tables: the columns of every tab have a name, and none of the new ones is 
   assert.deepEqual(
     tableList(p).map((t) => [t.tag, t.count, t.tabs.map((x) => x.name)]),
     [
-      ['bk', 1, ['main', 'sensors', 'wait', 'speed', 'signals', 'all']],
+      ['bk', 1, ['main', 'sensors', 'wait', 'speed', 'signals', 'options', 'all']],
       ['fb', 1, ['main']],
       ['st', 0, ['main']],
     ],
@@ -92,7 +92,8 @@ test('tables: only settings with a known default are marked when they differ', (
   assert.deepEqual(bold, [
     ...['len', 'terminalstation', 'allowchgdir', 'electrified', 'type', 'commuter'],
     ...['wait', 'waitmode', 'waittime', 'minwaittime', 'maxwaittime', 'departdelay'],
-    ...['speed', 'speedpercent', 'exitspeed', 'exitspeedpercent', 'stopspeed', 'maxkmh', 'activelow'],
+    ...['speed', 'speedpercent', 'exitspeed', 'exitspeedpercent', 'stopspeed', 'maxkmh'],
+    ...['mainline', 'gomanual', 'allowbbt', 'freeblockonenter', 'acceptident', 'acceptghost', 'activelow'],
   ]);
   const p = plan(bk(' desc="x" platform="1" signal="s" len="5"'), fbs('id="f" addr="3" bus="1" iid="i" blockid="b1"'));
   assert.deepEqual(
@@ -372,4 +373,19 @@ test('tables: repeated addresses follow the interface and the bus, and edits', (
   assert.deepEqual(marked(), ['a', 'b', 'c']);
   change(p, [0, 2], 'addr', '0');
   assert.deepEqual(marked(), []);
+});
+
+test('tables: the options of a block', () => {
+  const p = plan(bk(' mainline="true" gomanual="true"')),
+    i = p.els[0].i,
+    shown = (name) => cell(p, i, 'options', name);
+  assert.deepEqual([shown('mainline').value, shown('mainline').differs], ['true', true]);
+  assert.deepEqual([shown('gomanual').value, shown('gomanual').differs], ['true', false]);
+  assert.deepEqual([shown('allowbbt').value, shown('allowbbt').isSet], ['true', false], 'the default');
+  assert.deepEqual([shown('centertrain').value, shown('centertrain').differs], ['', false], 'no known default');
+  const before = str(p);
+  change(p, [i], 'centertrain', 'true');
+  assert.equal(p.get(i, 'centertrain'), 'true');
+  p.undo();
+  assert.equal(str(p), before);
 });

@@ -17,7 +17,7 @@ BLOCKS = (
     b'<fb id="f3" x="7" y="5" blockid="b3"/></fblist>'
     b'<sglist><sg id="s10" x="9" y="1"/><sg id="s2" x="9" y="3"/></sglist></plan>'
 )
-TABS = ['main', 'sensors', 'wait', 'speed', 'signals']
+TABS = ['main', 'sensors', 'wait', 'speed', 'signals', 'options']
 
 
 def many_blocks(count):
@@ -45,7 +45,7 @@ def the_tabs(page):
     open_plan(page, 'blocks.xml', BLOCKS)
     page.click('#view-tables')
     tabs = page.locator('#block-tabs [role=tab]')
-    assert tabs.all_inner_texts() == ['Blocks', 'Sensors and events', 'Wait', 'Speed', 'Signals', 'All fields']
+    assert tabs.all_inner_texts() == ['Blocks', 'Sensors and events', 'Wait', 'Speed', 'Signals', 'Options', 'All fields']
     assert chosen_tab(page) == 'main'
     # sorting, the filter and the selected rows are the same in every tab
     sort_by(page, 'len')

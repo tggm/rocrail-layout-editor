@@ -18,6 +18,15 @@ const WIDTH = {
     ...{ len: 90, terminalstation: 140, allowchgdir: 172, type: 148, commuter: 118, platform: 106 },
     ...{ wait: 110, waittime: 155, minwaittime: 145, maxwaittime: 145, departdelay: 155 },
     ...{ speedpercent: 110, exitspeedpercent: 110, stopspeedpercent: 110, maxkmh: 110 },
+    ...{
+      mainline: 112,
+      gomanual: 172,
+      allowbbt: 84,
+      freeblockonenter: 148,
+      centertrain: 120,
+      acceptident: 98,
+      acceptghost: 126,
+    },
     ...{ sensors: 300, events: 420, signal: 215 },
     ...{
       'route-id': 212,

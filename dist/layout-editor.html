@@ -1812,6 +1812,7 @@ textarea#cell-input {
       <li>New: number addresses in the table of sensors: select several rows, click the address of the first one, type a number and choose Number the rows.</li>
       <li>New: Save as CSV writes the rows that are shown, with all columns, to a file for a spreadsheet.</li>
       <li>New: Only differences hides the columns that have the same value in every row.</li>
+      <li>New: Options, a new tab for blocks: mainline, half automatic, BBT, free the previous block on enter, center train, BiDi locomotives and ghost trains.</li>
       <li>New: All fields, a new tab for blocks: everything else that your file has for them, with a search by field name. It is only for reading.</li>
       <li>Fixed: changing a description with several lines in Properties keeps the line breaks. Before, they were lost.</li>
     </ul>
@@ -2523,6 +2524,16 @@ textarea#cell-input {
     "field.bk.type": "Train type",
     "field.bk.commuter": "Commuter trains",
     "field.bk.platform": "Platform",
+    "field.bk.mainline": "Mainline",
+    "field.bk.gomanual": "Half automatic",
+    "field.bk.allowbbt": "BBT",
+    "field.bk.freeblockonenter": "Free previous block on enter",
+    "field.bk.freeblockonenter.head": "Free previous block",
+    "field.bk.centertrain": "Center train",
+    "field.bk.acceptident": "Accept BiDi locomotive",
+    "field.bk.acceptident.head": "BiDi loco",
+    "field.bk.acceptghost": "Accept ghost trains",
+    "field.bk.acceptghost.head": "Ghost trains",
     "field.bk.wait": "Wait",
     "field.bk.waitmode": "Wait mode",
     "field.bk.waittime": "Fixed wait (s)",
@@ -2703,6 +2714,7 @@ textarea#cell-input {
     "tables.wait": "Wait",
     "tables.speed": "Speed",
     "tables.signals": "Signals",
+    "tables.options": "Options",
     "tables.all": "All fields",
     "tables.level": "Level",
     "tables.events": "Events",
@@ -3135,6 +3147,16 @@ textarea#cell-input {
     "field.bk.type": "Zugart",
     "field.bk.commuter": "Pendelzüge",
     "field.bk.platform": "Bahnsteig / Gleis",
+    "field.bk.mainline": "Hauptlinie",
+    "field.bk.gomanual": "Halbautomatisch",
+    "field.bk.allowbbt": "BBT",
+    "field.bk.freeblockonenter": "Vorherigen Block bei Enter freimelden",
+    "field.bk.freeblockonenter.head": "Vorherigen Block frei",
+    "field.bk.centertrain": "Zug zentrieren",
+    "field.bk.acceptident": "BiDi-Lok akzeptieren",
+    "field.bk.acceptident.head": "BiDi-Lok",
+    "field.bk.acceptghost": "Geisterzüge akzeptieren",
+    "field.bk.acceptghost.head": "Geisterzüge",
     "field.bk.wait": "Warten",
     "field.bk.waitmode": "Warteart",
     "field.bk.waittime": "Feste Wartezeit (s)",
@@ -3315,6 +3337,7 @@ textarea#cell-input {
     "tables.wait": "Warten",
     "tables.speed": "Geschwindigkeit",
     "tables.signals": "Signale",
+    "tables.options": "Optionen",
     "tables.all": "Alle Felder",
     "tables.level": "Ebene",
     "tables.events": "Ereignisse",
@@ -4444,6 +4467,13 @@ textarea#cell-input {
     },
     "bk.commuter": { type: "choice", options: ["no", "yes", "only"], default: "yes" },
     "bk.platform": { type: "text" },
+    "bk.mainline": { type: "bool", default: "false" },
+    "bk.gomanual": { type: "bool", default: "true" },
+    "bk.allowbbt": { type: "bool", default: "true" },
+    "bk.freeblockonenter": { type: "bool", default: "false" },
+    "bk.centertrain": { type: "bool" },
+    "bk.acceptident": { type: "bool", default: "false" },
+    "bk.acceptghost": { type: "bool", default: "false" },
     "bk.wait": { type: "bool", default: "true" },
     "bk.waitmode": { type: "choice", options: ["random", "fixed", "loc", "none"], default: "none" },
     "bk.waittime": { type: "int", default: "10" },
@@ -6383,6 +6413,10 @@ ${tr13("plan.hidden")}` : ""}`
           columns: ["speed", "speedpercent", "exitspeed", "exitspeedpercent", "stopspeed", "stopspeedpercent", "maxkmh"]
         },
         signals: { label: "tables.signals", columns: ["signal", "wsignal", "signalR", "wsignalR"] },
+        options: {
+          label: "tables.options",
+          columns: ["mainline", "gomanual", "allowbbt", "freeblockonenter", "centertrain", "acceptident", "acceptghost"]
+        },
         // Everything else that the file has, see otherFields().
         all: { label: "tables.all", columns: [] }
       }
@@ -7074,6 +7108,15 @@ ${tr13("plan.hidden")}` : ""}`
     ...{ len: 90, terminalstation: 140, allowchgdir: 172, type: 148, commuter: 118, platform: 106 },
     ...{ wait: 110, waittime: 155, minwaittime: 145, maxwaittime: 145, departdelay: 155 },
     ...{ speedpercent: 110, exitspeedpercent: 110, stopspeedpercent: 110, maxkmh: 110 },
+    ...{
+      mainline: 112,
+      gomanual: 172,
+      allowbbt: 84,
+      freeblockonenter: 148,
+      centertrain: 120,
+      acceptident: 98,
+      acceptghost: 126
+    },
     ...{ sensors: 300, events: 420, signal: 215 },
     ...{
       "route-id": 212,
