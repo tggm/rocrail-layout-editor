@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The table: its rows, the filter above it, and what a click does. It takes any list of columns.
 import { I18n } from '../../lang/i18n.js';
-import { tableList } from '../../core/tables.js';
+import { tableList, isReadOnly } from '../../core/tables.js';
 import { state } from '../../state.js';
 import { $, el } from '../../dom.js';
+import { showLegend } from '../../components/legend.js';
 import { shown, settings, sorting, arrange, readChanges, forgetAll } from './shown.js';
 import { updateCell, drawCell, controlOf, sameCell } from './cells.js';
 import { finishEdit, dropEdit, openCell, openRow, reopen, setValue, isOpen } from './edit.js';
@@ -23,11 +24,9 @@ const scroller = $('table-view');
 // ---------- drawing ----------
 function drawRow(i) {
   const cells = shown.cells.get(i),
-    row = el(
-      'tr',
-      {},
-      el('td', { className: 'pick' }, pickBox(tr('tables.selectRow', { id: cells.id.text || tr('noId') }))),
-    );
+    pick = el('td', { className: 'pick' }),
+    row = el('tr', {}, pick);
+  if (!isReadOnly(shown.tag)) pick.append(pickBox(tr('tables.selectRow', { id: cells.id.text || tr('noId') })));
   row.dataset.i = i;
   for (const c of shown.columns) {
     const td = el(c.name === 'id' ? 'th' : 'td');
@@ -56,6 +55,8 @@ function drawTable() {
 // ---------- showing ----------
 function showTable(tag) {
   shown.tag = tag;
+  state.readOnlyTable = isReadOnly(tag);
+  showLegend(null);
   arrange();
   drawTable();
   scroller.scrollTo(settings().scroll);

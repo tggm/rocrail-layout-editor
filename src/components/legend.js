@@ -11,11 +11,14 @@ const { tr } = I18n;
 const LEGENDS = {
   select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'],
   tables: ['edit', 'old', 'next', 'cells', 'range', 'filter', 'bold'],
+  // A table that is only read.
+  reading: ['show', 'cells', 'filter'],
   build: ['place', 'rotate', 'view', 'zoom', 'back'],
 };
 // The keys of the view that is shown. tool: the piece that is being placed, or null.
 export function showLegend(tool) {
-  const rows = [...LEGENDS[state.view === 'tables' ? 'tables' : tool ? 'build' : 'select']];
+  const table = state.readOnlyTable ? 'reading' : 'tables',
+    rows = [...LEGENDS[state.view === 'tables' ? table : tool ? 'build' : 'select']];
   if (tool && tool.tag === 'tk' && tool.attrs.type === 'straight') rows.splice(1, 0, 'line');
   $('legend').replaceChildren(
     ...rows.map((k) => el('span', {}, el('b', { textContent: tr(`legend.${k}`) }), `: ${tr(`legend.${k}.does`)}`)),

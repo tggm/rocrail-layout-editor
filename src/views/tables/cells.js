@@ -84,8 +84,8 @@ const link = {
     node.textContent = cell.text || tr('noId');
   },
 };
-// Sensors, one below the other or side by side. Each one shows its element on the plan when it is clicked.
-const sensors = {
+// Elements, one below the other or side by side. Each one shows its element on the plan when it is clicked.
+const items = {
   draw: (column) => el('ul', { className: `items ${column.type}` }),
   update(node, column, { items }) {
     const at = [...node.querySelectorAll('button')].indexOf(document.activeElement);
@@ -99,8 +99,9 @@ const sensors = {
             known ? el('button', { type: 'button', className: 'link', title: tr('tables.show') }, id) : id,
           );
         if (known) li.firstChild.dataset.show = item.i;
-        if (column.type === 'events') li.append(el('span', { className: 'value', textContent: eventText(item) }));
-        if (!known) li.append(el('span', { className: 'mark', textContent: tr('tables.missing') }));
+        const note = column.type === 'events' ? eventText(item) : item.note;
+        if (note) li.append(el('span', { className: 'value', textContent: note }));
+        if (item.missing ?? !known) li.append(el('span', { className: 'mark', textContent: tr('tables.missing') }));
         return li;
       }),
     );
@@ -116,8 +117,12 @@ const CONTENT = {
   choice,
   signal: choice,
   bool: yesNo,
-  sensors,
-  events: sensors,
+  sensors: items,
+  events: items,
+  'route-id': items,
+  'route-from': items,
+  'route-to': items,
+  'route-commands': items,
 };
 const contentOf = (column) => CONTENT[column.type] ?? readOnly;
 

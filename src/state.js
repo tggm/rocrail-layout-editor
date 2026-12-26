@@ -9,6 +9,8 @@ export const state = {
   plan: null,
   // What is shown of it: 'plan' or 'tables'.
   view: 'plan',
+  // Whether the table that is shown is only for reading.
+  readOnlyTable: false,
   // The numbers of the elements that are selected on the plan.
   sel: new Set(),
   // The number of the level that is shown.

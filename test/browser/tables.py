@@ -21,7 +21,7 @@ def the_switch(page):
     page.click('#view-tables')
     for part in ('#palette', '#canvas', 'aside', '#levels'):
         assert page.is_hidden(part), part
-    assert page.locator('#table-tabs button').all_inner_texts() == ['Blocks (6)', 'Sensors (7)']
+    assert page.locator('#table-tabs button').all_inner_texts() == ['Blocks (6)', 'Sensors (7)', 'Routes (0)']
     assert page.inner_text('#legend') != keys
     shot(page, '60-blocks')
     page.click('#view-plan')

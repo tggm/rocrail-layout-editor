@@ -58,6 +58,9 @@
   display: flex;
   flex-wrap: wrap;
 }
+#block-tabs[hidden] {
+  display: none;
+}
 #block-tabs button {
   margin-bottom: -1px;
   border-color: transparent;

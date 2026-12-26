@@ -4,7 +4,8 @@
 import { tableColumns, tableRows, sortRows, filterRows, signalChoices } from '../../core/tables.js';
 import { state } from '../../state.js';
 
-// tag: the elements of the table, 'bk' or 'fb'. columns: from tableColumns(). cells: the cells of each element, by its number.
+// tag: the elements of the table, 'bk', 'fb' or 'st'. columns: from tableColumns(). cells: the cells of each element, by its number.
+// For routes the number is the place in plan.routes.
 // order: the numbers of the elements that are shown, from top to bottom. signals: the IDs that a block can have as signal.
 export const shown = { tag: null, columns: [], cells: new Map(), order: [], signals: [] };
 

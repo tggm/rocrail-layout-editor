@@ -43,24 +43,30 @@ function deadEnd(plan, i, map) {
 }
 
 // Routes that name something the plan no longer has. A name that starts with $ belongs to another plan.
-export function brokenRoutes(plan) {
-  const ids = (...tags) =>
-      new Set(
-        plan
-          .live()
-          .filter((e) => tags.includes(e.tag))
-          .map((e) => plan.id(e.i)),
-      ),
-    ends = ids('bk', 'sb', 'tt', 'seltab'),
-    commands = ids('sw', 'sg', 'co', 'tt', 'seltab');
-  return plan.routes
-    .map((r) => ({
-      id: r.el ? plan.id(r.el.i) : r.id,
-      missing: [
-        ...new Set([...r.ends.filter((id) => !ends.has(id)), ...r.commands.filter((id) => !commands.has(id))]),
-      ].filter((id) => !id.startsWith('$')),
-    }))
-    .filter((r) => r.missing.length);
+export const brokenRoutes = (plan) =>
+  routeList(plan)
+    .filter((r) => r.missing.length)
+    .map(({ id, missing }) => ({ id, missing }));
+
+// Every route, in the order of the file: { id, route, missing, ends, commands }. route: from plan.routes.
+// missing: the names that the plan no longer has. ends, commands: the elements that a route can name there, by ID.
+export function routeList(plan) {
+  const byId = (...tags) => {
+      const m = new Map();
+      for (const { i, tag } of plan.live()) if (tags.includes(tag) && !m.has(plan.id(i))) m.set(plan.id(i), i);
+      return m;
+    },
+    ends = byId('bk', 'sb', 'tt', 'seltab'),
+    commands = byId('sw', 'sg', 'co', 'tt', 'seltab');
+  return plan.routes.map((route) => ({
+    id: route.el ? plan.id(route.el.i) : route.id,
+    route,
+    missing: [
+      ...new Set([...route.ends.filter((id) => !ends.has(id)), ...route.commands.filter((id) => !commands.has(id))]),
+    ].filter((id) => !id.startsWith('$')),
+    ends,
+    commands,
+  }));
 }
 
 // The elements that have the same key as another one. Those with the key null are left out.

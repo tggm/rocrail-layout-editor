@@ -1,12 +1,13 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The tables of blocks and sensors: columns, rows, sorting, filtering, and the changes for a new value.
+// The tables of blocks, sensors and routes: columns, rows, sorting, filtering, and the changes for a new value.
 import { I18n } from '../lang/i18n.js';
 import { int } from './shapes.js';
 import { fieldOf, plannedChanges, signalIds } from './fields.js';
 import { references } from './rename.js';
 import { repeatedAddresses } from './checks.js';
 import { levelList } from './levels.js';
+import { ROUTE_COLUMNS, routeRows } from './route-table.js';
 
 const { tr, has } = I18n;
 
@@ -37,7 +38,10 @@ const TABLES = {
       main: { label: 'tables.sensors', columns: ['blockid', 'iid', 'bus', 'addr', 'activelow', 'level'] },
     },
   },
+  // Only read, see route-table.js.
+  st: { label: 'tables.routes', readOnly: true, tabs: { main: { label: 'tables.routes', columns: [] } } },
 };
+export const isReadOnly = (tag) => !!TABLES[tag].readOnly;
 // Columns that are only read. All others are attributes with an entry in FIELDS.
 const READ_ONLY = {
   id: { label: 'id' },
@@ -80,7 +84,8 @@ export function tableList(plan) {
   return Object.entries(TABLES).map(([tag, t]) => ({
     tag,
     label: tr(t.label),
-    count: plan.live().filter((e) => e.tag === tag).length,
+    // Most routes are only in the file, not on the plan.
+    count: tag === 'st' ? plan.routes.length : plan.live().filter((e) => e.tag === tag).length,
     tabs: Object.entries(t.tabs).map(([name, { label }]) => ({ name, label: tr(label) })),
   }));
 }
@@ -88,21 +93,20 @@ export function tableList(plan) {
 // [{ name, label, head, help, type, readOnly, bold, options, min, max }]. options: { value: text }, only for a choice.
 // head: the label, or a shorter one for the head of the table. bold: whether a value that differs from the default is marked.
 export function tableColumns(tag, tab = 'main') {
+  // type: what cells.js shows in the cell.
+  const onlyRead = (name, { label, help }, type) => ({
+    name,
+    label: tr(label),
+    head: tr(label),
+    help: help ? tr(help) : '',
+    type,
+    readOnly: true,
+    bold: false,
+    options: null,
+  });
+  if (tag === 'st') return Object.entries(ROUTE_COLUMNS).map(([name, texts]) => onlyRead(name, texts, `route-${name}`));
   return ['id', 'desc', ...TABLES[tag].tabs[tab].columns].map((name) => {
-    if (name in READ_ONLY) {
-      const label = tr(READ_ONLY[name].label),
-        { help } = READ_ONLY[name];
-      return {
-        name,
-        label,
-        head: label,
-        help: help ? tr(help) : '',
-        type: name,
-        readOnly: true,
-        bold: false,
-        options: null,
-      };
-    }
+    if (name in READ_ONLY) return onlyRead(name, READ_ONLY[name], name);
     const f = fieldOf(tag, name),
       short = `field.${tag}.${name}.head`;
     return {
@@ -175,8 +179,10 @@ export const blockSensors = (plan, i) => sensorsByBlock(plan)(i);
 //   problem  what is wrong with it, as a sentence, or ''
 //   mark     the same in one or two words
 //   unused   why Rocrail does not use this value now, as a sentence, or ''
-//   items    only for sensors and events: the list from blockSensors
+//   items    only for sensors and events: the list from blockSensors. In the table of routes, see route-table.js
+// In the table of routes, i is the place of the route in plan.routes.
 export function tableRows(plan, tag, tab = 'main') {
+  if (tag === 'st') return routeRows(plan);
   const columns = tableColumns(tag, tab),
     names = new Set(columns.map((c) => c.name)),
     levels = new Map(levelList(plan).map((l) => [l.z, l.title])),

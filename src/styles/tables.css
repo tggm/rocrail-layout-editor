@@ -1,6 +1,6 @@
 /* Copyright (C) 2026 Tiago Matias and contributors
    SPDX-License-Identifier: GPL-3.0-or-later */
-/* The tables of blocks and sensors. All rows have the same height as long as
+/* The tables of blocks, sensors and routes. All rows have the same height as long as
    the IDs fit on one line: a row that changes its height moves the others away from under the mouse. */
 
 #table-view {
@@ -60,6 +60,10 @@
   text-align: center;
   user-select: none;
   cursor: pointer;
+}
+/* Only read, so there are no rows to select. */
+#table.read-only .pick {
+  display: none;
 }
 #table .pick input,
 .yes-no input {
@@ -200,6 +204,12 @@
 }
 .items.events {
   grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+}
+.items.route-id {
+  font-weight: 600;
+}
+.items.route-commands {
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
 }
 .items li {
   display: flex;

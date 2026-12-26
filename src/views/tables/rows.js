@@ -37,11 +37,15 @@ export function paintPicked() {
   for (const row of $('table-body').rows) {
     const on = selected.has(Number(row.dataset.i));
     row.classList.toggle('picked', on);
-    row.cells[0].firstChild.checked = on;
+    const box = row.cells[0].firstChild;
+    if (box) box.checked = on;
   }
-  all.checked = n > 0 && n === shown.order.length;
-  all.indeterminate = n > 0 && !all.checked;
-  all.disabled = !shown.order.length;
+  // A table that is only read has no boxes.
+  if (all) {
+    all.checked = n > 0 && n === shown.order.length;
+    all.indeterminate = n > 0 && !all.checked;
+    all.disabled = !shown.order.length;
+  }
   $('table-note').textContent = [
     ...(filter.trim() ? [`${tr('tables.shown', { n: shown.order.length, all: shown.cells.size })}.`] : []),
     ...(n ? [tr('tables.selected', { n })] : []),

@@ -12,6 +12,7 @@ const { tr } = I18n;
 // What to know about a tab, beside the tabs.
 function hint() {
   const { tab } = settings();
+  if (shown.tag === 'st') return tr('tables.hint.routes');
   if (shown.tag !== 'bk') return '';
   if (tab === 'sensors') return tr('tables.hint.sensors');
   if (tab === 'signals') return shown.signals.length ? '' : tr('tables.hint.signals');
@@ -35,7 +36,8 @@ export function drawTabs() {
       return b;
     }),
   );
-  $('block-bar').hidden = !several;
+  $('block-bar').hidden = !several && !hint();
+  $('block-tabs').hidden = !several;
   $('block-tabs').replaceChildren(
     ...(several ? table.tabs : []).map(({ name, label }) => {
       const b = el('button', {

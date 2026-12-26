@@ -193,7 +193,7 @@ def cell(page, name, column):
     head = page.locator('#table-head > tr > *')
     number = head.evaluate_all('(all, name) => all.findIndex((th) => th.dataset.name === name)', column)
     assert number > 0, f'no column {column}'
-    row = page.locator('#table-body tr', has=page.locator(f'th button:text-is("{name}")'))
+    row = page.locator('#table-body tr', has=page.locator(f'th :text-is("{name}")'))
     return row.locator(':scope > *').nth(number)
 
 
@@ -224,7 +224,7 @@ def edit_cell(page, name, column, value, key='Enter'):
 
 
 def pick_row(page, name, modifiers=None):
-    row = page.locator('#table-body tr', has=page.locator(f'th button:text-is("{name}")'))
+    row = page.locator('#table-body tr', has=page.locator(f'th :text-is("{name}")'))
     row.locator('.pick input').click(modifiers=modifiers)
 
 

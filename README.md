@@ -50,6 +50,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 - 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
 - ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
 - 📋 **Tables of blocks and sensors:** see all of them in one place, sort and filter them, and change values directly in the cells, in one row or many at once. For blocks this includes waiting times, speeds and signals.
+- 🔀 **Table of routes:** see which blocks each route joins, what it switches, and what is missing on the plan. It is only for reading.
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.
 - 🟡 **Light up Block ID:** select a block or sensor to see every element that has it as Block ID, or a piece of track to see the rest of its section.
@@ -60,7 +61,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 
 ### Not supported
 
-- **Routes and block events:** they are kept, but you cannot edit them here. The table of blocks shows the events. After you change the track, check your routes in Rocview. The Router can make them again, or set the Route IDs by hand with **Edit selection**.
+- **Routes and block events:** they are kept, but you cannot edit them here. The table of blocks shows the events, and the table of routes shows the routes. After you change the track, check your routes in Rocview. The Router can make them again, or set the Route IDs by hand with **Edit selection**.
 - **Locomotives, trains and actions:** they are kept, but not shown.
 - **Renaming an ID in use:** an ID that routes or blocks use cannot be changed here.
 - **Unknown elements:** a plan with an element that the editor does not know is not opened. The editor lists what it found.

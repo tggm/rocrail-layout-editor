@@ -1,5 +1,11 @@
 # Change log
 
+## 0.5.1
+
+### Added
+
+- **Routes**, a new table: every route with its two blocks, what it switches, whether Rocrail made it, and what is missing on the plan. Click a block or a turnout to see it there. You cannot change routes here.
+
 ## 0.5.0
 
 ### Added

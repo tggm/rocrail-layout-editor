@@ -1320,6 +1320,9 @@ dd {
   display: flex;
   flex-wrap: wrap;
 }
+#block-tabs[hidden] {
+  display: none;
+}
 #block-tabs button {
   margin-bottom: -1px;
   border-color: transparent;
@@ -1396,6 +1399,9 @@ dd {
   text-align: center;
   user-select: none;
   cursor: pointer;
+}
+#table.read-only .pick {
+  display: none;
 }
 #table .pick input,
 .yes-no input {
@@ -1532,6 +1538,12 @@ dd {
 }
 .items.events {
   grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+}
+.items.route-id {
+  font-weight: 600;
+}
+.items.route-commands {
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
 }
 .items li {
   display: flex;
@@ -1722,7 +1734,7 @@ textarea#cell-input {
   <div class="end"><div><button type="button" data-close data-t="dialog.close">Close</button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title" data-t="app.name">RocTiles</h2><p data-t="about.version" data-v="0.5.0">Version 0.5.0</p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close" aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="a-title" data-t="app.name">RocTiles</h2><p data-t="about.version" data-v="0.5.1">Version 0.5.1</p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close" aria-label="Close">×</button></div>
   <div class="scroll">
     <p data-t="about.intro">An unofficial editor for Rocrail plan files. It is not made or endorsed by Rocrail. Your files stay on your computer.</p>
     <h3 data-t="about.support">Support</h3>
@@ -1738,8 +1750,12 @@ textarea#cell-input {
   <div class="end"><div><button type="button" data-close data-t="dialog.close">Close</button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title" data-t="top.news">Change log</h2><p data-t="news.version" data-v="0.5.0">You are using version 0.5.0</p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close" aria-label="Close">×</button></div>
+  <div class="top"><div><h2 id="n-title" data-t="top.news">Change log</h2><p data-t="news.version" data-v="0.5.1">You are using version 0.5.1</p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close" aria-label="Close">×</button></div>
   <div class="scroll" lang="en">
+    <h3>0.5.1</h3>
+    <ul>
+      <li>New: Routes, a new table: every route with its two blocks, what it switches, whether Rocrail made it, and what is missing on the plan. Click a block or a turnout to see it there. You cannot change routes here.</li>
+    </ul>
     <h3>0.5.0</h3>
     <ul>
       <li>The editor has a name of its own: RocTiles. The address, the file and everything the browser remembers stay the same.</li>
@@ -1802,7 +1818,7 @@ textarea#cell-input {
 </div></dialog>
 <input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
 <div id="toast" role="status" hidden></div>
-<script>// RocTiles 0.5.0, an unofficial layout editor for Rocrail plans. The source is at https://github.com/tggm/rocrail-layout-editor
+<script>// RocTiles 0.5.1, an unofficial layout editor for Rocrail plans. The source is at https://github.com/tggm/rocrail-layout-editor
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
@@ -1815,6 +1831,8 @@ textarea#cell-input {
     plan: null,
     // What is shown of it: 'plan' or 'tables'.
     view: "plan",
+    // Whether the table that is shown is only for reading.
+    readOnlyTable: false,
     // The numbers of the elements that are selected on the plan.
     sel: /* @__PURE__ */ new Set(),
     // The number of the level that is shown.
@@ -2255,6 +2273,8 @@ textarea#cell-input {
     "legend.cells.does": "move between cells",
     "legend.range": "Shift + click",
     "legend.range.does": "select several rows",
+    "legend.show": "Click a link",
+    "legend.show.does": "show it on the plan",
     "legend.filter": "Ctrl + F",
     "legend.filter.does": "filter",
     "legend.bold": "Bold",
@@ -2611,6 +2631,7 @@ textarea#cell-input {
     "error.ownBlockId": "A sensor cannot have its own ID as Block ID.",
     "tables.blocks": "Blocks",
     "tables.sensors": "Sensors",
+    "tables.routes": "Routes",
     "tables.wait": "Wait",
     "tables.speed": "Speed",
     "tables.signals": "Signals",
@@ -2620,8 +2641,22 @@ textarea#cell-input {
     "tables.sensorsWith": "Sensors with this Block ID",
     "tables.sensors.help": "The sensors that have this block as Block ID",
     "tables.events.help": "What each sensor reports to this block. In brackets: the block that the train comes from",
+    "tables.route.from": "From",
+    "tables.route.from.help": "The block where the route begins, and its side",
+    "tables.route.to": "To",
+    "tables.route.to.help": "The block where the route ends, and its side",
+    "tables.route.commands": "Switches",
+    "tables.route.commands.help": "What the route switches, in the order of the file: turnouts, signals and outputs",
+    "tables.route.made": "Made by",
+    "tables.route.made.help": "Rocrail marks the routes that its router made. All others count as made by hand",
+    "tables.route.missing": "Missing",
+    "tables.route.missing.help": "What the route uses and the plan does not have. The same as in Checks",
+    "tables.route.byRocrail": "Rocrail",
+    "tables.route.byHand": "By hand",
+    "tables.route.broken": "The plan does not have this.",
     "tables.columns": "Groups of columns",
     "tables.hint.sensors": "Read only. Change Block IDs in the table Sensors, and events in Rocview.",
+    "tables.hint.routes": "Read only. Change routes in Rocview. Click a block or a turnout to see it on the plan.",
     "tables.hint.unused": "Grey values are not used now. Click one to see why.",
     "tables.lines": "This text has several lines. Shift + Enter starts a new one.",
     "tables.hint.signals": "This plan has no signals. Place one on the plan first, then choose it here.",
@@ -2835,6 +2870,8 @@ textarea#cell-input {
     "legend.cells.does": "Zelle wechseln",
     "legend.range": "Umschalt + Klick",
     "legend.range.does": "mehrere Zeilen auswählen",
+    "legend.show": "Klick auf einen Link",
+    "legend.show.does": "auf dem Plan zeigen",
     "legend.filter": "Strg + F",
     "legend.filter.does": "filtern",
     "legend.bold": "Fett",
@@ -3191,6 +3228,7 @@ textarea#cell-input {
     "error.ownBlockId": "Ein Rückmelder kann nicht seine eigene Kennung als Block-Kennung haben.",
     "tables.blocks": "Blöcke",
     "tables.sensors": "Rückmelder",
+    "tables.routes": "Fahrstraßen",
     "tables.wait": "Warten",
     "tables.speed": "Geschwindigkeit",
     "tables.signals": "Signale",
@@ -3200,8 +3238,22 @@ textarea#cell-input {
     "tables.sensorsWith": "Rückmelder mit dieser Block-Kennung",
     "tables.sensors.help": "Die Rückmelder, die diesen Block als Block-Kennung haben",
     "tables.events.help": "Was jeder Rückmelder diesem Block meldet. In Klammern: der Block, aus dem der Zug kommt",
+    "tables.route.from": "Von",
+    "tables.route.from.help": "Der Block, in dem die Fahrstraße beginnt, und seine Seite",
+    "tables.route.to": "Nach",
+    "tables.route.to.help": "Der Block, in dem die Fahrstraße endet, und seine Seite",
+    "tables.route.commands": "Schaltet",
+    "tables.route.commands.help": "Was die Fahrstraße schaltet, in der Reihenfolge der Datei: Weichen, Signale und Ausgänge",
+    "tables.route.made": "Erstellt",
+    "tables.route.made.help": "Rocrail kennzeichnet die Fahrstraßen, die sein Router erstellt hat. Alle anderen gelten als von Hand erstellt",
+    "tables.route.missing": "Fehlt",
+    "tables.route.missing.help": "Was die Fahrstraße verwendet und im Plan nicht vorhanden ist. Wie in der Prüfung",
+    "tables.route.byRocrail": "Rocrail",
+    "tables.route.byHand": "Von Hand",
+    "tables.route.broken": "Das gibt es im Plan nicht.",
     "tables.columns": "Spaltengruppen",
     "tables.hint.sensors": "Nur zum Lesen. Block-Kennungen in der Tabelle Rückmelder ändern, Ereignisse in Rocview.",
+    "tables.hint.routes": "Nur zum Lesen. Fahrstraßen in Rocview ändern. Ein Klick auf einen Block oder eine Weiche zeigt sie auf dem Plan.",
     "tables.hint.unused": "Graue Werte gelten zurzeit nicht. Ein Klick darauf zeigt den Grund.",
     "tables.lines": "Dieser Text hat mehrere Zeilen. Umschalt + Eingabe beginnt eine neue.",
     "tables.hint.signals": "Dieser Plan hat keine Signale. Zuerst eins auf dem Plan platzieren, dann hier auswählen.",
@@ -3444,10 +3496,10 @@ textarea#cell-input {
   }
 
   // src/components/menu.js
-  function showMenu(p, items) {
+  function showMenu(p, items2) {
     const m = $("menu");
     m.replaceChildren(
-      ...items.map(([t, hint3, go]) => {
+      ...items2.map(([t, hint3, go]) => {
         const b = el(
           "button",
           { type: "button" },
@@ -3533,8 +3585,8 @@ textarea#cell-input {
   function deadEnd(plan, i, map) {
     const z = plan.level(i);
     return plan.cells(i).some(
-      (c) => c.sides.some((side) => {
-        let { x, y } = c, d = side;
+      (c) => c.sides.some((side2) => {
+        let { x, y } = c, d = side2;
         for (let guard = 0; guard < 5e3; guard++) {
           x += STEP[d][0];
           y += STEP[d][1];
@@ -3552,16 +3604,22 @@ textarea#cell-input {
       })
     );
   }
-  function brokenRoutes(plan) {
-    const ids = (...tags) => new Set(
-      plan.live().filter((e) => tags.includes(e.tag)).map((e) => plan.id(e.i))
-    ), ends = ids("bk", "sb", "tt", "seltab"), commands = ids("sw", "sg", "co", "tt", "seltab");
-    return plan.routes.map((r) => ({
-      id: r.el ? plan.id(r.el.i) : r.id,
+  var brokenRoutes = (plan) => routeList(plan).filter((r) => r.missing.length).map(({ id, missing }) => ({ id, missing }));
+  function routeList(plan) {
+    const byId = (...tags) => {
+      const m = /* @__PURE__ */ new Map();
+      for (const { i, tag } of plan.live()) if (tags.includes(tag) && !m.has(plan.id(i))) m.set(plan.id(i), i);
+      return m;
+    }, ends = byId("bk", "sb", "tt", "seltab"), commands = byId("sw", "sg", "co", "tt", "seltab");
+    return plan.routes.map((route) => ({
+      id: route.el ? plan.id(route.el.i) : route.id,
+      route,
       missing: [
-        .../* @__PURE__ */ new Set([...r.ends.filter((id) => !ends.has(id)), ...r.commands.filter((id) => !commands.has(id))])
-      ].filter((id) => !id.startsWith("$"))
-    })).filter((r) => r.missing.length);
+        .../* @__PURE__ */ new Set([...route.ends.filter((id) => !ends.has(id)), ...route.commands.filter((id) => !commands.has(id))])
+      ].filter((id) => !id.startsWith("$")),
+      ends,
+      commands
+    }));
   }
   function groups(els, key) {
     const m = /* @__PURE__ */ new Map();
@@ -3841,12 +3899,21 @@ textarea#cell-input {
             id: attrs.get("id")?.value || "",
             el: entry.el,
             ends: ["bka", "bkb"].map((k) => attrs.get(k)?.value).filter(Boolean),
-            commands: []
+            commands: [],
+            // As they are in the file, for the table of routes. steps: what each command switches, and how.
+            get: (name2) => attrs.get(name2)?.value,
+            steps: []
           };
           this.routes.push(entry.route);
         }
-        if (tag === "swcmd" && depth === 3 && stack[2].route && attrs.get("id")?.value)
+        if (tag === "swcmd" && depth === 3 && stack[2].route && attrs.get("id")?.value) {
           stack[2].route.commands.push(attrs.get("id").value);
+          stack[2].route.steps.push({
+            id: attrs.get("id").value,
+            cmd: attrs.get("cmd")?.value || "",
+            track: attrs.get("track")?.value || ""
+          });
+        }
         if (tag === "fbevent" && depth === 3 && stack[2].el?.tag === "bk")
           (stack[2].el.events ||= []).push(
             Object.fromEntries(["id", "action", "from"].map((k) => [k, attrs.get(k)?.value ?? ""]))
@@ -4147,9 +4214,9 @@ textarea#cell-input {
         }
     return { ok: true, replaced: [...replaced] };
   }
-  function place(plan, items) {
-    const add = [], remove = /* @__PURE__ */ new Set(), map = occupied(plan, int(items[0]?.attrs.z));
-    for (const { tag, attrs } of items) {
+  function place(plan, items2) {
+    const add = [], remove = /* @__PURE__ */ new Set(), map = occupied(plan, int(items2[0]?.attrs.z));
+    for (const { tag, attrs } of items2) {
       const l = landing(plan, tag, attrs, map);
       if (!l.ok) continue;
       const heir = ["tk", "sw", "fb", "sg"].includes(tag), block = l.replaced.map((i) => plan.get(i, "blockid")).find(Boolean), routes = [
@@ -5037,9 +5104,9 @@ ${tr13("plan.hidden")}` : ""}`
   // src/components/palette.js
   var { tr: tr14 } = I18n;
   var pickPiece;
-  function pieces(items) {
+  function pieces(items2) {
     const box = el("div", { className: "tools" });
-    for (const [key, tag, attrs, own2] of items) {
+    for (const [key, tag, attrs, own2] of items2) {
       const name = own2 || tr14(`piece.${key}`), f = footprint(
         shape(tag, (a) => attrs[a]),
         "west"
@@ -5065,18 +5132,18 @@ ${tr13("plan.hidden")}` : ""}`
   }
   var groups2 = [];
   function drawPalette() {
-    for (const { key, items, box } of groups2)
-      box.replaceChildren(el("summary", { textContent: tr14(`group.${key}`) }), pieces(items));
+    for (const { key, items: items2, box } of groups2)
+      box.replaceChildren(el("summary", { textContent: tr14(`group.${key}`) }), pieces(items2));
   }
   function markPiece(button) {
     document.querySelectorAll("#palette .tools button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
   }
   function startPalette(parts) {
     ({ pickPiece } = parts);
-    groups2 = PALETTE.map(([key, items, closed]) => {
+    groups2 = PALETTE.map(([key, items2, closed]) => {
       const box = el("details", { open: !closed });
       $("palette").append(box);
-      return { key, items, box };
+      return { key, items: items2, box };
     });
     drawPalette();
   }
@@ -5732,10 +5799,12 @@ ${tr13("plan.hidden")}` : ""}`
   var LEGENDS = {
     select: ["drag", "move", "add", "rotate", "view", "zoom", "menu", "ids", "find"],
     tables: ["edit", "old", "next", "cells", "range", "filter", "bold"],
+    // A table that is only read.
+    reading: ["show", "cells", "filter"],
     build: ["place", "rotate", "view", "zoom", "back"]
   };
   function showLegend(tool2) {
-    const rows = [...LEGENDS[state.view === "tables" ? "tables" : tool2 ? "build" : "select"]];
+    const table = state.readOnlyTable ? "reading" : "tables", rows = [...LEGENDS[state.view === "tables" ? table : tool2 ? "build" : "select"]];
     if (tool2 && tool2.tag === "tk" && tool2.attrs.type === "straight") rows.splice(1, 0, "line");
     $("legend").replaceChildren(
       ...rows.map((k) => el("span", {}, el("b", { textContent: tr21(`legend.${k}`) }), `: ${tr21(`legend.${k}.does`)}`))
@@ -5832,11 +5901,11 @@ ${tr13("plan.hidden")}` : ""}`
       g.append(n);
     }
   }
-  function build(items) {
-    if (!items.length) return;
-    const n = place(state.plan, items);
+  function build(items2) {
+    if (!items2.length) return;
+    const n = place(state.plan, items2);
     if (!n) {
-      say(items.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr22("place.edge") : tr22("place.noRoom"), true);
+      say(items2.every((x) => x.attrs.x < 0 || x.attrs.y < 0) ? tr22("place.edge") : tr22("place.noRoom"), true);
       paintGhost();
       return;
     }
@@ -5916,7 +5985,7 @@ ${tr13("plan.hidden")}` : ""}`
   // src/views/plan/menu.js
   var { tr: tr23 } = I18n;
   function openPlanMenu(p, onElement) {
-    const kinds = byKind([...state.sel]), items = onElement ? [
+    const kinds = byKind([...state.sel]), items2 = onElement ? [
       [tr23("menu.properties"), tr23("key.enter"), () => openProperties()],
       ...kinds.length > 1 ? kinds.map(([k, e]) => [tr23("menu.only", { kinds: kindName(k, 2) }), String(e.length), () => select(e)]) : [
         [
@@ -5942,7 +6011,7 @@ ${tr13("plan.hidden")}` : ""}`
         () => setBackground(isDark(bg) ? "#dfe4e0" : "#2b3431")
       ]
     ];
-    showMenu(p, items);
+    showMenu(p, items2);
   }
 
   // src/views/plan/mouse.js
@@ -6016,10 +6085,10 @@ ${tr13("plan.hidden")}` : ""}`
       if (!pointer.drag || e.pointerId !== pointer.drag.id) return;
       const d = pointer.drag, add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (d.build) {
-        const items = buildItems();
+        const items2 = buildItems();
         endDrag();
         pointer.hover = point(e);
-        build(items);
+        build(items2);
         return;
       }
       const by = d.move ? moveBy() : null;
@@ -6148,8 +6217,55 @@ ${tr13("plan.hidden")}` : ""}`
     window.addEventListener("blur", stopPan);
   }
 
+  // src/core/route-table.js
+  var { tr: tr24 } = I18n;
+  var ROUTE_COLUMNS = {
+    id: { label: "id" },
+    desc: { label: "field.desc" },
+    from: { label: "tables.route.from", help: "tables.route.from.help" },
+    to: { label: "tables.route.to", help: "tables.route.to.help" },
+    commands: { label: "tables.route.commands", help: "tables.route.commands.help" },
+    made: { label: "tables.route.made", help: "tables.route.made.help" },
+    missing: { label: "tables.route.missing", help: "tables.route.missing.help" }
+  };
+  var side = (value) => ({ true: "+", false: "−" })[value] ?? "";
+  function routeRows(plan) {
+    return routeList(plan).map(({ id, route, missing, ends, commands }, n) => {
+      const { get, el: el2, steps } = route, cell2 = (text, more) => ({
+        value: text,
+        text,
+        isSet: true,
+        differs: false,
+        problem: "",
+        mark: "",
+        unused: "",
+        ...more
+      }), list = (items2) => cell2(items2.map((s) => [s.id, s.note].filter(Boolean).join(" ")).join(", "), { items: items2 }), item = (name, from, note) => ({ id: name, i: from.get(name), note, missing: missing.includes(name) }), end = (block, which) => list(get(block) ? [item(get(block), ends, side(get(which)))] : []);
+      return {
+        i: n,
+        cells: {
+          // A route that is on the plan can be shown there.
+          id: cell2(id, { items: [{ id, i: el2 && !el2.gone ? el2.i : void 0, note: "", missing: false }] }),
+          desc: cell2((el2 ? plan.get(el2.i, "desc") : get("desc")) ?? ""),
+          from: end("bka", "bkaside"),
+          to: end("bkb", "bkbside"),
+          commands: list(
+            steps.map((s) => item(s.id, commands, s.cmd === "track" ? `${s.cmd} ${s.track}`.trim() : s.cmd))
+          ),
+          // Plans of older versions have the second mark.
+          made: cell2(
+            tr24(
+              get("autogen") === "true" || get("modid") === "auto-generated" ? "tables.route.byRocrail" : "tables.route.byHand"
+            )
+          ),
+          missing: cell2(missing.join(", "), { problem: missing.length ? tr24("tables.route.broken") : "" })
+        }
+      };
+    });
+  }
+
   // src/core/tables.js
-  var { tr: tr24, has: has2 } = I18n;
+  var { tr: tr25, has: has2 } = I18n;
   var TABLES = {
     bk: {
       label: "tables.blocks",
@@ -6175,17 +6291,20 @@ ${tr13("plan.hidden")}` : ""}`
       tabs: {
         main: { label: "tables.sensors", columns: ["blockid", "iid", "bus", "addr", "activelow", "level"] }
       }
-    }
+    },
+    // Only read, see route-table.js.
+    st: { label: "tables.routes", readOnly: true, tabs: { main: { label: "tables.routes", columns: [] } } }
   };
+  var isReadOnly = (tag) => !!TABLES[tag].readOnly;
   var READ_ONLY = {
     id: { label: "id" },
     level: { label: "tables.level" },
     sensors: { label: "tables.sensorsWith", help: "tables.sensors.help" },
     events: { label: "tables.events", help: "tables.events.help" }
   };
-  var onlyWith = (name, others) => (get) => others.includes(get(name)) ? tr24("tables.unused.percent", { name: fieldOf("bk", name).label }) : "";
+  var onlyWith = (name, others) => (get) => others.includes(get(name)) ? tr25("tables.unused.percent", { name: fieldOf("bk", name).label }) : "";
   var NO_PERCENT = ["min", "mid", "cruise", "max"];
-  var notInMode = (modes) => (get) => get("wait") === "false" ? tr24("tables.unused.wait") : modes.includes(get("waitmode")) ? tr24("tables.unused.mode", { mode: fieldOf("bk", "waitmode").options[get("waitmode")] }) : "";
+  var notInMode = (modes) => (get) => get("wait") === "false" ? tr25("tables.unused.wait") : modes.includes(get("waitmode")) ? tr25("tables.unused.mode", { mode: fieldOf("bk", "waitmode").options[get("waitmode")] }) : "";
   var UNUSED = {
     // Without a percentage of its own, the stop speed takes the one of the arrival speed.
     speedpercent: (get, isSet) => get("stopspeed") === "percent" && !isSet("stopspeedpercent") ? "" : onlyWith("speed", NO_PERCENT)(get),
@@ -6203,31 +6322,31 @@ ${tr13("plan.hidden")}` : ""}`
   function tableList(plan) {
     return Object.entries(TABLES).map(([tag, t]) => ({
       tag,
-      label: tr24(t.label),
-      count: plan.live().filter((e) => e.tag === tag).length,
-      tabs: Object.entries(t.tabs).map(([name, { label }]) => ({ name, label: tr24(label) }))
+      label: tr25(t.label),
+      // Most routes are only in the file, not on the plan.
+      count: tag === "st" ? plan.routes.length : plan.live().filter((e) => e.tag === tag).length,
+      tabs: Object.entries(t.tabs).map(([name, { label }]) => ({ name, label: tr25(label) }))
     }));
   }
   function tableColumns(tag, tab2 = "main") {
+    const onlyRead = (name, { label, help }, type) => ({
+      name,
+      label: tr25(label),
+      head: tr25(label),
+      help: help ? tr25(help) : "",
+      type,
+      readOnly: true,
+      bold: false,
+      options: null
+    });
+    if (tag === "st") return Object.entries(ROUTE_COLUMNS).map(([name, texts]) => onlyRead(name, texts, `route-${name}`));
     return ["id", "desc", ...TABLES[tag].tabs[tab2].columns].map((name) => {
-      if (name in READ_ONLY) {
-        const label = tr24(READ_ONLY[name].label), { help } = READ_ONLY[name];
-        return {
-          name,
-          label,
-          head: label,
-          help: help ? tr24(help) : "",
-          type: name,
-          readOnly: true,
-          bold: false,
-          options: null
-        };
-      }
+      if (name in READ_ONLY) return onlyRead(name, READ_ONLY[name], name);
       const f = fieldOf(tag, name), short = `field.${tag}.${name}.head`;
       return {
         name,
         label: f.label,
-        head: has2(short) ? tr24(short) : f.label,
+        head: has2(short) ? tr25(short) : f.label,
         help: f.help,
         type: f.type,
         readOnly: false,
@@ -6268,23 +6387,24 @@ ${tr13("plan.hidden")}` : ""}`
   }
   var eventText = ({ action, from }) => [action, from && `(${from})`].filter(Boolean).join(" ");
   function tableRows(plan, tag, tab2 = "main") {
+    if (tag === "st") return routeRows(plan);
     const columns = tableColumns(tag, tab2), names = new Set(columns.map((c) => c.name)), levels = new Map(levelList(plan).map((l) => [l.z, l.title])), repeated = new Set(names.has("addr") ? repeatedAddresses(plan) : []), refs = new Set(references(plan).map((r) => r.id)), signals = signalIds(plan), sensorsOf = names.has("sensors") ? sensorsByBlock(plan) : null;
     const readOnly2 = (i, name) => {
       if (name === "id") return { value: plan.id(i), text: plan.id(i) };
       if (name === "level") return { value: String(plan.level(i)), text: levels.get(plan.level(i)) };
-      const items = sensorsOf(i)[name], text2 = items.map((s) => name === "sensors" ? s.id || tr24("noId") : `${s.id}: ${eventText(s)}`).join(", ");
-      return { value: text2, text: text2, items };
+      const items2 = sensorsOf(i)[name], text2 = items2.map((s) => name === "sensors" ? s.id || tr25("noId") : `${s.id}: ${eventText(s)}`).join(", ");
+      return { value: text2, text: text2, items: items2 };
     };
     const problem = (i, { name, type, options }, value) => {
       if (!value) return FINE;
       if (name === "addr" && repeated.has(i))
-        return { problem: tr24("tables.sameAddress"), mark: tr24("tables.sameAddress.mark") };
-      if (type === "ref" && !refs.has(value)) return { problem: tr24("error.noSuchId"), mark: tr24("tables.missing") };
-      if (type === "signal" && !signals.has(value)) return { problem: tr24("tables.noSignal"), mark: tr24("tables.missing") };
+        return { problem: tr25("tables.sameAddress"), mark: tr25("tables.sameAddress.mark") };
+      if (type === "ref" && !refs.has(value)) return { problem: tr25("error.noSuchId"), mark: tr25("tables.missing") };
+      if (type === "signal" && !signals.has(value)) return { problem: tr25("tables.noSignal"), mark: tr25("tables.missing") };
       const known = type === "choice" ? Object.hasOwn(options, value) : type === "bool" ? value === "true" || value === "false" : type !== "int" || isNumber(value);
-      return known ? FINE : { problem: tr24("tables.unknown"), mark: tr24("tables.unknown.mark") };
+      return known ? FINE : { problem: tr25("tables.unknown"), mark: tr25("tables.unknown.mark") };
     };
-    const text = ({ type, options }, value) => type === "choice" && Object.hasOwn(options, value) ? options[value] : type === "bool" && value === "true" ? tr24("props.on") : type === "bool" && value === "false" ? tr24("props.off") : value;
+    const text = ({ type, options }, value) => type === "choice" && Object.hasOwn(options, value) ? options[value] : type === "bool" && value === "true" ? tr25("props.on") : type === "bool" && value === "false" ? tr25("props.off") : value;
     return plan.live().filter((e) => e.tag === tag).map(({ i }) => ({
       i,
       cells: Object.fromEntries(
@@ -6329,7 +6449,7 @@ ${tr13("plan.hidden")}` : ""}`
   function tableChanges(plan, els, attr, value) {
     const field2 = fieldOf(plan.els[els[0]]?.tag, attr), others = els.filter((i) => !plan.els[i].gone && !sameValue(field2, shownValue(plan, i, attr), value));
     if (!others.length) return { changes: [], error: "", skipped: [] };
-    const { changes, errors, skipped } = plannedChanges(plan, others, { [attr]: { value } }), error = errors[attr] || (skipped.length === others.length ? tr24("error.ownBlockId") : "");
+    const { changes, errors, skipped } = plannedChanges(plan, others, { [attr]: { value } }), error = errors[attr] || (skipped.length === others.length ? tr25("error.ownBlockId") : "");
     if (error) return { changes: [], error, skipped };
     return {
       // Back to the default, where the file has nothing: the attribute is left out again.
@@ -6416,9 +6536,9 @@ ${tr13("plan.hidden")}` : ""}`
   var stopExplaining = (td) => td.querySelector(".cell-note")?.remove();
 
   // src/views/tables/cells.js
-  var { tr: tr25 } = I18n;
+  var { tr: tr26 } = I18n;
   var notes = ({ problem, unused }) => [problem, unused].filter(Boolean);
-  var spoken = (column, cell2) => [`${column.label}: ${cell2.text || tr25("empty")}`, ...notes(cell2)].join(". ");
+  var spoken = (column, cell2) => [`${column.label}: ${cell2.text || tr26("empty")}`, ...notes(cell2)].join(". ");
   var option = (value, text) => el("option", { value, textContent: text });
   var typed = {
     draw: () => el(
@@ -6433,7 +6553,7 @@ ${tr13("plan.hidden")}` : ""}`
       node.setAttribute("aria-label", spoken(column, cell2));
     }
   };
-  var optionsOf = (column) => column.type === "signal" ? [["", tr25("tables.noSignalSet")], ...shown.signals.map((id) => [id, id])] : Object.entries(column.options);
+  var optionsOf = (column) => column.type === "signal" ? [["", tr26("tables.noSignalSet")], ...shown.signals.map((id) => [id, id])] : Object.entries(column.options);
   var choice = {
     draw(column) {
       const node = el("select"), fill = () => {
@@ -6446,7 +6566,7 @@ ${tr13("plan.hidden")}` : ""}`
       return el("div", { className: "choice" }, node, el("span", { className: "mark" }));
     },
     update(box, column, cell2) {
-      const [node, mark] = box.children, text = cell2.text || (column.type === "signal" ? tr25("tables.noSignalSet") : ""), mine = [...node.options].find((o) => o.value === cell2.value);
+      const [node, mark] = box.children, text = cell2.text || (column.type === "signal" ? tr26("tables.noSignalSet") : ""), mine = [...node.options].find((o) => o.value === cell2.value);
       if (mine) mine.textContent = text;
       else node.append(option(cell2.value, text));
       mark.textContent = cell2.mark;
@@ -6471,25 +6591,26 @@ ${tr13("plan.hidden")}` : ""}`
     }
   };
   var link = {
-    draw: () => el("button", { type: "button", className: "link", title: tr25("tables.show") }),
+    draw: () => el("button", { type: "button", className: "link", title: tr26("tables.show") }),
     update(node, column, cell2) {
-      node.textContent = cell2.text || tr25("noId");
+      node.textContent = cell2.text || tr26("noId");
     }
   };
-  var sensors = {
+  var items = {
     draw: (column) => el("ul", { className: `items ${column.type}` }),
-    update(node, column, { items }) {
+    update(node, column, { items: items2 }) {
       const at = [...node.querySelectorAll("button")].indexOf(document.activeElement);
       node.replaceChildren(
-        ...items.map((item) => {
-          const id = item.id || tr25("noId"), known = item.i !== void 0, li = el(
+        ...items2.map((item) => {
+          const id = item.id || tr26("noId"), known = item.i !== void 0, li = el(
             "li",
             {},
-            known ? el("button", { type: "button", className: "link", title: tr25("tables.show") }, id) : id
+            known ? el("button", { type: "button", className: "link", title: tr26("tables.show") }, id) : id
           );
           if (known) li.firstChild.dataset.show = item.i;
-          if (column.type === "events") li.append(el("span", { className: "value", textContent: eventText(item) }));
-          if (!known) li.append(el("span", { className: "mark", textContent: tr25("tables.missing") }));
+          const note = column.type === "events" ? eventText(item) : item.note;
+          if (note) li.append(el("span", { className: "value", textContent: note }));
+          if (item.missing ?? !known) li.append(el("span", { className: "mark", textContent: tr26("tables.missing") }));
           return li;
         })
       );
@@ -6504,8 +6625,12 @@ ${tr13("plan.hidden")}` : ""}`
     choice,
     signal: choice,
     bool: yesNo,
-    sensors,
-    events: sensors
+    sensors: items,
+    events: items,
+    "route-id": items,
+    "route-from": items,
+    "route-to": items,
+    "route-commands": items
   };
   var contentOf = (column) => CONTENT[column.type] ?? readOnly;
   function updateCell(td, column, cell2) {
@@ -6530,14 +6655,14 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/edit.js
-  var { tr: tr26 } = I18n;
+  var { tr: tr27 } = I18n;
   var open = null;
   var cellNow = () => shown.cells.get(open.i)[open.column.name];
   var changed = () => open.chosen || open.input.value !== open.start;
   var isOpen = (td) => open?.td === td;
   var openRow = () => open?.i;
   var unfinished = () => !!open && changed();
-  var hint = () => cellNow().unused || (open.input.tagName === "TEXTAREA" ? tr26("tables.lines") : "");
+  var hint = () => cellNow().unused || (open.input.tagName === "TEXTAREA" ? tr27("tables.lines") : "");
   var typed2 = () => open.input.tagName === "TEXTAREA" ? open.input.value.replace(/\n/g, cellNow().value.match(/\r\n|\r|\n/)[0]) : open.input.value;
   function showNote(text, wrong) {
     open.input.setAttribute("aria-invalid", String(wrong));
@@ -6572,7 +6697,7 @@ ${tr13("plan.hidden")}` : ""}`
     refresh();
     if (els.length > 1)
       say(
-        [tr26("props.changed", { n }), ...skipped.length ? [tr26("props.skipped", { id: value.trim() })] : []].join(". ")
+        [tr27("props.changed", { n }), ...skipped.length ? [tr27("props.skipped", { id: value.trim() })] : []].join(". ")
       );
   }
   function setValue(i, column, value, td) {
@@ -6597,7 +6722,7 @@ ${tr13("plan.hidden")}` : ""}`
   function finishEdit() {
     if (!open || keep()) return true;
     open.input.focus({ preventScroll: true });
-    say(tr26("tables.fixFirst"), true);
+    say(tr27("tables.fixFirst"), true);
     return false;
   }
   function onKey(e) {
@@ -6669,7 +6794,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/rows.js
-  var { tr: tr27 } = I18n;
+  var { tr: tr28 } = I18n;
   var pickBox = (label) => {
     const box = el("input", { type: "checkbox" });
     box.setAttribute("aria-label", label);
@@ -6691,54 +6816,69 @@ ${tr13("plan.hidden")}` : ""}`
     for (const row of $("table-body").rows) {
       const on = selected.has(Number(row.dataset.i));
       row.classList.toggle("picked", on);
-      row.cells[0].firstChild.checked = on;
+      const box = row.cells[0].firstChild;
+      if (box) box.checked = on;
     }
-    all2.checked = n > 0 && n === shown.order.length;
-    all2.indeterminate = n > 0 && !all2.checked;
-    all2.disabled = !shown.order.length;
+    if (all2) {
+      all2.checked = n > 0 && n === shown.order.length;
+      all2.indeterminate = n > 0 && !all2.checked;
+      all2.disabled = !shown.order.length;
+    }
     $("table-note").textContent = [
-      ...filter.trim() ? [`${tr27("tables.shown", { n: shown.order.length, all: shown.cells.size })}.`] : [],
-      ...n ? [tr27("tables.selected", { n })] : [],
-      ...hidden ? [tr27("tables.hidden", { n: hidden })] : []
+      ...filter.trim() ? [`${tr28("tables.shown", { n: shown.order.length, all: shown.cells.size })}.`] : [],
+      ...n ? [tr28("tables.selected", { n })] : [],
+      ...hidden ? [tr28("tables.hidden", { n: hidden })] : []
     ].join(" ");
   }
 
   // src/views/tables/head.js
-  var { tr: tr28 } = I18n;
+  var { tr: tr29 } = I18n;
   var WIDTH = {
     ...{ pick: 52, id: 160, desc: 145, blockid: 170, iid: 215, addr: 150, activelow: 125, level: 130 },
     ...{ len: 90, terminalstation: 140, allowchgdir: 172, type: 148, commuter: 118, platform: 106 },
     ...{ wait: 110, waittime: 155, minwaittime: 145, maxwaittime: 145, departdelay: 155 },
     ...{ speedpercent: 110, exitspeedpercent: 110, stopspeedpercent: 110, maxkmh: 110 },
     ...{ sensors: 300, events: 420, signal: 215 },
+    ...{
+      "route-id": 212,
+      "route-from": 190,
+      "route-to": 190,
+      "route-commands": 260,
+      "route-made": 115,
+      "route-missing": 145
+    },
     ...{ int: 85, bool: 130, choice: 140 }
   };
-  var widthOf = (c) => c.type === "signal" ? WIDTH.signal : WIDTH[c.name] ?? WIDTH[c.type] ?? 130;
+  var widthOf = (c) => c.type === "signal" ? WIDTH.signal : WIDTH[c.type.startsWith("route-") ? c.type : c.name] ?? WIDTH[c.type] ?? 130;
+  var pickWidth = (tag) => isReadOnly(tag) ? 0 : WIDTH.pick;
+  var ELASTIC = ["events", "route-commands"];
   var fullest = () => Math.max(
     ...tableList(state.plan).flatMap(
       ({ tag, tabs }) => tabs.map(
-        ({ name }) => tableColumns(tag, name).reduce((sum, c) => sum + (c.name === "desc" ? 0 : widthOf(c)), WIDTH.pick)
+        ({ name }) => tableColumns(tag, name).reduce((sum, c) => sum + (c.name === "desc" ? 0 : widthOf(c)), pickWidth(tag))
       )
     )
   );
   function drawHead() {
-    const wide = (shown.columns.find((c) => c.name === "events") ?? shown.columns.at(-1)).name, descWidth = `max(${WIDTH.desc}px, 100cqw - ${fullest()}px)`, columnWidth = (c) => c.name === "desc" ? descWidth : c.name === wide ? "" : `${widthOf(c)}px`;
+    const pick2 = pickWidth(shown.tag), idWidth = widthOf(shown.columns[0]), wide = (shown.columns.find((c) => ELASTIC.includes(c.type)) ?? shown.columns.at(-1)).name, descWidth = `max(${WIDTH.desc}px, 100cqw - ${fullest()}px)`, columnWidth = (c) => c.name === "desc" ? descWidth : c.name === wide ? "" : `${widthOf(c)}px`;
     $("table-cols").replaceChildren(
-      ...[`${WIDTH.pick}px`, ...shown.columns.map(columnWidth)].map((width) => {
+      ...[...pick2 ? [`${pick2}px`] : [], ...shown.columns.map(columnWidth)].map((width) => {
         const col = el("col");
         col.style.width = width;
         return col;
       })
     );
-    $("table").style.minWidth = `${shown.columns.reduce((sum, c) => sum + widthOf(c), WIDTH.pick)}px`;
-    const at = { id: WIDTH.pick, desc: WIDTH.pick + WIDTH.id, rest: WIDTH.pick + WIDTH.id + WIDTH.desc };
+    $("table").style.minWidth = `${shown.columns.reduce((sum, c) => sum + widthOf(c), pick2)}px`;
+    const at = { id: pick2, desc: pick2 + idWidth, rest: pick2 + idWidth + WIDTH.desc };
     for (const [name, x] of Object.entries(at)) $("table-view").style.setProperty(`--${name}-left`, `${x}px`);
-    const all2 = pickBox(tr28("tables.selectAll"));
+    $("table").classList.toggle("read-only", !pick2);
+    const box = el("td", { className: "pick" });
+    if (pick2) box.append(pickBox(tr29("tables.selectAll")));
     $("table-head").replaceChildren(
       el(
         "tr",
         {},
-        el("td", { className: "pick" }, all2),
+        box,
         ...shown.columns.map((c) => {
           const th = el(
             "th",
@@ -6764,13 +6904,14 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/tabs.js
-  var { tr: tr29 } = I18n;
+  var { tr: tr30 } = I18n;
   function hint2() {
     const { tab: tab2 } = settings();
+    if (shown.tag === "st") return tr30("tables.hint.routes");
     if (shown.tag !== "bk") return "";
-    if (tab2 === "sensors") return tr29("tables.hint.sensors");
-    if (tab2 === "signals") return shown.signals.length ? "" : tr29("tables.hint.signals");
-    return ["wait", "speed"].includes(tab2) ? tr29("tables.hint.unused") : "";
+    if (tab2 === "sensors") return tr30("tables.hint.sensors");
+    if (tab2 === "signals") return shown.signals.length ? "" : tr30("tables.hint.signals");
+    return ["wait", "speed"].includes(tab2) ? tr30("tables.hint.unused") : "";
   }
   function drawHint() {
     $("table-hint").textContent = hint2();
@@ -6785,7 +6926,8 @@ ${tr13("plan.hidden")}` : ""}`
         return b;
       })
     );
-    $("block-bar").hidden = !several;
+    $("block-bar").hidden = !several && !hint2();
+    $("block-tabs").hidden = !several;
     $("block-tabs").replaceChildren(
       ...(several ? table.tabs : []).map(({ name, label }) => {
         const b = el("button", {
@@ -6834,16 +6976,13 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/table.js
-  var { tr: tr30 } = I18n;
+  var { tr: tr31 } = I18n;
   var trs = /* @__PURE__ */ new Map();
   var cellOf = (i, name) => trs.get(i)?.cells[1 + shown.columns.findIndex((c) => c.name === name)];
   var scroller = $("table-view");
   function drawRow(i) {
-    const cells = shown.cells.get(i), row = el(
-      "tr",
-      {},
-      el("td", { className: "pick" }, pickBox(tr30("tables.selectRow", { id: cells.id.text || tr30("noId") })))
-    );
+    const cells = shown.cells.get(i), pick2 = el("td", { className: "pick" }), row = el("tr", {}, pick2);
+    if (!isReadOnly(shown.tag)) pick2.append(pickBox(tr31("tables.selectRow", { id: cells.id.text || tr31("noId") })));
     row.dataset.i = i;
     for (const c of shown.columns) {
       const td = el(c.name === "id" ? "th" : "td");
@@ -6857,7 +6996,7 @@ ${tr13("plan.hidden")}` : ""}`
     for (const i of shown.order) if (!trs.has(i)) trs.set(i, drawRow(i));
     $("table-body").replaceChildren(...shown.order.map((i) => trs.get(i)));
     $("table-empty").hidden = shown.order.length > 0;
-    $("table-empty").textContent = tr30(shown.cells.size ? "tables.noMatch" : "tables.empty");
+    $("table-empty").textContent = tr31(shown.cells.size ? "tables.noMatch" : "tables.empty");
     paintPicked();
   }
   function drawTable() {
@@ -6869,6 +7008,8 @@ ${tr13("plan.hidden")}` : ""}`
   }
   function showTable(tag) {
     shown.tag = tag;
+    state.readOnlyTable = isReadOnly(tag);
+    showLegend(null);
     arrange();
     drawTable();
     scroller.scrollTo(settings().scroll);
@@ -7148,7 +7289,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/changes.js
-  var { tr: tr31 } = I18n;
+  var { tr: tr32 } = I18n;
   function changeList() {
     const out = [], seen = /* @__PURE__ */ new Map(), hex = (v) => v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, "0")).join("")}` : "";
     for (const c of state.plan.diff()) {
@@ -7167,14 +7308,14 @@ ${tr13("plan.hidden")}` : ""}`
     }
     return [...state.plan.levelDiff(), ...out];
   }
-  var shown2 = (field2, value) => field2?.type === "choice" && Object.hasOwn(field2.options, value) ? field2.options[value] : value || tr31("empty");
+  var shown2 = (field2, value) => field2?.type === "choice" && Object.hasOwn(field2.options, value) ? field2.options[value] : value || tr32("empty");
   function openChanges() {
     const d = changeList(), label = {
-      x: tr31("changes.column"),
-      y: tr31("changes.row"),
-      ori: tr31("field.ori"),
-      id: tr31("id"),
-      prev_id: tr31("changes.previousId")
+      x: tr32("changes.column"),
+      y: tr32("changes.row"),
+      ori: tr32("field.ori"),
+      id: tr32("id"),
+      prev_id: tr32("changes.previousId")
     };
     $("c-empty").hidden = d.length > 0;
     $("c-table").hidden = !d.length;
@@ -7188,11 +7329,11 @@ ${tr13("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr31(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
+              textContent: tr32(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
             })
           ] : [
-            el("td", { textContent: tr31("changes.levelName") }),
-            el("td", { textContent: c.before || tr31("empty") }),
+            el("td", { textContent: tr32("changes.levelName") }),
+            el("td", { textContent: c.before || tr32("empty") }),
             el("td", { textContent: c.after })
           ]
         ) : el(
@@ -7202,7 +7343,7 @@ ${tr13("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr31(c.whole === "added" ? "changes.added" : "changes.removed", {
+              textContent: tr32(c.whole === "added" ? "changes.added" : "changes.removed", {
                 what: cap(kindName(state.plan.kind(c.i), 1))
               })
             })
@@ -7218,23 +7359,23 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/unknown.js
-  var { tr: tr32 } = I18n;
+  var { tr: tr33 } = I18n;
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown3 = list.slice(0, 200);
-    $("u-text").textContent = tr32("unknown.text", { name });
+    $("u-text").textContent = tr33("unknown.text", { name });
     $("u-body").replaceChildren(
       ...shown3.map(
         (u) => el(
           "tr",
           {},
           el("td", { textContent: what(u) }),
-          el("td", { textContent: u.id || tr32("unknown.noId") }),
-          el("td", { textContent: tr32("unknown.position", { x: u.x, y: u.y }) })
+          el("td", { textContent: u.id || tr33("unknown.noId") }),
+          el("td", { textContent: tr33("unknown.position", { x: u.x, y: u.y }) })
         )
       )
     );
     $("u-more").hidden = list.length <= shown3.length;
-    $("u-more").textContent = tr32("unknown.more", { n: list.length - shown3.length });
+    $("u-more").textContent = tr33("unknown.more", { n: list.length - shown3.length });
     $("unknown").showModal();
   }
 
@@ -7242,15 +7383,15 @@ ${tr13("plan.hidden")}` : ""}`
   var example_station_default = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n  <tklist>\n    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>\n    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>\n    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>\n    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>\n    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>\n    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>\n    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>\n    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>\n    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>\n    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>\n    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>\n    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>\n    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>\n    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>\n    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>\n    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>\n    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>\n    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>\n    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>\n    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>\n    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>\n    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>\n    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>\n    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>\n    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>\n    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>\n    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>\n    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>\n    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>\n    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>\n    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>\n    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>\n    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>\n    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>\n    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>\n    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>\n    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>\n    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>\n    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>\n    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>\n  </tklist>\n  <swlist>\n    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n  </swlist>\n  <fblist>\n    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>\n  </fblist>\n  <bklist>\n    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n  </bklist>\n  <txlist>\n    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>\n    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>\n  </txlist>\n</plan>\n';
 
   // src/files.js
-  var { tr: tr33 } = I18n;
+  var { tr: tr34 } = I18n;
   var BLANK = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
   function renderFile() {
     const dirty = !!state.plan?.dirty;
-    $("show-changes").textContent = tr33("file.changes", { n: state.plan ? changeList().length : 0 });
+    $("show-changes").textContent = tr34("file.changes", { n: state.plan ? changeList().length : 0 });
     $("file-name").textContent = state.plan ? state.plan.name : "";
     $("file-name").title = state.plan ? state.plan.name : "";
-    $("file-state").textContent = dirty ? tr33("file.dirty") : "";
-    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr33("app.name")}` : tr33("app.title");
+    $("file-state").textContent = dirty ? tr34("file.dirty") : "";
+    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr34("app.name")}` : tr34("app.title");
   }
   function load(bytes, name) {
     let next;
@@ -7262,7 +7403,7 @@ ${tr13("plan.hidden")}` : ""}`
         openUnknown(e.unknown, name);
         return;
       }
-      say(tr33("file.notOpened", { name, reason: e.message }), true);
+      say(tr34("file.notOpened", { name, reason: e.message }), true);
       return;
     }
     resetView();
@@ -7281,7 +7422,7 @@ ${tr13("plan.hidden")}` : ""}`
     fit();
     focusPlan();
   }
-  var mayReplace = (closing) => finishEdit() && (!state.plan?.dirty || confirm(tr33(closing ? "file.loseClose" : "file.loseOpen")));
+  var mayReplace = (closing) => finishEdit() && (!state.plan?.dirty || confirm(tr34(closing ? "file.loseClose" : "file.loseOpen")));
   async function openFile(file) {
     if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
   }
@@ -7313,7 +7454,7 @@ ${tr13("plan.hidden")}` : ""}`
     setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
     state.plan.markSaved();
     refresh();
-    say(tr33("file.downloaded", { name: state.plan.name }));
+    say(tr34("file.downloaded", { name: state.plan.name }));
   }
   var pick = () => {
     if (finishEdit()) $("picker").click();

@@ -121,11 +121,20 @@ export class Plan {
           el: entry.el,
           ends: ['bka', 'bkb'].map((k) => attrs.get(k)?.value).filter(Boolean),
           commands: [],
+          // As they are in the file, for the table of routes. steps: what each command switches, and how.
+          get: (name) => attrs.get(name)?.value,
+          steps: [],
         };
         this.routes.push(entry.route);
       }
-      if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value)
+      if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value) {
         stack[2].route.commands.push(attrs.get('id').value);
+        stack[2].route.steps.push({
+          id: attrs.get('id').value,
+          cmd: attrs.get('cmd')?.value || '',
+          track: attrs.get('track')?.value || '',
+        });
+      }
       // What a block does when a sensor reports.
       if (tag === 'fbevent' && depth === 3 && stack[2].el?.tag === 'bk')
         (stack[2].el.events ||= []).push(

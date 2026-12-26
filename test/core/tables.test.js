@@ -36,6 +36,7 @@ test('tables: the columns of every tab have a name, and none of the new ones is 
     [
       ['bk', 1, ['main', 'sensors', 'wait', 'speed', 'signals']],
       ['fb', 1, ['main']],
+      ['st', 0, ['main']],
     ],
   );
   for (const t of tableList(p))
@@ -327,7 +328,7 @@ test('tables: every plan opens, shows its values, and repeated addresses are tho
       before = str(p),
       list = tableList(p);
     for (const t of list) {
-      assert.equal(t.count, tag(p, t.tag), f);
+      assert.equal(t.count, t.tag === 'st' ? p.routes.length : tag(p, t.tag), f);
       for (const { name: tab } of t.tabs) {
         const rows = tableRows(p, t.tag, tab);
         assert.equal(rows.length, t.count, f);
