@@ -57,3 +57,18 @@ def a_background_that_is_no_longer_offered(page):
     page.evaluate("localStorage.setItem('layout-editor-bg', '#123456')")
     page.reload()
     assert page.get_attribute('#swatches button[aria-label=Grey]', 'aria-pressed') == 'true'
+
+
+@situation()
+def the_colour_panel_follows_undo(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'Turnout sw1'))
+    page.click('#sel-colour')
+    pressed = '#colours button[aria-pressed=true]'
+    assert page.inner_text(pressed) == 'None'
+    page.click('#colours [aria-label=Red]')
+    assert page.get_attribute(pressed, 'aria-label') == 'Red'
+    page.keyboard.press('Control+z')
+    assert page.inner_text(pressed) == 'None'
+    page.keyboard.press('Control+y')
+    assert page.get_attribute(pressed, 'aria-label') == 'Red'

@@ -5,14 +5,15 @@ import { I18n } from '../lang/i18n.js';
 import { state, refresh } from '../state.js';
 import { $, el } from '../dom.js';
 import { recall, remember, forget } from '../settings.js';
-import { setOwnSymbols, readSymbol } from '../symbols/own.js';
+import { MAX_TILES, setOwnSymbols, readSymbol } from '../symbols/own.js';
 import { say } from './toast.js';
 import { pieces } from './palette.js';
 
 const { tr } = I18n;
 
 const SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i,
-  STORE = 'layout-editor-symbols';
+  STORE = 'layout-editor-symbols',
+  goodSize = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_TILES;
 // Puts away the piece that is being placed.
 let dropPiece;
 export function useSymbols(map) {
@@ -98,7 +99,7 @@ export function startOwnSymbols(parts) {
   let remembered = [];
   try {
     remembered = JSON.parse(recall(STORE) || '[]').filter(
-      ([k, s]) => typeof k === 'string' && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href),
+      ([k, s]) => typeof k === 'string' && goodSize(s.w) && goodSize(s.h) && /^data:image\/svg\+xml/.test(s.href),
     );
   } catch (_) {
     /* nothing usable */

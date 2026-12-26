@@ -11,7 +11,7 @@ import { changeList, openChanges } from './dialogs/changes.js';
 import { openUnknown } from './dialogs/unknown.js';
 import { select } from './views/plan/canvas.js';
 import { fit } from './views/plan/zoom.js';
-import { setTool } from './views/plan/placing.js';
+import { setTool, endDrag } from './views/plan/placing.js';
 import EXAMPLE from './example-station.xml';
 
 const { tr } = I18n;
@@ -28,6 +28,7 @@ export function renderFile() {
 }
 function load(bytes, name) {
   let next;
+  hideToast();
   try {
     next = new Plan(bytes, name);
   } catch (e) {
@@ -38,11 +39,11 @@ function load(bytes, name) {
     say(tr('file.notOpened', { name, reason: e.message }), true);
     return;
   }
+  endDrag();
   setTool(null);
   state.plan = next;
   state.sel = new Set();
   $('find').value = '';
-  hideToast();
   document.body.classList.add('loaded');
   const all = levelList(state.plan);
   state.level = (all.find((l) => l.count) || all[0]).z;
@@ -59,6 +60,7 @@ async function openFile(file) {
 }
 function closePlan() {
   if (!mayReplace(true)) return;
+  endDrag();
   setTool(null);
   select([]);
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());

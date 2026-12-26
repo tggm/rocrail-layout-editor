@@ -14,6 +14,8 @@ export const panelEnd = () => {
   const p = $('selection');
   return p.hidden ? 0 : p.offsetTop + p.offsetHeight;
 };
+// Where the buttons below the plan start.
+export const barStart = () => document.querySelector('.bar').offsetTop;
 export const paintView = () => {
   const t = `translate(${view.x} ${view.y}) scale(${view.k})`;
   layer.setAttribute('transform', t);
@@ -31,12 +33,15 @@ export function fit(els = visible(), max = 2) {
     paintView();
     return;
   }
-  // Room for the bar below and for the selection panel above, which can have two rows.
-  const k = Math.min(
-    max,
-    Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - Math.min(h * 0.6, Math.max(170, 2 * panelEnd() + 16))) / b.h)),
-  );
-  view = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k };
+  // Room for the selection panel above and for the buttons below. Both can have more than one row.
+  let above = Math.max(85, panelEnd() + 8),
+    below = Math.max(85, h - barStart() + 8);
+  const less = Math.min(1, (h * 0.6) / (above + below));
+  above *= less;
+  below *= less;
+  const room = h - above - below,
+    k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, room / b.h)));
+  view = { k, x: (w - b.w * k) / 2 - b.x * k, y: above + (room - b.h * k) / 2 - b.y * k };
   paintView();
 }
 export function zoomAt(k, x, y) {

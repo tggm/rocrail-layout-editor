@@ -29,6 +29,7 @@ export class Plan {
     this.past = [];
     this.future = [];
     this.savedAt = 0;
+    this.saved = '';
     this.lists = new Map();
     this.uses = [];
     this.routes = [];
@@ -310,11 +311,25 @@ export class Plan {
     });
   }
 
+  // Whether the plan differs from the file that was opened, or from the last one that was saved.
   get dirty() {
-    return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0;
+    return this.savedAt !== this.past.length && this._content() !== this.saved;
   }
   markSaved() {
     this.savedAt = this.past.length;
+    this.saved = this._content();
+  }
+  // Everything that would be written differently from the opened file, as one text to compare.
+  _content() {
+    const elements = this.diff().flatMap(({ i, attr, after, whole }) => [
+        [i, attr ?? '', after ?? null, whole ?? ''],
+        ...(whole === 'added' ? Object.entries(this.edits.get(i) || {}).map(([k, v]) => [i, k, v ?? null, '']) : []),
+      ]),
+      levels = this.levelDiff().map(({ level, whole }) => ['level', level.z, level.title, whole ?? '']);
+    return [...elements, ...levels]
+      .map((x) => JSON.stringify(x))
+      .sort()
+      .join();
   }
   // Net changes against the file: edited values, plus whole elements added or removed.
   diff() {

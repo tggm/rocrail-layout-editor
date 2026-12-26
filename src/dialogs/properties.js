@@ -97,7 +97,7 @@ function field(attr, els) {
       form.bg = { value: hex };
       note.dataset.help = hex ? tr('colour.willBe', { hex }) : tr('colour.willBeNone');
       updatePlanned();
-    });
+    }).box;
     input.id = id;
     input.setAttribute('role', 'group');
     input.setAttribute('aria-label', f.label);

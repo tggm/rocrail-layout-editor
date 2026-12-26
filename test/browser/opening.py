@@ -156,3 +156,42 @@ def another_plan_fits_in_the_window(page):
     assert page.is_hidden('#selection'), 'nothing is selected in the new plan'
     page.mouse.click(*mid(page, 'Block bkStationWest1'))
     assert page.inner_text('#sel-title') == 'bkStationWest1'
+
+
+@situation()
+def undo_after_a_download(page):
+    # the plan is no longer the same as the file, so closing it asks
+    open_example(page)
+    page.mouse.click(*mid(page, 'tx2'))
+    page.keyboard.press('ArrowDown')
+    save(page)
+    assert page.inner_text('#file-state') == ''
+    page.keyboard.press('Control+z')
+    assert page.inner_text('#file-state') == 'not downloaded yet'
+    with answering(page, accept=False):
+        page.click('#close')
+    assert page.is_visible('#canvas')
+    page.keyboard.press('Control+y')
+    assert page.inner_text('#file-state') == ''
+    page.click('#close')
+    assert page.is_visible('#welcome')
+
+
+@situation()
+def an_old_message_does_not_stay_behind_the_next_file(page):
+    page.set_input_files('#picker', {'name': 'bad.xml', 'mimeType': 'text/xml', 'buffer': b'nothing'})
+    page.wait_for_selector('#toast.bad')
+    unknown = b'<plan><tklist><tk id="tk1" type="spiral" x="1" y="1"/></tklist></plan>'
+    page.set_input_files('#picker', {'name': 'unknown.xml', 'mimeType': 'text/xml', 'buffer': unknown})
+    page.wait_for_selector('#unknown[open]')
+    assert page.is_hidden('#toast')
+
+
+@situation()
+def closing_while_the_mouse_button_is_down(page):
+    open_example(page)
+    page.mouse.move(*mid(page, 'Turnout sw1'))
+    page.mouse.down()
+    page.evaluate('document.getElementById("close").click()')
+    page.mouse.up()
+    assert page.is_visible('#welcome')

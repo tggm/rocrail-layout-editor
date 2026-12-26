@@ -652,6 +652,7 @@ header .actions {
 
 /* src/styles/menu.css */
 #menu {
+  z-index: 6;
   position: absolute;
   width: 290px;
   padding: 6px;
@@ -1282,7 +1283,7 @@ dd {
   <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="about" aria-labelledby="a-title"><div class="in">
-  <div class="top"><div><h2 id="a-title" data-t="app.name"></h2><p data-t="about.version" data-v="0.4.0"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="top"><div><h2 id="a-title" data-t="app.name"></h2><p data-t="about.version" data-v="0.4.1"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll">
     <p data-t="about.intro"></p>
     <h3 data-t="about.support"></h3>
@@ -1298,8 +1299,18 @@ dd {
   <div class="end"><div><button type="button" data-close data-t="dialog.close"></button></div></div>
 </div></dialog>
 <dialog id="news" aria-labelledby="n-title"><div class="in">
-  <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="0.4.0"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
+  <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="0.4.1"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll" lang="en">
+    <h3>0.4.1</h3>
+    <ul>
+      <li>Fixed: undo after a download counts as a change again. Before, the editor could close the plan without asking, although it was no longer the same as your file.</li>
+      <li>Fixed: Fit keeps the whole plan clear of the buttons below it and of the panel of the selection.</li>
+      <li>Fixed: the arrow keys move the selection again after you click a button, such as Undo or EN / DE.</li>
+      <li>Fixed: the right-click menu closes when you press another key, such as Delete. Before, it stayed open for elements that were gone.</li>
+      <li>Fixed: messages no longer cover the buttons below the plan, and they go away at the next change or when you open another file.</li>
+      <li>Fixed: the colour panel shows the right colour after Undo and Redo.</li>
+      <li>Fixed: Ctrl + A, or selecting from Checks, puts away the piece you were placing.</li>
+    </ul>
     <h3>0.4.0</h3>
     <ul>
       <li>New: the editor is also in German. It follows the language of your browser. The EN / DE buttons at the top change it at any time, and your choice is remembered.</li>
@@ -1339,7 +1350,7 @@ dd {
 </div></dialog>
 <input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="picker" accept=".xml,text/xml,application/xml" hidden>
 <div id="toast" role="status" hidden></div>
-<script>// Layout editor 0.4.0. The source is at https://github.com/tggm/rocrail-layout-editor
+<script>// Layout editor 0.4.1. The source is at https://github.com/tggm/rocrail-layout-editor
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
@@ -1596,6 +1607,7 @@ dd {
   var ANTICLOCKWISE = { west: "north", north: "east", east: "south", south: "west" };
 
   // src/symbols/own.js
+  var MAX_TILES = 32;
   var files = /* @__PURE__ */ new Map();
   var ownSymbols = () => files;
   function setOwnSymbols(map) {
@@ -1610,7 +1622,7 @@ dd {
       return /^[\d.]+(px)?$/.test(v) ? parseFloat(v) : view2[n];
     }, pw = px("width", 2), ph = px("height", 3);
     const w = Math.ceil(pw / 32 - 0.05), h = Math.ceil(ph / 32 - 0.05);
-    if (!(w >= 1 && h >= 1 && w <= 32 && h <= 32)) return null;
+    if (!(w >= 1 && h >= 1 && w <= MAX_TILES && h <= MAX_TILES)) return null;
     if (!root.namespaceURI) text = text.replace(/<svg\b/i, `<svg xmlns="${NS}"`);
     if (!(view2.length === 4)) text = text.replace(/<svg\b/i, `<svg viewBox="0 0 ${w * 32} ${h * 32}"`);
     return { w, h, href: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` };
@@ -2626,6 +2638,8 @@ dd {
     const s = $("toast");
     s.textContent = t;
     s.classList.toggle("bad", !!bad);
+    const { top, height } = document.querySelector(".bar").getBoundingClientRect();
+    s.style.bottom = height ? `${Math.max(16, innerHeight - top + 8)}px` : "";
     s.hidden = false;
     clearTimeout(timer);
     timer = setTimeout(
@@ -2637,9 +2651,6 @@ dd {
   }
   function hideToast() {
     $("toast").hidden = true;
-  }
-  function hideBadToast() {
-    if ($("toast").classList.contains("bad")) $("toast").hidden = true;
   }
 
   // src/components/undo.js
@@ -2695,23 +2706,32 @@ dd {
     };
     box.append(el("label", {}, `${tr2("colour.other")} `, other), none);
     if (current !== null) mark(current);
-    return box;
+    return { box, mark };
   }
+  var colourNow = () => {
+    const now = new Set([...state.sel].map((i) => state.plan.colour(i)));
+    return now.size > 1 ? null : [...now][0];
+  };
+  var markPanel;
   function openColours() {
     const p = $("colours");
     if (!p.hidden) {
       p.hidden = true;
       return;
     }
-    const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
-    p.replaceChildren(
-      swatches(now.length > 1 ? null : now[0], (hex) => {
-        state.plan.apply(state.plan.colourChanges([...state.sel], hex));
-        refresh();
-      })
-    );
+    const { box, mark } = swatches(colourNow(), (hex) => {
+      state.plan.apply(state.plan.colourChanges([...state.sel], hex));
+      refresh();
+    });
+    markPanel = mark;
+    p.replaceChildren(box);
     p.hidden = false;
     p.querySelector("button").focus();
+  }
+  function renderColours() {
+    if ($("colours").hidden) return;
+    if (state.sel.size) markPanel(colourNow());
+    else hideColours();
   }
   function hideColours() {
     $("colours").hidden = true;
@@ -3038,6 +3058,7 @@ dd {
       this.past = [];
       this.future = [];
       this.savedAt = 0;
+      this.saved = "";
       this.lists = /* @__PURE__ */ new Map();
       this.uses = [];
       this.routes = [];
@@ -3284,11 +3305,21 @@ dd {
         changes: st.map((i) => ({ i, attr: "show", value: "false" }))
       });
     }
+    // Whether the plan differs from the file that was opened, or from the last one that was saved.
     get dirty() {
-      return this.savedAt !== this.past.length && this.diff().length + this.levelDiff().length > 0;
+      return this.savedAt !== this.past.length && this._content() !== this.saved;
     }
     markSaved() {
       this.savedAt = this.past.length;
+      this.saved = this._content();
+    }
+    // Everything that would be written differently from the opened file, as one text to compare.
+    _content() {
+      const elements = this.diff().flatMap(({ i, attr, after, whole }) => [
+        [i, attr ?? "", after ?? null, whole ?? ""],
+        ...whole === "added" ? Object.entries(this.edits.get(i) || {}).map(([k, v]) => [i, k, v ?? null, ""]) : []
+      ]), levels = this.levelDiff().map(({ level, whole }) => ["level", level.z, level.title, whole ?? ""]);
+      return [...elements, ...levels].map((x) => JSON.stringify(x)).sort().join();
     }
     // Net changes against the file: edited values, plus whole elements added or removed.
     diff() {
@@ -4293,7 +4324,7 @@ ${tr13("plan.hidden")}` : ""}`
       box.replaceChildren(el("summary", { textContent: tr14(`group.${key}`) }), pieces(items));
   }
   function markPiece(button) {
-    document.querySelectorAll("#palette button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    document.querySelectorAll("#palette .tools button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
   }
   function startPalette(parts) {
     ({ pickPiece } = parts);
@@ -4309,6 +4340,7 @@ ${tr13("plan.hidden")}` : ""}`
   var { tr: tr15 } = I18n;
   var SYMBOL = /^(accessory-\d+|button-\d+|.*signalaspect-0)(-off|-on)?\.svg$/i;
   var STORE = "layout-editor-symbols";
+  var goodSize = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_TILES;
   var dropPiece;
   function useSymbols(map) {
     setOwnSymbols(map);
@@ -4378,7 +4410,7 @@ ${tr13("plan.hidden")}` : ""}`
     let remembered = [];
     try {
       remembered = JSON.parse(recall(STORE) || "[]").filter(
-        ([k, s]) => typeof k === "string" && s.w >= 1 && s.h >= 1 && /^data:image\/svg\+xml/.test(s.href)
+        ([k, s]) => typeof k === "string" && goodSize(s.w) && goodSize(s.h) && /^data:image\/svg\+xml/.test(s.href)
       );
     } catch (_) {
     }
@@ -4661,7 +4693,7 @@ ${tr13("plan.hidden")}` : ""}`
         form.bg = { value: hex };
         note2.dataset.help = hex ? tr19("colour.willBe", { hex }) : tr19("colour.willBeNone");
         updatePlanned();
-      });
+      }).box;
       input.id = id;
       input.setAttribute("role", "group");
       input.setAttribute("aria-label", f.label);
@@ -4898,6 +4930,7 @@ ${tr13("plan.hidden")}` : ""}`
     const p = $("selection");
     return p.hidden ? 0 : p.offsetTop + p.offsetHeight;
   };
+  var barStart = () => document.querySelector(".bar").offsetTop;
   var paintView = () => {
     const t = `translate(${view.x} ${view.y}) scale(${view.k})`;
     layer.setAttribute("transform", t);
@@ -4914,11 +4947,12 @@ ${tr13("plan.hidden")}` : ""}`
       paintView();
       return;
     }
-    const k = Math.min(
-      max,
-      Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, (h - Math.min(h * 0.6, Math.max(170, 2 * panelEnd() + 16))) / b.h))
-    );
-    view = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k };
+    let above = Math.max(85, panelEnd() + 8), below = Math.max(85, h - barStart() + 8);
+    const less = Math.min(1, h * 0.6 / (above + below));
+    above *= less;
+    below *= less;
+    const room = h - above - below, k = Math.min(max, Math.max(0.05, Math.min((w - 2 * MARGIN) / b.w, room / b.h)));
+    view = { k, x: (w - b.w * k) / 2 - b.x * k, y: above + (room - b.h * k) / 2 - b.y * k };
     paintView();
   }
   function zoomAt(k, x, y) {
@@ -5115,19 +5149,17 @@ ${tr13("plan.hidden")}` : ""}`
     renderFind();
   }
   function showElements2(els) {
+    setTool(null);
     const z = state.plan.level(els[0]);
     if (z !== state.level && !els.some((i) => state.plan.level(i) === state.level)) setLevel2(z);
     select(els.filter((i) => state.plan.level(i) === state.level));
-    const b = bounds2(state.sel), { w, h } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
-    if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > h - 70)
+    const b = bounds2(state.sel), { w } = size(), x = b.x * view.k + view.x, y = b.y * view.k + view.y;
+    if (x < 0 || y < panelEnd() + 2 || x + b.w * view.k > w || y + b.h * view.k > barStart() - 2)
       fit([...state.sel], view.k > 1 ? view.k : 1);
     focusPlan();
   }
   function goTo2(els) {
-    if (els.length) {
-      setTool(null);
-      showElements2(els);
-    }
+    if (els.length) showElements2(els);
   }
 
   // src/views/plan/menu.js
@@ -5305,7 +5337,11 @@ ${tr13("plan.hidden")}` : ""}`
     document.addEventListener("keydown", (e) => {
       if (!state.plan || document.querySelector("dialog[open]") || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))
         return;
-      const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, onButton = e.target.tagName === "BUTTON";
+      const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, inMenu = $("menu").contains(e.target), onButton = e.target.tagName === "BUTTON";
+      if (!$("menu").hidden && !/^(arrow|enter$| $|tab$|escape$|shift$|control$|alt$|meta$)/.test(k)) {
+        closeMenu();
+        focusPlan();
+      }
       if (ctrl && k === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -5315,6 +5351,7 @@ ${tr13("plan.hidden")}` : ""}`
         redo();
       } else if (ctrl && k === "a") {
         e.preventDefault();
+        setTool(null);
         select(visible());
       } else if (ctrl && k === "f") {
         e.preventDefault();
@@ -5331,7 +5368,7 @@ ${tr13("plan.hidden")}` : ""}`
       } else if ((k === "delete" || k === "backspace") && state.sel.size) {
         e.preventDefault();
         removeSelection();
-      } else if (/^arrow/.test(k) && state.sel.size && e.target === canvas) {
+      } else if (/^arrow/.test(k) && state.sel.size && !inMenu && !e.target.closest?.("#palette, aside")) {
         e.preventDefault();
         const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
         moveSelection(dx, dy);
@@ -5465,6 +5502,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
   function load(bytes, name) {
     let next;
+    hideToast();
     try {
       next = new Plan(bytes, name);
     } catch (e) {
@@ -5475,11 +5513,11 @@ ${tr13("plan.hidden")}` : ""}`
       say(tr26("file.notOpened", { name, reason: e.message }), true);
       return;
     }
+    endDrag();
     setTool(null);
     state.plan = next;
     state.sel = /* @__PURE__ */ new Set();
     $("find").value = "";
-    hideToast();
     document.body.classList.add("loaded");
     const all2 = levelList(state.plan);
     state.level = (all2.find((l) => l.count) || all2[0]).z;
@@ -5496,6 +5534,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
   function closePlan() {
     if (!mayReplace(true)) return;
+    endDrag();
     setTool(null);
     select([]);
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
@@ -5565,9 +5604,11 @@ ${tr13("plan.hidden")}` : ""}`
   startUndo();
   startSelectionBar({ openProperties, turn, select });
   startViewBar({ zoomBy, fit, showLit: showLit2, toggleLit });
-  onChange(hideBadToast);
+  onChange(hideToast);
+  onChange(closeMenu);
   onChange(keepLevel);
   onChange(dropDeleted);
+  onChange(renderColours);
   onChange(draw);
   onChange(renderChecks);
   onChange(renderFind);

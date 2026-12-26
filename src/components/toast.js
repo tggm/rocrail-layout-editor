@@ -8,6 +8,9 @@ export function say(t, bad) {
   const s = $('toast');
   s.textContent = t;
   s.classList.toggle('bad', !!bad);
+  // Above the buttons below the plan, which can have more than one row.
+  const { top, height } = document.querySelector('.bar').getBoundingClientRect();
+  s.style.bottom = height ? `${Math.max(16, innerHeight - top + 8)}px` : '';
   s.hidden = false;
   clearTimeout(timer);
   timer = setTimeout(
@@ -19,7 +22,4 @@ export function say(t, bad) {
 }
 export function hideToast() {
   $('toast').hidden = true;
-}
-export function hideBadToast() {
-  if ($('toast').classList.contains('bad')) $('toast').hidden = true;
 }

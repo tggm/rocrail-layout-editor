@@ -48,7 +48,9 @@ export function drawPalette() {
 }
 // Shows which piece is being placed. button: its button, or undefined for none.
 export function markPiece(button) {
-  document.querySelectorAll('#palette button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+  document
+    .querySelectorAll('#palette .tools button')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
 }
 export function startPalette(parts) {
   ({ pickPiece } = parts);

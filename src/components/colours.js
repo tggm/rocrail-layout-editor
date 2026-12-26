@@ -50,23 +50,35 @@ export function swatches(current, pickColour) {
   };
   box.append(el('label', {}, `${tr('colour.other')} `, other), none);
   if (current !== null) mark(current);
-  return box;
+  return { box, mark };
 }
+// The colour of the selection, '' for none, null when there are several.
+const colourNow = () => {
+  const now = new Set([...state.sel].map((i) => state.plan.colour(i)));
+  return now.size > 1 ? null : [...now][0];
+};
+// Shows another colour as chosen in the open panel.
+let markPanel;
 export function openColours() {
   const p = $('colours');
   if (!p.hidden) {
     p.hidden = true;
     return;
   }
-  const now = [...new Set([...state.sel].map((i) => state.plan.colour(i)))];
-  p.replaceChildren(
-    swatches(now.length > 1 ? null : now[0], (hex) => {
-      state.plan.apply(state.plan.colourChanges([...state.sel], hex));
-      refresh();
-    }),
-  );
+  const { box, mark } = swatches(colourNow(), (hex) => {
+    state.plan.apply(state.plan.colourChanges([...state.sel], hex));
+    refresh();
+  });
+  markPanel = mark;
+  p.replaceChildren(box);
   p.hidden = false;
   p.querySelector('button').focus();
+}
+// After a change, such as undo, the selection can have another colour.
+export function renderColours() {
+  if ($('colours').hidden) return;
+  if (state.sel.size) markPanel(colourNow());
+  else hideColours();
 }
 export function hideColours() {
   $('colours').hidden = true;

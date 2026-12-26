@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { Plan, UnknownElements } from '../../src/core/plan.js';
+import { addLevel, renameLevel } from '../../src/core/levels.js';
 import { occupied, place } from '../../src/core/placing.js';
 import { files, file, open, xml, str, at, tag } from './helpers.js';
 
@@ -171,4 +172,39 @@ test('tile colours: three numbers, black means none, clearing and undo', () => {
   p.apply(p.colourChanges([t], '#ffe066'));
   place(p, [{ tag: 'sw', attrs: { type: 'left', x: 10, y: 3, z: 0 } }]);
   assert.equal(p.colour(p.lastAdded[0]), '#ffe066');
+});
+test('undoing what was downloaded counts as unsaved, until redo', () => {
+  const p = open('example-station.xml');
+  p.apply([{ i: 0, attr: 'blockid', value: 'fbEast1' }]);
+  const downloaded = str(p);
+  p.markSaved();
+  p.undo();
+  assert.notEqual(str(p), downloaded);
+  assert.ok(p.dirty);
+  p.redo();
+  assert.equal(str(p), downloaded);
+  assert.ok(!p.dirty);
+  // the same content, but not by redo
+  p.undo();
+  p.apply([{ i: 0, attr: 'blockid', value: 'fbEast1' }]);
+  assert.equal(str(p), downloaded);
+  assert.ok(!p.dirty);
+});
+test('changes to a new element or level after a download count as unsaved', () => {
+  const p = xml('<plan><zlevel title="A"/></plan>'),
+    [i] = (p.transact({ add: [{ tag: 'fb', attrs: { x: 1, y: 1 } }] }), p.lastAdded);
+  addLevel(p, 'B');
+  p.markSaved();
+  assert.ok(!p.dirty);
+  p.apply([{ i, attr: 'addr', value: '7' }]);
+  assert.ok(p.dirty);
+  p.undo();
+  assert.ok(!p.dirty);
+  renameLevel(p, 1, 'C');
+  assert.ok(p.dirty);
+  p.markSaved();
+  p.undo();
+  p.undo();
+  p.undo();
+  assert.ok(p.dirty);
 });

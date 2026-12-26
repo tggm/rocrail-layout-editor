@@ -22,7 +22,13 @@ export function startKeyboard() {
       return;
     const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey,
+      inMenu = $('menu').contains(e.target),
       onButton = e.target.tagName === 'BUTTON';
+    // The menu is about the selection of the moment it was opened. A key that does something else closes it.
+    if (!$('menu').hidden && !/^(arrow|enter$| $|tab$|escape$|shift$|control$|alt$|meta$)/.test(k)) {
+      closeMenu();
+      focusPlan();
+    }
     if (ctrl && k === 'z') {
       e.preventDefault();
       if (e.shiftKey) redo();
@@ -32,6 +38,7 @@ export function startKeyboard() {
       redo();
     } else if (ctrl && k === 'a') {
       e.preventDefault();
+      setTool(null);
       select(visible());
     } else if (ctrl && k === 'f') {
       e.preventDefault();
@@ -48,7 +55,7 @@ export function startKeyboard() {
     } else if ((k === 'delete' || k === 'backspace') && state.sel.size) {
       e.preventDefault();
       removeSelection();
-    } else if (/^arrow/.test(k) && state.sel.size && e.target === canvas) {
+    } else if (/^arrow/.test(k) && state.sel.size && !inMenu && !e.target.closest?.('#palette, aside')) {
       e.preventDefault();
       const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
       moveSelection(dx, dy);

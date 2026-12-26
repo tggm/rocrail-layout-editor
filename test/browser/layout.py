@@ -1,7 +1,8 @@
 # The page as a whole: its width, the height of the top bar, and German words, which are longer.
 import os
+import re
 
-from helper import german_is_complete, open_example, shot, situation
+from helper import german_is_complete, mid, open_example, open_plan, shot, situation, tile_box
 
 GERMAN_BROWSER = {'width': 1280, 'height': 800, 'locale': 'de-DE'}
 SET_FONT = '''font => {
@@ -79,3 +80,47 @@ def never_wider_than_the_window(page):
     page.click('#fit')
     shot(page, '11-narrow')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+@situation(width=1100, height=800)
+def fit_leaves_room_for_the_buttons(page):
+    rows = ''.join(f'<tk id="tk{y}" type="straight" ori="north" x="3" y="{y}"/>' for y in range(60))
+    open_plan(page, 'tall.xml', f'<plan><tklist>{rows}</tklist></plan>'.encode())
+    page.click('#fit')
+    buttons = page.locator('.bar').bounding_box()
+    assert buttons['height'] > 60, 'this test needs a bar with two rows'
+    last = tile_box(page, re.compile(r'\btk59\b'))
+    assert last['y'] + last['height'] <= buttons['y'], (last, buttons)
+    # and for the panel of the selection
+    page.keyboard.press('Control+a')
+    page.click('#fit')
+    panel = page.locator('#selection').bounding_box()
+    first, last = tile_box(page, re.compile(r'\btk0\b')), tile_box(page, re.compile(r'\btk59\b'))
+    assert first['y'] >= panel['y'] + panel['height'], (first, panel)
+    assert last['y'] + last['height'] <= buttons['y'], (last, buttons)
+
+
+@situation(width=1100, height=800)
+def messages_leave_the_buttons_free(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'tx2'))
+    page.keyboard.press('Delete')
+    message, buttons = page.locator('#toast').bounding_box(), page.locator('.bar').bounding_box()
+    assert message['y'] + message['height'] <= buttons['y'], (message, buttons)
+    # and they go away when they are no longer true
+    page.keyboard.press('Control+z')
+    assert page.is_hidden('#toast')
+
+
+@situation(width=1100, height=800)
+def the_menu_is_above_a_message(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'tx2'))
+    page.keyboard.press('Delete')
+    message = page.locator('#toast').bounding_box()
+    page.mouse.click(message['x'] + 20, message['y'] - 20, button='right')
+    page.wait_for_selector('#menu button')
+    menu = page.locator('#menu').bounding_box()
+    assert menu['y'] + menu['height'] > message['y'], 'this test needs a menu that reaches the message'
+    on_top = 'at => !!document.elementFromPoint(...at).closest("#menu")'
+    assert page.evaluate(on_top, [message['x'] + 30, message['y'] + 10])

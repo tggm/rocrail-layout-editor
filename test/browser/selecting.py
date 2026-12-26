@@ -1,5 +1,5 @@
 # Selecting with the mouse and the keyboard, the menu of the right button, and moving the view.
-from helper import mid, open_example, select_junction, shot, situation
+from helper import choose_tool, mid, open_example, open_plan, select_junction, shot, situation
 
 
 @situation()
@@ -66,3 +66,60 @@ def zoom_and_moving_the_view(page):
     back = mid(page, 'Sensor fbSwitches')
     assert abs(back[0] - zoomed[0]) < 1
     assert page.is_hidden('#selection')
+
+
+@situation()
+def the_menu_closes_when_the_plan_changes(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'tx2'), button='right')
+    page.wait_for_selector('#menu button')
+    page.keyboard.press('Delete')
+    assert page.is_hidden('#menu')
+    assert page.is_hidden('#selection')
+    page.keyboard.press('Control+z')
+    # another file, while the menu is open
+    page.mouse.click(*mid(page, 'tx2'), button='right')
+    page.wait_for_selector('#menu button')
+    open_plan(page, 'other.xml', b'<plan><tklist><tk id="tk1" type="straight" x="1" y="1"/></tklist></plan>')
+    assert page.is_hidden('#menu')
+
+
+@situation()
+def a_key_closes_the_menu_and_still_works(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'Turnout sw1'), button='right')
+    page.wait_for_selector('#menu button')
+    page.keyboard.press('Control+a')
+    assert page.is_hidden('#menu')
+    assert '60' in page.inner_text('#sel-title')
+    page.keyboard.press('ArrowDown')
+    assert page.is_enabled('#undo')
+
+
+@situation()
+def arrow_keys_after_a_button(page):
+    open_example(page)
+    page.mouse.click(*mid(page, 'tx2'))
+    for button in ('#undo', '#zoom-in', '#language button[data-lang=de]', '#swatches button >> nth=0'):
+        page.keyboard.press('ArrowDown')
+        assert page.is_enabled('#undo'), f'before {button}'
+        page.click(button)
+        if button != '#undo':
+            page.click('#undo')
+        assert page.is_disabled('#undo'), button
+    page.keyboard.press('ArrowDown')
+    assert page.is_enabled('#undo')
+
+
+@situation()
+def selecting_puts_the_piece_away(page):
+    open_example(page)
+    choose_tool(page, 'Curve')
+    assert page.locator('#canvas.building').count() == 1
+    page.keyboard.press('Control+a')
+    assert page.is_visible('#selection')
+    assert page.locator('#canvas.building').count() == 0
+    choose_tool(page, 'Curve')
+    page.locator('#checks button').first.click()
+    assert page.is_visible('#selection')
+    assert page.locator('#canvas.building').count() == 0

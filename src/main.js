@@ -5,9 +5,9 @@ import { state, dropDeleted, onChange, onLanguage } from './state.js';
 import { ownSymbols } from './symbols/own.js';
 import { applyTexts, startLanguage } from './components/language.js';
 import { startTooltips } from './components/tooltips.js';
-import { hideToast, hideBadToast } from './components/toast.js';
+import { hideToast } from './components/toast.js';
 import { renderUndo, startUndo } from './components/undo.js';
-import { hideColours, startColours } from './components/colours.js';
+import { hideColours, renderColours, startColours } from './components/colours.js';
 import { closeMenu, startMenu } from './components/menu.js';
 import { renderChecks, startChecks } from './components/checks.js';
 import { renderFind, startFind } from './components/find.js';
@@ -52,11 +52,14 @@ startViewBar({ zoomBy, fit, showLit, toggleLit });
 // ---------- what follows a change ----------
 // The order matters: the functions are called from top to bottom.
 // After every change to the plan
-onChange(hideBadToast);
+// A message about the change itself comes after this
+onChange(hideToast);
+onChange(closeMenu);
 // Before drawing, because it can show another level
 onChange(keepLevel);
 // Before drawing, which also shows how many elements are selected
 onChange(dropDeleted);
+onChange(renderColours);
 onChange(draw);
 onChange(renderChecks);
 onChange(renderFind);

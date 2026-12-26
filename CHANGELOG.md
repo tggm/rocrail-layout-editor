@@ -1,5 +1,17 @@
 # Change log
 
+## 0.4.1
+
+### Fixed
+
+- Undo after a download counts as a change again. Before, the editor could close the plan without asking, although it was no longer the same as your file.
+- **Fit** keeps the whole plan clear of the buttons below it and of the panel of the selection.
+- The arrow keys move the selection again after you click a button, such as **Undo** or **EN / DE**.
+- The right-click menu closes when you press another key, such as Delete. Before, it stayed open for elements that were gone.
+- Messages no longer cover the buttons below the plan, and they go away at the next change or when you open another file.
+- The colour panel shows the right colour after **Undo** and **Redo**.
+- **Ctrl + A**, or selecting from **Checks**, puts away the piece you were placing.
+
 ## 0.4.0
 
 ### Added

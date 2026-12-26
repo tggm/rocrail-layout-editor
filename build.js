@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import esbuild from 'esbuild';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 // The bundler drops comments, and the page is given away without its source.
 const CREDIT = `// Layout editor ${VERSION}. The source is at https://github.com/tggm/rocrail-layout-editor
 // Copyright (C) 2026 Tiago Matias and contributors

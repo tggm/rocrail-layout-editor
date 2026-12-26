@@ -47,3 +47,17 @@ def load_remember_and_remove(page):
     page.click('#own-remove')
     assert width_to_height(page, 'Accessory sw1') == 1
     assert 'own theme' in page.inner_text('#checks')
+
+
+@situation()
+def damaged_memory_is_left_out(page):
+    page.evaluate("""() => {
+      const href = 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E';
+      const sizes = [[2, 1], [500, 1], [1.5, 1]];
+      const symbols = sizes.map(([w, h], n) => [`accessory-${70 + n}`, { w, h, href }]);
+      localStorage.setItem('layout-editor-symbols', JSON.stringify(symbols));
+    }""")
+    page.reload()
+    page.click('#example')
+    page.locator('#own').evaluate('e => { e.open = true; }')
+    assert '1 symbol' in page.inner_text('#own')

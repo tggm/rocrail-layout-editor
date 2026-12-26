@@ -87,6 +87,16 @@
 <dialog id="news" aria-labelledby="n-title"><div class="in">
   <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="/*VERSION*/"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll" lang="en">
+    <h3>0.4.1</h3>
+    <ul>
+      <li>Fixed: undo after a download counts as a change again. Before, the editor could close the plan without asking, although it was no longer the same as your file.</li>
+      <li>Fixed: Fit keeps the whole plan clear of the buttons below it and of the panel of the selection.</li>
+      <li>Fixed: the arrow keys move the selection again after you click a button, such as Undo or EN / DE.</li>
+      <li>Fixed: the right-click menu closes when you press another key, such as Delete. Before, it stayed open for elements that were gone.</li>
+      <li>Fixed: messages no longer cover the buttons below the plan, and they go away at the next change or when you open another file.</li>
+      <li>Fixed: the colour panel shows the right colour after Undo and Redo.</li>
+      <li>Fixed: Ctrl + A, or selecting from Checks, puts away the piece you were placing.</li>
+    </ul>
     <h3>0.4.0</h3>
     <ul>
       <li>New: the editor is also in German. It follows the language of your browser. The EN / DE buttons at the top change it at any time, and your choice is remembered.</li>
