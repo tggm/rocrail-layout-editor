@@ -35,14 +35,17 @@ If your system has no command `python`, use `python3 test/browser/run.py`.
 | `src/components` | The parts of the page, such as the palette, the level tabs and the Checks list |
 | `src/dialogs` | The windows, such as Properties and Changes |
 | `src/views/plan` | The plan area: drawing, zoom, mouse, keyboard and placing |
+| `src/views/tables` | The tables: what they show, their cells, editing, selecting rows and the keyboard |
+| `src/views/view-switch.js` | The buttons Plan and Tables |
 | `src/lang` | Every text, in `en.json` and `de.json`, and `i18n.js` to read them |
 | `src/styles` | The CSS of each part. `main.css` lists the files in order |
-| `src/index.html` | The page. `build.js` puts the styles and the code into it |
+| `src/index.html` | The page. `build.js` puts the styles, the code and the English texts into it |
 | `src/main.js` | Starts the page and connects its parts |
 | `src/state.js` | The open plan, the selection and the level that is shown |
 | `src/files.js` | Opens, closes and downloads plans |
 | `src/dom.js`, `src/names.js`, `src/settings.js` | Help to make page elements, the names of elements in texts, and what the browser remembers |
 | `src/example-station.xml` | The example plan. `test/make-example.js` writes it |
+| `website` | The pictures, the sitemap and the file that shows Google who owns the website. `python website/make-pictures.py` takes the pictures again |
 | `test/core` | Tests of the code, without a browser |
 | `test/browser` | Tests of the built page in Chrome |
 
@@ -83,6 +86,20 @@ For a type that the editor already knows, steps 3 and 4 are enough.
 4. Add a test to `test/core/fields.test.js`.
 
 Properties, Changes and Find take the name from there. Properties shows a field only when all selected elements have it.
+
+### A column of a table
+
+1. Add the attribute to `FIELDS` in `src/core/fields.js`, with `min`, `max` and `default` where they apply. `default` is what Rocrail uses when the attribute is not in the file. Leave it out when it is not known. If the attribute is only for blocks, name it `bk.NAME`: this keeps it apart from an attribute with the same name on other elements.
+2. Add the attribute to a tab in `TABLES` in `src/core/tables.js`, without `bk.`.
+3. Add the texts `field.NAME` and `option.NAME.VALUE`, or `field.bk.NAME` and `option.bk.NAME.VALUE`.
+4. Give it a width in `WIDTH` in `src/views/tables/head.js`, by its name or its type. A tab must fit in 1280 pixels in German. A long name can have a shorter one for the head of the table: `field.bk.NAME.head`.
+5. Add a test to `test/core/tables.test.js`.
+
+A value is bold when it differs from its `default`. This is for settings: numbers, yes/no and choices. A number that only says where something is connected, such as an address, has `place: true` in `FIELDS` and is never bold. When another setting can turn the value off, add the attribute to `UNUSED` in `src/core/tables.js`: the table then shows it in grey and says why.
+
+A new tab is a new entry in `tabs` in `TABLES`, with a text for its name. The ID and the description are in every tab and stay in place when the table scrolls sideways.
+
+What a cell looks like goes by the type of its column: `CONTENT` in `src/views/tables/cells.js`. A type that is not there is shown as text that cannot be changed.
 
 ### A check
 

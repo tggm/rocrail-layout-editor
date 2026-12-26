@@ -3,15 +3,15 @@
 import re
 
 from helper import (
-    EXAMPLE, german_is_complete, mid, open_example, save, shot, situation, stand_in_german,
+    EXAMPLE, cell, german_is_complete, mid, open_example, save, shot, show_sensors, situation, stand_in_german,
 )
 
 # Texts without a mark: what is visible outside the drawing, except names, numbers, IDs and the change log
 UNMARKED = r'''() => {
   const out = [];
-  const names = /^([A-Z]|EN|DE|GNU GPL|ETH \/ ERC20|0x\w+|[-+−×✕0-9 %.,:#()]*|.*\.xml)$/;
+  const names = /^([A-Z]|EN|DE|GNU GPL|ETH \/ ERC20|0x\w+|[-+−×✕▲▼0-9 %.,:#()]*|.*\.xml)$/;
   const skipped = 'script, style, svg, [lang=en], #level-tabs, .choices strong, #find-list strong, #raw-list, ' +
-    '#sel-title, #p-title, td:first-child, #c-body td:nth-child(n+3), dt, dd';
+    '#sel-title, #p-title, #table-body .link, #table-body .value, td:first-child, #c-body td:nth-child(n+3), dt, dd';
   const boxes = 'p, button, label, span, h1, h2, h3, li, td, th, option, summary';
   const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (all.nextNode()) {
@@ -24,7 +24,7 @@ UNMARKED = r'''() => {
   for (const node of document.querySelectorAll('[title], [aria-label], [placeholder]'))
     for (const name of ['title', 'aria-label', 'placeholder']) {
       const text = node.getAttribute(name);
-      if (text && !text.includes('⟦') && !node.closest('#language, #level-tabs, #file')) out.push(name + ': ' + text);
+      if (text && !text.includes('⟦') && !node.closest('#language, #level-tabs, #file, #table-body td')) out.push(name + ': ' + text);
     }
   return out;
 }'''
@@ -155,3 +155,32 @@ def the_choice_is_remembered(page):
     assert page.is_visible('#welcome')
     page.click('#show-about')
     assert 'Version 0' in page.inner_text('#about')
+
+
+@situation(**GERMAN_BROWSER)
+def texts_of_the_tables(page):
+    open_example(page)
+    page.click('#view-tables')
+    check_marked(page, 'blocks')
+    for tab in ('sensors', 'wait', 'speed', 'signals'):
+        page.click(f'#tab-{tab}')
+        check_marked(page, tab)
+    # with all its options
+    cell(page, 'bkStationEast1', 'signal').locator('select').focus()
+    check_marked(page, 'a list of signals')
+    show_sensors(page)
+    check_marked(page, 'sensors')
+    cell(page, 'fbEast1', 'addr').locator('.cell').click()
+    page.keyboard.type('x')
+    page.keyboard.press('Enter')
+    check_marked(page, 'a wrong value')
+    page.click('#download')
+    check_marked(page, 'what to do first')
+    page.fill('#cell-input', '2')
+    page.keyboard.press('Enter')
+    check_marked(page, 'the same address')
+    page.click('#table-head input')
+    page.fill('#table-filter', 'east')
+    check_marked(page, 'selected and filtered')
+    page.fill('#table-filter', 'nothing like it')
+    check_marked(page, 'no rows')

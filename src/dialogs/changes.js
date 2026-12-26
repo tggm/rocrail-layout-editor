@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The list of changes that are not downloaded yet.
 import { I18n } from '../lang/i18n.js';
-import { FIELDS } from '../core/fields.js';
+import { fieldOf } from '../core/fields.js';
 import { state } from '../state.js';
 import { $, el } from '../dom.js';
 import { kindName, cap } from '../names.js';
@@ -33,6 +33,9 @@ export function changeList() {
   }
   return [...state.plan.levelDiff(), ...out];
 }
+// A value as Properties and the tables show it. Only a choice has another text than the file.
+const shown = (field, value) =>
+  field?.type === 'choice' && Object.hasOwn(field.options, value) ? field.options[value] : value || tr('empty');
 export function openChanges() {
   const d = changeList(),
     label = {
@@ -45,8 +48,9 @@ export function openChanges() {
   $('c-empty').hidden = d.length > 0;
   $('c-table').hidden = !d.length;
   $('c-body').replaceChildren(
-    ...d.slice(0, 2000).map((c) =>
-      c.level
+    ...d.slice(0, 2000).map((c) => {
+      const field = c.level ? null : fieldOf(state.plan.els[c.i].tag, c.attr);
+      return c.level
         ? el(
             'tr',
             {},
@@ -78,12 +82,12 @@ export function openChanges() {
                   }),
                 ]
               : [
-                  el('td', { textContent: label[c.attr] || FIELDS[c.attr]?.label || c.attr }),
-                  el('td', { textContent: c.before || tr('empty') }),
-                  el('td', { textContent: c.after || tr('empty') }),
+                  el('td', { textContent: label[c.attr] || field?.label || c.attr }),
+                  el('td', { textContent: shown(field, c.before) }),
+                  el('td', { textContent: shown(field, c.after) }),
                 ]),
-          ),
-    ),
+          );
+    }),
   );
   $('changes').showModal();
 }

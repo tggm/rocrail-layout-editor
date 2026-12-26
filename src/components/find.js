@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Finding elements by their ID, an address, a text or any other value.
 import { I18n } from '../lang/i18n.js';
-import { FIELDS } from '../core/fields.js';
+import { fieldOf } from '../core/fields.js';
 import { search } from '../core/find.js';
 import { state } from '../state.js';
 import { $, el, focusPlan } from '../dom.js';
@@ -34,7 +34,7 @@ export function renderFind() {
         { type: 'button' },
         el('strong', { textContent: state.plan.id(i) || tr('noId') }),
         el('span', {
-          textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${FIELDS[attr]?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`,
+          textContent: `${nameOf(i)}${attr === 'id' ? '' : `, ${fieldOf(state.plan.els[i].tag, attr)?.label || attr}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`}`,
         }),
       );
       b.onclick = () => goTo([i]);

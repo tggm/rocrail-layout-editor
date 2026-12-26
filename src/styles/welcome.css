@@ -21,6 +21,10 @@
 #welcome p {
   margin: 12px 0 20px;
 }
+/* Below the buttons, close to the link to About. */
+#welcome #unofficial {
+  margin-bottom: 0;
+}
 #welcome .row {
   display: flex;
   flex-wrap: wrap;
@@ -29,7 +33,7 @@
 .loaded #welcome,
 body:not(.loaded) aside,
 body:not(.loaded) .bar,
-body:not(.loaded) #levels,
+body:not(.loaded) #view-row,
 body:not(.loaded) #palette,
 body:not(.loaded) footer,
 body:not(.loaded) #close {

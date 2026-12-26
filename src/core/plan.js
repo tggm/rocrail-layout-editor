@@ -113,7 +113,7 @@ export class Plan {
           !['x', 'y', 'z', 'prev_id', 'desc'].includes(name) &&
           !(name === 'id' && depth === 2 && tag !== 'st')
         )
-          this.uses.push({ tag, name, value: v.value, owner: (entry.el || stack[2]?.el)?.i });
+          this.uses.push({ tag, name, value: v.value, owner: (entry.el || stack[2]?.el)?.i, own: !!entry.el });
       // Every route, also the ones that are not on the plan: what it runs between, and what it switches.
       if (tag === 'st' && depth === 2 && stack[1].tag === 'stlist') {
         entry.route = {
@@ -126,6 +126,11 @@ export class Plan {
       }
       if (tag === 'swcmd' && depth === 3 && stack[2].route && attrs.get('id')?.value)
         stack[2].route.commands.push(attrs.get('id').value);
+      // What a block does when a sensor reports.
+      if (tag === 'fbevent' && depth === 3 && stack[2].el?.tag === 'bk')
+        (stack[2].el.events ||= []).push(
+          Object.fromEntries(['id', 'action', 'from'].map((k) => [k, attrs.get(k)?.value ?? ''])),
+        );
       if (!m[4]) stack.push(entry);
       else if (depth && stack[depth - 1].list) stack[depth - 1].list.last = after;
     }

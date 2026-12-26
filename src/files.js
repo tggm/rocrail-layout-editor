@@ -12,6 +12,8 @@ import { openUnknown } from './dialogs/unknown.js';
 import { select } from './views/plan/canvas.js';
 import { fit } from './views/plan/zoom.js';
 import { setTool, endDrag } from './views/plan/placing.js';
+import { finishEdit, unfinished } from './views/tables/edit.js';
+import { resetView } from './views/view-switch.js';
 import EXAMPLE from './example-station.xml';
 
 const { tr } = I18n;
@@ -24,7 +26,7 @@ export function renderFile() {
   $('file-name').textContent = state.plan ? state.plan.name : '';
   $('file-name').title = state.plan ? state.plan.name : '';
   $('file-state').textContent = dirty ? tr('file.dirty') : '';
-  document.title = state.plan ? `${dirty ? '• ' : ''}${state.plan.name} - ${tr('app.name')}` : tr('app.name');
+  document.title = state.plan ? `${dirty ? '• ' : ''}${state.plan.name} - ${tr('app.name')}` : tr('app.title');
 }
 function load(bytes, name) {
   let next;
@@ -39,6 +41,7 @@ function load(bytes, name) {
     say(tr('file.notOpened', { name, reason: e.message }), true);
     return;
   }
+  resetView();
   endDrag();
   setTool(null);
   state.plan = next;
@@ -54,12 +57,15 @@ function load(bytes, name) {
   fit();
   focusPlan();
 }
-const mayReplace = (closing) => !state.plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen'));
+// A value that is still being typed in a table is kept first. With a wrong one, nothing happens to the plan.
+const mayReplace = (closing) =>
+  finishEdit() && (!state.plan?.dirty || confirm(tr(closing ? 'file.loseClose' : 'file.loseOpen')));
 async function openFile(file) {
   if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
 }
 function closePlan() {
   if (!mayReplace(true)) return;
+  resetView();
   endDrag();
   setTool(null);
   select([]);
@@ -74,6 +80,7 @@ function closePlan() {
   hideToast();
 }
 function download() {
+  if (!finishEdit()) return;
   const a = el('a', {
     href: URL.createObjectURL(new Blob([state.plan.serialize()], { type: 'application/xml' })),
     download: state.plan.name,
@@ -86,7 +93,9 @@ function download() {
   refresh();
   say(tr('file.downloaded', { name: state.plan.name }));
 }
-const pick = () => $('picker').click();
+const pick = () => {
+  if (finishEdit()) $('picker').click();
+};
 export function startFiles() {
   $('picker').onchange = (e) => {
     openFile(e.target.files[0]);
@@ -106,6 +115,6 @@ export function startFiles() {
       if (t === 'drop' && !document.querySelector('dialog[open]')) openFile(e.dataTransfer.files[0]);
     });
   window.addEventListener('beforeunload', (e) => {
-    if (state.plan?.dirty) e.preventDefault();
+    if (state.plan?.dirty || unfinished()) e.preventDefault();
   });
 }

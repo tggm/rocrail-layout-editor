@@ -1,15 +1,14 @@
 /* Copyright (C) 2026 Tiago Matias and contributors
    SPDX-License-Identifier: GPL-3.0-or-later */
-/* The bar with the level tabs, and the note in the dialog for the name of a level. */
+/* The level tabs, and the note in the dialog for the name of a level. */
 
 #levels {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
 }
 #levels > button {
   flex: none;

@@ -14,6 +14,10 @@
   .work {
     flex-wrap: wrap;
   }
+  /* A table is alone there, and scrolls inside its own part of the page. */
+  .tables .work {
+    flex-wrap: nowrap;
+  }
   #palette {
     width: 216px;
     max-height: 60vh;

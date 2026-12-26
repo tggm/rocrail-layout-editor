@@ -18,8 +18,8 @@ const stopPan = () => {
 };
 export function startKeyboard() {
   document.addEventListener('keydown', (e) => {
-    if (!state.plan || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))
-      return;
+    if (!state.plan || state.view !== 'plan' || document.querySelector('dialog[open]')) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey,
       inMenu = $('menu').contains(e.target),

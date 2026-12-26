@@ -7,7 +7,9 @@
 export const state = {
   // The open plan, or null.
   plan: null,
-  // The numbers of the selected elements.
+  // What is shown of it: 'plan' or 'tables'.
+  view: 'plan',
+  // The numbers of the elements that are selected on the plan.
   sel: new Set(),
   // The number of the level that is shown.
   level: 0,

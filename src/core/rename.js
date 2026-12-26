@@ -18,22 +18,33 @@ export function references(plan) {
     .filter((r) => r.id);
 }
 
-// Places outside the tiles that mention an element by name: routes, block events, locomotives and so on.
+// The attributes of a block that name a signal. Edits can change them, and new blocks can have them.
+const SIGNALS = ['signal', 'wsignal', 'signalR', 'wsignalR'];
+
+// Places outside the tiles that mention an element by name: routes, block events, locomotives, signals of blocks and so on.
 export function mentions(plan, i) {
   const id = plan.id(i);
   if (!id) return 0;
   const numeric = /^\d+$/.test(id),
     quoted = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     token = new RegExp(`(^|[\\[,;\\s])${quoted}($|[\\],;\\s]|[+-]\\])`);
-  return plan.uses.filter(
+  const inFile = plan.uses.filter(
     (u) =>
       u.owner !== i &&
+      !(u.own && u.tag === 'bk' && SIGNALS.includes(u.name)) &&
       !(u.owner !== undefined && plan.els[u.owner].gone) &&
       !(u.name === 'blockid' && DRAWN.has(u.tag)) &&
       u.name !== 'routeids' &&
       !(numeric && !/(^id|ids?|^bk[abc]|signal|block)$/.test(u.name)) &&
-      token.test(u.value),
+      // Of an element of the plan, the value that it has now.
+      token.test(u.own ? (plan.get(u.owner, u.name) ?? '') : u.value),
   ).length;
+  const bySignal = plan
+    .live()
+    .filter((e) => e.i !== i && e.tag === 'bk')
+    .flatMap((e) => SIGNALS.map((name) => plan.get(e.i, name) ?? ''))
+    .filter((value) => token.test(value)).length;
+  return inFile + bySignal;
 }
 
 export function blockIdUsers(plan, i) {

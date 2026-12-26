@@ -63,6 +63,31 @@ export function brokenRoutes(plan) {
     .filter((r) => r.missing.length);
 }
 
+// The elements that have the same key as another one. Those with the key null are left out.
+function groups(els, key) {
+  const m = new Map();
+  els.forEach((i) => {
+    const k = key(i);
+    if (k === null) return;
+    if (m.has(k)) m.get(k).push(i);
+    else m.set(k, [i]);
+  });
+  return [...m.values()].filter((g) => g.length > 1).flat();
+}
+const wire = (plan, i) => [plan.get(i, 'iid') || '', plan.get(i, 'uidname') || '', int(plan.get(i, 'bus'))].join('|'),
+  allZero = (plan, i, attrs) => attrs.every((k) => int(plan.get(i, k)) === 0);
+
+// Sensors that have the same address as another one. Address 0 means not used.
+export function repeatedAddresses(plan) {
+  return groups(
+    plan
+      .live()
+      .filter((e) => e.tag === 'fb')
+      .map((e) => e.i),
+    (i) => (allZero(plan, i, ['addr']) ? null : `${wire(plan, i)}|${int(plan.get(i, 'addr'))}`),
+  );
+}
+
 export function check(plan) {
   const out = [],
     add = (level, title, text, els) => {
@@ -73,16 +98,7 @@ export function check(plan) {
       .live()
       .filter((e) => e.tag === tag)
       .map((e) => e.i);
-  const zero = (i, ...a) => a.every((k) => int(plan.get(i, k)) === 0);
-  const groups = (els, key) => {
-    const m = new Map();
-    els.forEach((i) => {
-      const k = key(i);
-      if (k !== null) m.set(k, [...(m.get(k) || []), i]);
-    });
-    return [...m.values()].filter((g) => g.length > 1).flat();
-  };
-  const wire = (i) => [plan.get(i, 'iid') || '', plan.get(i, 'uidname') || '', int(plan.get(i, 'bus'))].join('|');
+  const zero = (i, ...a) => allZero(plan, i, a);
   const motor = plan
     .live()
     .filter((e) => plan.kind(e.i) === 'sw')
@@ -101,12 +117,7 @@ export function check(plan) {
     ),
   );
   const fb = of('fb');
-  add(
-    'error',
-    (n) => tr('check.sameAddress', { n }),
-    tr('check.sameAddress.text'),
-    groups(fb, (i) => (zero(i, 'addr') ? null : `${wire(i)}|${int(plan.get(i, 'addr'))}`)),
-  );
+  add('error', (n) => tr('check.sameAddress', { n }), tr('check.sameAddress.text'), repeatedAddresses(plan));
   const refs = new Set(references(plan).map((r) => r.id));
   add(
     'error',
@@ -194,7 +205,7 @@ export function check(plan) {
       (i) =>
         zero(i, 'addr1', 'port1')
           ? null
-          : `${wire(i)}|${['addr1', 'port1', 'gate1'].map((k) => int(plan.get(i, k))).join('|')}`,
+          : `${wire(plan, i)}|${['addr1', 'port1', 'gate1'].map((k) => int(plan.get(i, k))).join('|')}`,
     ),
   );
   add(

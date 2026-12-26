@@ -1,0 +1,54 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The row above the plan or the table: the buttons Plan and Tables, then the levels or the tabs of the tables. */
+
+#view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 20px;
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+#view-switch {
+  flex: none;
+  display: flex;
+}
+#view-switch button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+#view-switch button:last-child {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+#view-switch [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.tables #palette,
+.tables #stage,
+.tables #levels,
+.tables aside,
+body:not(.tables) #table-bar,
+body:not(.tables) #block-bar,
+body:not(.tables) #table-view {
+  display: none;
+}
+/* The table has a height that it needs. When the window is too low for that, the page scrolls. */
+.tables .work {
+  min-height: auto;
+}
+/* As in the top bar, to leave more room for the levels beside the switch. */
+@media (max-width: 1439px) {
+  #view-row {
+    column-gap: 12px;
+  }
+  #view-switch button,
+  #levels button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}

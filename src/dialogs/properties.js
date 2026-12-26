@@ -145,7 +145,7 @@ function field(attr, els) {
   note.dataset.help = help;
   input.setAttribute('aria-describedby', note.id);
   wrap.append(label, input);
-  if (f.type === 'ref') wrap.append(refList(input));
+  if (f.type === 'ref') wrap.append(refList(input, $('properties').querySelector('.scroll')));
   if (counting) {
     const c = el('input', { type: 'checkbox', id: `${id}-count`, checked: true });
     c.onchange = () => {

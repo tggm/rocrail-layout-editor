@@ -1,10 +1,14 @@
-# 🚂 Layout editor
+# 🚂 RocTiles
 
-A simple track plan editor for Rocrail. Use it to draw your plan and to change the properties of many elements at once.
+**Unofficial layout editor for Rocrail plans**
 
-Open your plan file (`plan.xml` or `layout.xml`), make your changes, download the new file and put it in place of the old one in Rocrail. Anything you do not change stays exactly as it was.
+RocTiles is a free, unofficial editor for Rocrail track plans. It opens your `plan.xml` or `layout.xml` in the browser, so you can draw track and change the properties of many elements at once. Routes, block events, locomotives and trains are kept, but cannot be edited here. Your plan never leaves your computer.
 
-The editor is a single HTML file that runs in your browser. There is nothing to install, and your plan never leaves your computer.
+![A track plan with two stations, open in RocTiles](website/editor.png)
+
+Open your plan file, make your changes, download the new file and put it in place of the old one in Rocrail. Anything you do not change stays exactly as it was.
+
+The editor is a single HTML file that runs in your browser. There is nothing to install.
 
 This is an unofficial project. It is not made or endorsed by Rocrail.
 
@@ -38,12 +42,14 @@ See what changed in each version in the [change log](CHANGELOG.md).
 | Properties | Enter, or double click |
 | Show the ID of every element | `I`, or **Show IDs** below the plan. Clear **Track too** to leave out the track |
 | Find an element | Ctrl + F. Type an ID, Block ID, address or text. Enter goes to the first one |
+| Work in tables | **Tables** above the plan. Click a cell to change it. Click an ID to see it on the plan |
 | Undo, redo | Ctrl + Z, Ctrl + Y |
 
 ## ✨ Supported features
 
 - 🛤️ **Draw the plan:** track, turnouts, crossings, signals, sensors, blocks, roads, level crossings, buildings, outputs and yards.
 - ✏️ **Edit many elements at once:** change the properties they share, or number their addresses in order. For example, set the Block ID of a whole section of track, so that it lights up red when that block or sensor is occupied.
+- 📋 **Tables of blocks and sensors:** see all of them in one place, sort and filter them, and change values directly in the cells, in one row or many at once. For blocks this includes waiting times, speeds and signals.
 - 🎨 **Colours:** set the tile colour of one or many elements.
 - 🗂️ **Levels:** choose the level to see and edit with the tabs above the plan. Add a level, rename it, or delete it when it is empty. You cannot move elements to another level.
 - 🟡 **Light up Block ID:** select a block or sensor to see every element that has it as Block ID, or a piece of track to see the rest of its section.
@@ -54,7 +60,7 @@ See what changed in each version in the [change log](CHANGELOG.md).
 
 ### Not supported
 
-- **Routes and block events:** they are kept, but you cannot edit them here. After you change the track, check your routes in Rocview. The Router can make them again, or set the Route IDs by hand with **Edit selection**.
+- **Routes and block events:** they are kept, but you cannot edit them here. The table of blocks shows the events. After you change the track, check your routes in Rocview. The Router can make them again, or set the Route IDs by hand with **Edit selection**.
 - **Locomotives, trains and actions:** they are kept, but not shown.
 - **Renaming an ID in use:** an ID that routes or blocks use cannot be changed here.
 - **Unknown elements:** a plan with an element that the editor does not know is not opened. The editor lists what it found.
@@ -115,6 +121,7 @@ To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). It has the other co
 | `src` | The code, the styles, the texts and the example plan. See [the table of its folders](CONTRIBUTING.md#folders) |
 | `dist` | The built page |
 | `test` | The tests, and the scripts that write the example and a plan with every type |
+| `website` | What the website has besides the editor, and the picture above |
 | `build.js` | Joins everything in `src` into the page. It has the version number |
 
 ## 📄 Licence

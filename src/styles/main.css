@@ -5,6 +5,7 @@
 
 @import './base.css';
 @import './header.css';
+@import './view-switch.css';
 @import './levels.css';
 @import './plan.css';
 @import './element.css';
@@ -23,4 +24,6 @@
 @import './about.css';
 @import './find.css';
 @import './id-list.css';
+@import './tables-bar.css';
+@import './tables.css';
 @import './narrow.css';

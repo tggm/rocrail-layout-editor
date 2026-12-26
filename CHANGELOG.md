@@ -1,5 +1,23 @@
 # Change log
 
+## 0.5.0
+
+### Added
+
+- **Tables**, a button above the plan, shows all blocks and all sensors in two tables. **Plan** goes back to the drawing.
+- Change a value directly in its cell. Block ID, signals, speeds and the other choices have lists to choose from.
+- Change many blocks or sensors at once: select their rows with the boxes at the left, then change one of them. One **Undo** takes it all back.
+- Sort a table by clicking the name of a column, and use **Filter** to see only the rows with a certain text.
+- Set the train type, commuter trains, platform, waiting times, speeds and signals of a block. They are in the tabs of the table of blocks.
+- See the sensors and the sensor events of every block, and click one to find it on the plan.
+- Click an ID in a table to see that element on the plan.
+- Values that differ from Rocrail's default are bold, values that do not count at the moment are grey, and two sensors with the same address are marked in red.
+
+### Changed
+
+- The editor has a name of its own: **RocTiles**. The address, the file and everything the browser remembers stay the same.
+- **Changes** shows choices by name, as in Properties: **Main** instead of `main`, for the kind of a signal.
+
 ## 0.4.1
 
 ### Fixed

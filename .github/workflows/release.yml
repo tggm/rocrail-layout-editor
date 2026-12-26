@@ -44,6 +44,7 @@ jobs:
         run: |
           mkdir site
           cp dist/layout-editor.html site/index.html
+          cp website/sitemap.xml website/share.png website/google7f8ea6e1eb42f298.html site/
       - uses: actions/upload-artifact@v7
         with:
           name: page
@@ -63,7 +64,7 @@ jobs:
         with:
           name: page
       # Remove --prerelease when the editor has been tried in Rocrail itself.
-      - run: gh release create "$GITHUB_REF_NAME" layout-editor.html --verify-tag --prerelease --generate-notes --title "Layout editor $GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" layout-editor.html --verify-tag --prerelease --generate-notes --title "RocTiles $GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

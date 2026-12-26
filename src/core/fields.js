@@ -8,24 +8,26 @@ import { obstacles } from './placing.js';
 
 const { tr, has } = I18n;
 // The names and help texts are in lang/: field.addr, field.addr.help, option.ori.west.
+// default is what Rocrail uses when the attribute is not in the file. Only the tables show it.
+// place: a number that says where something is connected. It is not a setting with a usual value.
 export const FIELDS = {
-  blockid: { type: 'ref' },
-  desc: { type: 'text' },
+  blockid: { type: 'ref', default: '' },
+  desc: { type: 'text', default: '' },
   text: { type: 'text' },
-  iid: { type: 'text' },
-  bus: { type: 'int' },
-  addr: { type: 'int', count: true },
+  iid: { type: 'text', default: '' },
+  bus: { type: 'int', default: '0', place: true },
+  addr: { type: 'int', count: true, default: '0', place: true },
   addr1: { type: 'int', count: true },
   port: { type: 'int' },
   port1: { type: 'int' },
   addr2: { type: 'int' },
   port2: { type: 'int' },
   inv: { type: 'bool' },
-  activelow: { type: 'bool' },
-  len: { type: 'int' },
-  terminalstation: { type: 'bool' },
-  allowchgdir: { type: 'bool' },
-  electrified: { type: 'bool' },
+  activelow: { type: 'bool', default: 'false' },
+  len: { type: 'int', default: '0' },
+  terminalstation: { type: 'bool', default: 'false' },
+  allowchgdir: { type: 'bool', default: 'true' },
+  electrified: { type: 'bool', default: 'false' },
   show: { type: 'bool' },
   bg: { type: 'colour' },
   tknr: { type: 'int', count: true },
@@ -37,7 +39,42 @@ export const FIELDS = {
   type: { type: 'choice', options: ['light', 'semaphore'] },
   signal: { type: 'choice', options: ['main', 'distant', 'shunting', 'blockstate'] },
   symbolsize: { type: 'int', min: 1 },
+  // Only in the tables. A name with bk. is an attribute of blocks, where type and signal mean something else.
+  'bk.type': {
+    type: 'choice',
+    options: ['none', 'local', 'ice', 'goods', 'shunting', 'turntable', 'regional', 'light', 'lightgoods', 'post'],
+    default: 'none',
+  },
+  'bk.commuter': { type: 'choice', options: ['no', 'yes', 'only'], default: 'yes' },
+  'bk.platform': { type: 'text' },
+  'bk.wait': { type: 'bool', default: 'true' },
+  'bk.waitmode': { type: 'choice', options: ['random', 'fixed', 'loc', 'none'], default: 'none' },
+  'bk.waittime': { type: 'int', default: '10' },
+  'bk.minwaittime': { type: 'int', default: '1' },
+  'bk.maxwaittime': { type: 'int', default: '30' },
+  'bk.departdelay': { type: 'int', default: '0' },
+  'bk.speed': { type: 'choice', options: ['min', 'mid', 'cruise', 'max', 'percent'], default: 'cruise' },
+  'bk.speedpercent': { type: 'int', max: 100, default: '80' },
+  'bk.exitspeed': { type: 'choice', options: ['min', 'mid', 'cruise', 'max', 'percent'], default: 'cruise' },
+  'bk.exitspeedpercent': { type: 'int', max: 100, default: '80' },
+  'bk.stopspeed': { type: 'choice', options: ['min', 'mid', 'percent'], default: 'mid' },
+  'bk.stopspeedpercent': { type: 'int', max: 100 },
+  'bk.maxkmh': { type: 'int', default: '0' },
+  'bk.signal': { type: 'signal', default: '' },
+  'bk.wsignal': { type: 'signal', default: '' },
+  'bk.signalR': { type: 'signal', default: '' },
+  'bk.wsignalR': { type: 'signal', default: '' },
 };
+// The field of an attribute on elements with this tag.
+export const fieldOf = (tag, attr) => FIELDS[`${tag}.${attr}`] || FIELDS[attr];
+// The IDs that a block can name as its signals.
+export const signalIds = (plan) =>
+  new Set(
+    plan
+      .live()
+      .filter((e) => e.tag === 'sg' && plan.id(e.i))
+      .map((e) => plan.id(e.i)),
+  );
 for (const [attr, f] of Object.entries(FIELDS)) {
   const values = f.options;
   Object.defineProperties(f, {
@@ -97,14 +134,22 @@ export function plannedChanges(plan, els, form) {
     return plan.level(a) - plan.level(b) || p.y - q.y || p.x - q.x;
   });
   for (const [attr, { value, count }] of Object.entries(form)) {
-    const { type, min = 0 } = FIELDS[attr],
+    const { type, min = 0, max = Infinity, options } = fieldOf(plan.els[els[0]]?.tag, attr),
       v = value.trim();
     if (type === 'colour') {
       changes.push(...plan.colourChanges(order, v).filter((c) => (plan.get(c.i, c.attr) ?? '0') !== c.value));
       continue;
     }
-    if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min)) {
-      errors[attr] = tr('error.number', { min });
+    if (type === 'int' && (!/^\d{1,9}$/.test(v) || int(v) < min || int(v) > max)) {
+      errors[attr] = max === Infinity ? tr('error.number', { min }) : tr('error.range', { min, max });
+      continue;
+    }
+    if ((type === 'choice' && !Object.hasOwn(options, v)) || (type === 'bool' && !['true', 'false'].includes(v))) {
+      errors[attr] = tr('error.choice');
+      continue;
+    }
+    if (type === 'signal' && v && !signalIds(plan).has(v)) {
+      errors[attr] = tr('error.noSuchSignal');
       continue;
     }
     if (type === 'ref' && v && !refs.has(v)) {

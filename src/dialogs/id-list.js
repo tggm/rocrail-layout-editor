@@ -1,19 +1,21 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The list of IDs to choose from, under an input of Properties.
+// The list of IDs to choose from, under an input of Properties or of a table.
 import { I18n } from '../lang/i18n.js';
 import { references } from '../core/rename.js';
 import { state } from '../state.js';
-import { $, el } from '../dom.js';
+import { el } from '../dom.js';
 import { kindName } from '../names.js';
 
 const { tr } = I18n;
 
 // The IDs to choose from, under the input. Browsers draw their own list too differently: Firefox leaves out the IDs.
-export function refList(input) {
+// scroller: the part of the page that scrolls with the input. onPick: called when an ID was chosen from the list.
+export function refList(input, scroller, onPick) {
   const list = el('ul', { className: 'choices', id: `${input.id}-list`, hidden: true }),
     all = references(state.plan).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-  let at = -1;
+  let at = -1,
+    place = '';
   for (const [k, v] of Object.entries({
     role: 'combobox',
     'aria-autocomplete': 'list',
@@ -34,6 +36,7 @@ export function refList(input) {
     close();
     input.dispatchEvent(new Event('input'));
     close();
+    onPick?.();
   };
   const mark = (n) => {
     at = n;
@@ -68,6 +71,7 @@ export function refList(input) {
       below = innerHeight - b.bottom - 12,
       up = below < 200 && b.top > below;
     list.hidden = false;
+    place = `${b.left} ${b.top}`;
     input.setAttribute('aria-expanded', 'true');
     Object.assign(list.style, {
       left: `${b.left}px`,
@@ -87,7 +91,11 @@ export function refList(input) {
   });
   input.addEventListener('input', () => open(true));
   input.addEventListener('blur', close);
-  $('properties').querySelector('.scroll').onscroll = close;
+  // Not when the input itself did not move, such as after a move of the focus that scrolled.
+  scroller.onscroll = () => {
+    const { left, top } = input.getBoundingClientRect();
+    if (`${left} ${top}` !== place) close();
+  };
   input.addEventListener('keydown', (e) => {
     const n = list.children.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

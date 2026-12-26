@@ -5,9 +5,9 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import esbuild from 'esbuild';
 
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 // The bundler drops comments, and the page is given away without its source.
-const CREDIT = `// Layout editor ${VERSION}. The source is at https://github.com/tggm/rocrail-layout-editor
+const CREDIT = `// RocTiles ${VERSION}, an unofficial layout editor for Rocrail plans. The source is at https://github.com/tggm/rocrail-layout-editor
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The symbols are redrawn and changed, 2026, after those in Rocrail's release of December 2014:
@@ -55,7 +55,27 @@ const script = await bundle('src/main.js', {
 // Any of these can end the script too early, or hide its end.
 const unsafe = script.match(/.{0,40}(?:<\/script|<script|<!--).{0,40}/i);
 if (unsafe) throw new Error(`The script contains </script, <script or <!--: ${unsafe[0]}`);
-const html = read('src/index.html')
+// Writes the English texts into the page, so that it can be read without JavaScript. When it starts, the page puts in
+// the texts of its language, see applyTexts() in src/components/language.js.
+const english = JSON.parse(fs.readFileSync(path.join(options.lang ?? path.join(root, 'src/lang'), 'en.json'), 'utf8')),
+  escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+  textOf = (key) => {
+    if (typeof english[key] !== 'string') throw new Error(`index.html uses ${key}, which is not a text in en.json.`);
+    return escape(english[key]);
+  };
+const withTexts = (page) =>
+  page
+    .replace(/ data-t-(title|aria-label|placeholder)="([^"]+)"/g, (all, name, key) => `${all} ${name}="${textOf(key)}"`)
+    // Up to the end of the element. What is inside already keeps its place in the sentence: {gpl} for data-slot="gpl".
+    .replace(/(<([\w]+)\b[^>]*? data-t="([^"]+)"[^>]*>)(.*?)(?=<\/\2>)/g, (all, start, tag, key, inside) => {
+      const value = start.match(/ data-v="([^"]*)"/)?.[1] ?? '',
+        parts = new Map([...inside.matchAll(/<a data-slot="(\w+)".*?<\/a>/g)].map((m) => [m[1], m[0]]));
+      if (inside && !parts.size) throw new Error(`index.html has a text of its own next to ${key}.`);
+      return (
+        start + textOf(key).replace(/\{(\w+)\}/g, (slot, name) => (name === 'v' ? value : (parts.get(name) ?? slot)))
+      );
+    });
+const html = withTexts(read('src/index.html'))
   .replace('/*STYLE*/', () => style)
   .replaceAll('/*VERSION*/', VERSION)
   .replace('/*SCRIPT*/', () => script);

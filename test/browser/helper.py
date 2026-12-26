@@ -172,6 +172,107 @@ def select_junction(page):
     drag(page, (left - unit * 1.2, y - unit * 0.3), mid(page, 'Turnout sw4'), steps=5)
 
 
+# Tables
+
+
+def show_sensors(page):
+    """Goes to the table of sensors, from any view."""
+    page.click('#view-tables')
+    page.click('#table-tabs [data-tag=fb]')
+
+
+def show_blocks(page, tab='main'):
+    """Goes to a tab of the table of blocks, from any view."""
+    page.click('#view-tables')
+    page.click('#table-tabs [data-tag=bk]')
+    page.click(f'#tab-{tab}')
+
+
+def cell(page, name, column):
+    """A cell of the table that is shown, by the ID of its row and the name of its column, such as addr."""
+    head = page.locator('#table-head > tr > *')
+    number = head.evaluate_all('(all, name) => all.findIndex((th) => th.dataset.name === name)', column)
+    assert number > 0, f'no column {column}'
+    row = page.locator('#table-body tr', has=page.locator(f'th button:text-is("{name}")'))
+    return row.locator(':scope > *').nth(number)
+
+
+def rows(page):
+    """The IDs of the rows of the table, from top to bottom."""
+    return page.locator('#table-body th').all_inner_texts()
+
+
+def many_sensors(count):
+    """A plan with one block and this many sensors: fb1, fb2 and so on, with the address of their number."""
+    sensors = ''.join(f'<fb id="fb{n}" x="{n % 50}" y="{n // 50}" addr="{n}"/>' for n in range(1, count + 1))
+    return f'<plan><bklist><bk id="b1" x="60" y="1"/></bklist><fblist>{sensors}</fblist></plan>'.encode()
+
+
+def cell_text(page, name, column):
+    return cell(page, name, column).inner_text().strip()
+
+
+def open_cell(page, name, column):
+    cell(page, name, column).locator('.cell').click()
+    page.wait_for_selector('#cell-input')
+
+
+def edit_cell(page, name, column, value, key='Enter'):
+    open_cell(page, name, column)
+    page.keyboard.type(value)
+    page.keyboard.press(key)
+
+
+def pick_row(page, name, modifiers=None):
+    row = page.locator('#table-body tr', has=page.locator(f'th button:text-is("{name}")'))
+    row.locator('.pick input').click(modifiers=modifiers)
+
+
+def picked_rows(page):
+    return page.locator('#table-body tr.picked th').all_inner_texts()
+
+
+def sort_by(page, column):
+    page.click(f'#table-head [data-name={column}] button')
+
+
+def sorting(page):
+    return page.locator('#table-head th[aria-sort]').evaluate_all(
+        'all => all.map((th) => [th.dataset.name, th.getAttribute("aria-sort")])'
+    )
+
+
+def focused_cell(page):
+    """The ID of the row and the column that have the focus, or the ID of another part of the page."""
+    return page.evaluate('''() => {
+      const at = document.activeElement;
+      const cell = at.closest('#table-body tr > *');
+      if (!cell) return at.id;
+      const head = document.querySelector('#table-head tr').children[cell.cellIndex];
+      return [cell.parentNode.querySelector('th').textContent, head.dataset.name ?? 'pick'];
+    }''')
+
+
+# The words in the head of the table that start and end on different lines.
+BROKEN_HEADS = r'''() => [...document.querySelectorAll('#table-head th button span:first-child')].flatMap((span) => {
+  const range = document.createRange();
+  const top = (at) => {
+    range.setStart(span.firstChild, at);
+    range.setEnd(span.firstChild, at + 1);
+    return Math.round(range.getBoundingClientRect().top);
+  };
+  return [...span.textContent.matchAll(/[^\s-]+/g)]
+    .filter((word) => top(word.index) !== top(word.index + word[0].length - 1)).map((word) => word[0]);
+})'''
+
+
+def scroll_place(page):
+    return page.evaluate('document.querySelector("#table-view").scrollTop')
+
+
+# Pictures
+
+
 def shot(page, name):
     """Keeps a picture, when run.py got a folder for them."""
     if screenshots:

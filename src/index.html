@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Layout editor: an unofficial editor for Rocrail plan files.
+  RocTiles: an unofficial layout editor for Rocrail plan files.
   Copyright (C) 2026 Tiago Matias and contributors
   SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -15,7 +15,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Layout editor</title>
+<title data-t="app.title"></title>
+<!-- For search engines and shared links. The page itself loads none of these addresses. -->
+<meta name="description" content="Edit your Rocrail plan.xml in the browser. Draw track, change many elements at once, number addresses and find repeated IDs. Free, nothing to install.">
+<link rel="canonical" href="https://tggm.github.io/rocrail-layout-editor/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RocTiles">
+<meta property="og:title" content="RocTiles – unofficial layout editor for Rocrail plans">
+<meta property="og:description" content="Edit your Rocrail plan.xml in the browser. Draw track, change many elements at once, number addresses and find repeated IDs. Free, nothing to install.">
+<meta property="og:url" content="https://tggm.github.io/rocrail-layout-editor/">
+<meta property="og:image" content="https://tggm.github.io/rocrail-layout-editor/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A track plan with two stations, open in RocTiles">
+<meta name="twitter:card" content="summary_large_image">
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -33,7 +46,7 @@
 <div class="work">
   <nav id="palette" data-t-aria-label="area.pieces"></nav>
   <div class="middle">
-  <div id="levels" role="group" data-t-aria-label="area.levels"><div id="level-tabs"></div><button type="button" id="level-new" data-t="levels.new"></button><button type="button" id="level-rename" data-t="levels.rename"></button><button type="button" id="level-delete" data-t="levels.delete"></button></div>
+  <div id="view-row"><div id="view-switch" role="group" data-t-aria-label="area.view"><button type="button" id="view-plan" aria-pressed="true" data-t="view.plan"></button><button type="button" id="view-tables" aria-pressed="false" data-t="view.tables"></button></div><div id="levels" role="group" data-t-aria-label="area.levels"><div id="level-tabs"></div><button type="button" id="level-new" data-t="levels.new"></button><button type="button" id="level-rename" data-t="levels.rename"></button><button type="button" id="level-delete" data-t="levels.delete"></button></div><div id="table-bar"><div id="table-tabs" role="group" data-t-aria-label="view.tables"></div><label><span data-t="tables.filter"></span><input id="table-filter" type="search" data-t-placeholder="find.hint" autocomplete="off" spellcheck="false"></label><p id="table-note" role="status"></p></div></div>
   <main id="stage">
     <div id="canvas" tabindex="0" role="application" data-t-aria-label="area.plan"><svg class="root" aria-hidden="true"><defs><pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 -3V3M-3 0H3M42 -3V3M39 0H45M0 39V45M-3 42H3M42 39V45M39 42H45"></path></pattern></defs><rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect><g id="sheet"></g><g id="layer"></g><g id="ghost"></g></svg></div>
     <div id="marquee" hidden></div>
@@ -45,8 +58,10 @@
       <div class="pad"><span data-t="bar.background"></span><div id="swatches"><button type="button" data-hex="#ffffff" data-t-aria-label="background.white"></button><button type="button" data-hex="#dfe4e0" data-t-aria-label="background.grey"></button><button type="button" data-hex="#c5d4c6" data-t-aria-label="background.green"></button><button type="button" data-hex="#2b3431" data-t-aria-label="background.slate"></button><button type="button" data-hex="#0f1413" data-t-aria-label="background.night"></button></div></div>
     </div>
     <div id="menu" role="menu" hidden></div>
-    <div id="welcome"><div><h2 data-t="welcome.title"></h2><p data-t="welcome.text"></p><div class="row"><button type="button" id="open-first" class="primary" data-t="top.open"></button><button type="button" id="new-plan" data-t="welcome.new"></button><button type="button" id="example" data-t="welcome.example"></button></div><p><button type="button" class="link" id="about-first" data-t="welcome.about"></button></p></div></div>
+    <div id="welcome"><div><h2 data-t="welcome.title"></h2><p data-t="welcome.text"></p><div class="row"><button type="button" id="open-first" class="primary" data-t="top.open"></button><button type="button" id="new-plan" data-t="welcome.new"></button><button type="button" id="example" data-t="welcome.example"></button></div><p id="unofficial" data-t="welcome.unofficial"></p><p><button type="button" class="link" id="about-first" data-t="welcome.about"></button></p></div></div>
   </main>
+  <div id="block-bar"><div id="block-tabs" role="tablist" data-t-aria-label="tables.columns"></div><p id="table-hint"></p></div>
+  <section id="table-view" data-t-aria-label="view.tables"><table id="table"><colgroup id="table-cols"></colgroup><thead id="table-head"></thead><tbody id="table-body"></tbody></table><p id="table-empty" hidden></p></section>
   </div>
   <aside data-t-aria-label="area.side">
     <div id="finder" role="search"><h2><label for="find" data-t="find.title"></label></h2><input id="find" type="search" data-t-placeholder="find.hint" autocomplete="off" spellcheck="false"><label><span data-t="find.in"></span> <select id="find-in"><option value="" data-t="find.usual"></option><option value="id" data-t="field.id"></option><option value="blockid" data-t="field.blockid"></option><option value="addr" data-t="field.addr"></option><option value="desc" data-t="find.desc"></option><option value="all" data-t="find.all"></option></select></label><p id="find-note" role="status" hidden></p><button type="button" class="link" id="find-all" hidden></button><ul id="find-list"></ul></div>
@@ -87,6 +102,19 @@
 <dialog id="news" aria-labelledby="n-title"><div class="in">
   <div class="top"><div><h2 id="n-title" data-t="top.news"></h2><p data-t="news.version" data-v="/*VERSION*/"></p></div><button type="button" class="x" data-close data-t-aria-label="dialog.close">×</button></div>
   <div class="scroll" lang="en">
+    <h3>0.5.0</h3>
+    <ul>
+      <li>The editor has a name of its own: RocTiles. The address, the file and everything the browser remembers stay the same.</li>
+      <li>New: Tables, a button above the plan, shows all blocks and all sensors in two tables. Plan goes back to the drawing.</li>
+      <li>New: change a value directly in its cell. Block ID, signals, speeds and the other choices have lists to choose from.</li>
+      <li>New: change many blocks or sensors at once: select their rows with the boxes at the left, then change one of them. One Undo takes it all back.</li>
+      <li>New: sort a table by clicking the name of a column, and use Filter to see only the rows with a certain text.</li>
+      <li>New: set the train type, commuter trains, platform, waiting times, speeds and signals of a block. They are in the tabs of the table of blocks.</li>
+      <li>New: see the sensors and the sensor events of every block, and click one to find it on the plan.</li>
+      <li>New: click an ID in a table to see that element on the plan.</li>
+      <li>New: values that differ from Rocrail's default are bold, values that do not count at the moment are grey, and two sensors with the same address are marked in red.</li>
+      <li>Changes shows choices by name, as in Properties: Main instead of main, for the kind of a signal.</li>
+    </ul>
     <h3>0.4.1</h3>
     <ul>
       <li>Fixed: undo after a download counts as a change again. Before, the editor could close the plan without asking, although it was no longer the same as your file.</li>

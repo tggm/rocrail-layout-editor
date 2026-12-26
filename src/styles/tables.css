@@ -1,0 +1,308 @@
+/* Copyright (C) 2026 Tiago Matias and contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* The tables of blocks and sensors. All rows have the same height as long as
+   the IDs fit on one line: a row that changes its height moves the others away from under the mouse. */
+
+#table-view {
+  /* Room for the head and some rows. In a low window the page scrolls, see view-switch.css. */
+  flex: 1 0 260px;
+  overflow: auto;
+  /* The width of the description counts from it, see head.js. */
+  container-type: inline-size;
+  /* The head covers the top, and a wrong value needs room below its cell: for its note, and for a message. */
+  scroll-padding: 60px 8px 140px calc(var(--rest-left) + 8px);
+  background: #fff;
+}
+#table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-bottom: 140px;
+}
+#table th,
+#table td {
+  padding: 2px 4px;
+  vertical-align: middle;
+}
+#table-head > tr > * {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #e4e9e5;
+  border-bottom: 2px solid #6b7671;
+}
+#table-head button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+#table-head button:hover {
+  background: #d3dbd5;
+}
+#table-head button span:first-child {
+  min-width: 0;
+}
+/* It takes no room, so that it never breaks the name into more lines. */
+#table .arrow {
+  width: 0;
+  margin-left: 4px;
+  font-size: 12px;
+}
+#table .pick {
+  padding: 0;
+  text-align: center;
+  user-select: none;
+  cursor: pointer;
+}
+#table .pick input,
+.yes-no input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+/* The box, the ID and the description stay in place when the table scrolls sideways. */
+#table tr > :nth-child(-n + 3) {
+  position: sticky;
+  left: 0;
+}
+#table tr > :nth-child(2) {
+  left: var(--id-left);
+}
+#table tr > :nth-child(3) {
+  left: var(--desc-left);
+  border-right: 1px solid #aeb8b2;
+}
+#table-head tr > :nth-child(-n + 3) {
+  z-index: 4;
+}
+#table-body tr > :nth-child(-n + 3) {
+  z-index: 1;
+}
+#table-body tr > * {
+  background: #fff;
+}
+#table-body tr:hover > * {
+  background: #f3f5f2;
+}
+#table-body tr.picked > * {
+  background: #dfeafb;
+}
+#table-body .link {
+  min-height: 44px;
+  padding: 0 8px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#table-body .value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#table-body td > .value {
+  display: block;
+  padding: 0 9px;
+}
+.cell,
+#table-body select,
+#cell-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid #76817b;
+  border-radius: 6px;
+  background: #fff;
+  text-align: left;
+}
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: text;
+}
+.cell .mark:empty,
+.choice .mark:empty {
+  display: none;
+}
+/* The mark goes below the value, so that a long ID can be read. */
+.cell:has(.mark:not(:empty)) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.15;
+}
+.cell .mark,
+.choice .mark {
+  font-size: 15px;
+  line-height: 1.15;
+}
+.choice {
+  position: relative;
+}
+.choice .mark {
+  position: absolute;
+  left: 9px;
+  bottom: 3px;
+  pointer-events: none;
+}
+#table-body .choice:has(.mark:not(:empty)) select {
+  padding-bottom: 15px;
+}
+#table-body .cell:hover,
+#table-body select:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+#table-body select {
+  padding: 0 4px;
+}
+#cell-input {
+  border: 2px solid var(--accent);
+  padding: 0 7px;
+}
+.yes-no {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 9px;
+  cursor: pointer;
+}
+/* A value that Rocrail does not use now, which can still be changed, and a block without a signal. */
+#table-body .unused,
+#table-body .none {
+  color: #56615c;
+}
+#table-body .unused .cell,
+#table-body .unused select {
+  border-style: dashed;
+  background: none;
+}
+/* The sensors and events of a block: as many beside each other as there is room for. */
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.items.events {
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+}
+.items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-height: 40px;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+#table-body .items .link {
+  min-height: 40px;
+  padding: 0;
+  font-weight: 400;
+}
+.items .mark {
+  color: var(--danger);
+}
+#table-body .differs {
+  font-weight: 700;
+}
+#table-body .wrong {
+  color: var(--danger);
+}
+#table-body .wrong .cell,
+#table-body .wrong select,
+#table #cell-input[aria-invalid='true'] {
+  border: 2px solid var(--danger);
+}
+/* Wider than the column, for long IDs. */
+#table-view .choices {
+  z-index: 5;
+  min-width: 340px;
+}
+/* A text with several lines, on top of the next row. */
+textarea#cell-input {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  left: 4px;
+  width: calc(100% - 8px);
+  height: 112px;
+  padding: 8px 7px;
+  font: inherit;
+  line-height: 1.3;
+  resize: none;
+}
+#table-body td:has(> textarea) {
+  height: 48px;
+}
+#table-body td > textarea ~ .cell-note {
+  top: 118px;
+}
+#table-body td:nth-child(n + 4):has(> #cell-input, > .cell-note) {
+  position: relative;
+}
+#table-body td:nth-child(3):has(> #cell-input) {
+  z-index: 2;
+}
+#table-body td:has(> #cell-input) {
+  color: var(--ink);
+  font-weight: 400;
+}
+/* On top of the next row, so that the rows keep their places, and of the columns that stay in place. */
+.cell-note {
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  top: 100%;
+  width: max-content;
+  max-width: 340px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 2px solid #6b7671;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 400;
+  white-space: normal;
+}
+#table-body .cell-note.error {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+.cell-note.to-left {
+  left: auto;
+  right: 4px;
+}
+#table-empty {
+  margin: 0;
+  padding: 24px;
+}
+/* The three columns would take most of a narrow window. */
+@media (max-width: 900px) {
+  #table-view {
+    scroll-padding-left: calc(var(--desc-left) + 8px);
+  }
+  #table-body tr > :nth-child(3) {
+    position: static;
+  }
+  #table-head tr > :nth-child(3) {
+    left: auto;
+    z-index: 3;
+  }
+}
