@@ -99,6 +99,8 @@ A value is bold when it differs from its `default`. This is for settings: number
 
 The table of routes is only read, and its columns and cells are in `src/core/route-table.js`.
 
+Pasting, numbering and CSV are in `src/core/table-tools.js`. They take any table.
+
 A new tab is a new entry in `tabs` in `TABLES`, with a text for its name. The ID and the description are in every tab and stay in place when the table scrolls sideways.
 
 What a cell looks like goes by the type of its column: `CONTENT` in `src/views/tables/cells.js`. A type that is not there is shown as text that cannot be changed.

@@ -10,7 +10,7 @@ const { tr } = I18n;
 // The texts are in lang/: legend.drag is the key, legend.drag.does what it does.
 const LEGENDS = {
   select: ['drag', 'move', 'add', 'rotate', 'view', 'zoom', 'menu', 'ids', 'find'],
-  tables: ['edit', 'old', 'next', 'cells', 'range', 'filter', 'bold'],
+  tables: ['edit', 'old', 'next', 'cells', 'range', 'paste', 'filter', 'bold'],
   // A table that is only read.
   reading: ['show', 'cells', 'filter'],
   build: ['place', 'rotate', 'view', 'zoom', 'back'],

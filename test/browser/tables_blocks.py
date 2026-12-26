@@ -45,7 +45,7 @@ def the_tabs(page):
     open_plan(page, 'blocks.xml', BLOCKS)
     page.click('#view-tables')
     tabs = page.locator('#block-tabs [role=tab]')
-    assert tabs.all_inner_texts() == ['Blocks', 'Sensors and events', 'Wait', 'Speed', 'Signals']
+    assert tabs.all_inner_texts() == ['Blocks', 'Sensors and events', 'Wait', 'Speed', 'Signals', 'All fields']
     assert chosen_tab(page) == 'main'
     # sorting, the filter and the selected rows are the same in every tab
     sort_by(page, 'len')
@@ -82,7 +82,7 @@ def the_tabs_with_the_keyboard(page):
     page.click('#view-tables')
     page.focus('#tab-main')
     for key, tab in (
-        ('ArrowRight', 'sensors'), ('End', 'signals'), ('ArrowRight', 'main'), ('ArrowLeft', 'signals'), ('Home', 'main'),
+        ('ArrowRight', 'sensors'), ('End', 'all'), ('ArrowRight', 'main'), ('ArrowLeft', 'all'), ('Home', 'main'),
     ):
         page.keyboard.press(key)
         assert chosen_tab(page) == tab and focused_cell(page) == f'tab-{tab}', key

@@ -35,6 +35,7 @@
   font-weight: 600;
 }
 .field input[type='text'],
+.field textarea,
 .field select {
   width: 100%;
   min-height: 44px;
@@ -43,6 +44,11 @@
   border-radius: 6px;
   background: #fff;
   font-size: 18px;
+}
+.field textarea {
+  padding: 8px 12px;
+  font-family: inherit;
+  resize: vertical;
 }
 .field [aria-invalid='true'] {
   border: 2px solid var(--danger);

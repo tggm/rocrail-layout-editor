@@ -34,7 +34,7 @@ test('tables: the columns of every tab have a name, and none of the new ones is 
   assert.deepEqual(
     tableList(p).map((t) => [t.tag, t.count, t.tabs.map((x) => x.name)]),
     [
-      ['bk', 1, ['main', 'sensors', 'wait', 'speed', 'signals']],
+      ['bk', 1, ['main', 'sensors', 'wait', 'speed', 'signals', 'all']],
       ['fb', 1, ['main']],
       ['st', 0, ['main']],
     ],

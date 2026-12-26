@@ -5,6 +5,15 @@
 ### Added
 
 - **Routes**, a new table: every route with its two blocks, what it switches, whether Rocrail made it, and what is missing on the plan. Click a block or a turnout to see it there. You cannot change routes here.
+- Paste cells from a spreadsheet into a table with **Ctrl + V**. If one value is wrong, nothing is pasted, and a message says which one.
+- Number addresses in the table of sensors: select several rows, click the address of the first one, type a number and choose **Number the rows**.
+- **Save as CSV** writes the rows that are shown, with all columns, to a file for a spreadsheet.
+- **Only differences** hides the columns that have the same value in every row.
+- **All fields**, a new tab for blocks: everything else that your file has for them, with a search by field name. It is only for reading.
+
+### Fixed
+
+- Changing a description with several lines in **Properties** keeps the line breaks. Before, they were lost.
 
 ## 0.5.0
 

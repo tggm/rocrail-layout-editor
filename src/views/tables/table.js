@@ -6,12 +6,13 @@ import { tableList, isReadOnly } from '../../core/tables.js';
 import { state } from '../../state.js';
 import { $, el } from '../../dom.js';
 import { showLegend } from '../../components/legend.js';
-import { shown, settings, sorting, arrange, readChanges, forgetAll } from './shown.js';
+import { shown, settings, sorting, arrange, chooseColumns, readChanges, forgetAll } from './shown.js';
 import { updateCell, drawCell, controlOf, sameCell } from './cells.js';
 import { finishEdit, dropEdit, openCell, openRow, reopen, setValue, isOpen } from './edit.js';
 import { drawHead, paintSort } from './head.js';
 import { drawTabs, drawHint, startTabs } from './tabs.js';
 import { explain, stopExplaining } from './notes.js';
+import { startTools } from './tools.js';
 import { pickBox, pickRow, pickAll, paintPicked } from './rows.js';
 
 const { tr } = I18n;
@@ -49,6 +50,9 @@ function drawTable() {
   drawTabs();
   drawHead();
   $('table-filter').value = settings().filter;
+  $('only-different').checked = settings().onlyDifferent;
+  // Not while someone types in it: the cursor would move.
+  if (document.activeElement !== $('field-search')) $('field-search').value = settings().field;
   placeRows();
 }
 
@@ -57,6 +61,7 @@ function showTable(tag) {
   shown.tag = tag;
   state.readOnlyTable = isReadOnly(tag);
   showLegend(null);
+  chooseColumns();
   arrange();
   drawTable();
   scroller.scrollTo(settings().scroll);
@@ -66,9 +71,20 @@ function showTab(name) {
   if (!finishEdit()) return;
   const { scrollTop: top } = scroller;
   settings().tab = name;
+  chooseColumns();
   arrange();
   drawTable();
   scroller.scrollTo({ left: 0, top });
+}
+// After another choice of what to show, in this tab.
+function changeColumns(choice) {
+  if (!finishEdit()) return false;
+  Object.assign(settings(), choice);
+  chooseColumns();
+  arrange();
+  drawTable();
+  scroller.scrollLeft = 0;
+  return true;
 }
 const keepScroll = () => {
   settings().scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
@@ -217,6 +233,13 @@ export function startTables({ showOnPlan }) {
     if (e.target.matches('select, .yes-no input')) stopExplaining(e.target.closest('td'));
   });
   $('table-filter').addEventListener('input', (e) => filterBy(e.target.value));
+  $('only-different').addEventListener('change', (e) => {
+    if (!changeColumns({ onlyDifferent: e.target.checked })) e.target.checked = settings().onlyDifferent;
+  });
+  $('field-search').addEventListener('input', (e) => {
+    if (!changeColumns({ field: e.target.value })) e.target.value = settings().field;
+  });
+  startTools();
 }
 export const clearFilter = () => {
   $('table-filter').value = '';

@@ -5,7 +5,7 @@ import { I18n } from './lang/i18n.js';
 import { Plan } from './core/plan.js';
 import { levelList } from './core/levels.js';
 import { state, refresh } from './state.js';
-import { $, el, focusPlan } from './dom.js';
+import { $, focusPlan, saveFile } from './dom.js';
 import { say, hideToast } from './components/toast.js';
 import { changeList, openChanges } from './dialogs/changes.js';
 import { openUnknown } from './dialogs/unknown.js';
@@ -81,14 +81,7 @@ function closePlan() {
 }
 function download() {
   if (!finishEdit()) return;
-  const a = el('a', {
-    href: URL.createObjectURL(new Blob([state.plan.serialize()], { type: 'application/xml' })),
-    download: state.plan.name,
-  });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  saveFile(state.plan.name, state.plan.serialize(), 'application/xml');
   state.plan.markSaved();
   refresh();
   say(tr('file.downloaded', { name: state.plan.name }));

@@ -15,5 +15,13 @@ export const el = (tag, props = {}, ...kids) => {
   n.append(...kids);
   return n;
 };
+// Gives the user a file to keep.
+export function saveFile(name, content, type) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 // The keys work on the plan again.
 export const focusPlan = () => $('canvas').focus({ preventScroll: true });

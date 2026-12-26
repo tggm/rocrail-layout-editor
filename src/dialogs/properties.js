@@ -81,10 +81,15 @@ function field(attr, els) {
   const wrap = el('div', { className: 'field' }),
     label = el('label', { htmlFor: id, textContent: f.label });
   let input;
-  const counting = f.count && n > 1,
+  // The kind of line break in a text with several lines, or undefined. The page itself knows only \n.
+  const lineBreak = f.type === 'text' && !mixed ? values[0].match(/\r\n|\r|\n/)?.[0] : undefined,
+    counting = f.count && n > 1,
     read = () => {
-      form[attr] = { value: input.value, count: counting && $(`${id}-count`).checked };
-      if (!mixed && input.value === values[0] && !form[attr].count) delete form[attr];
+      form[attr] = {
+        value: lineBreak ? input.value.replace(/\n/g, lineBreak) : input.value,
+        count: counting && $(`${id}-count`).checked,
+      };
+      if (!mixed && form[attr].value === values[0] && !form[attr].count) delete form[attr];
       if (f.type === 'bool' && !input.value) delete form[attr];
       updatePlanned();
     };
@@ -129,9 +134,10 @@ function field(attr, els) {
     input.value = mixed ? '' : v === 'true' || v === 'false' ? v : '';
     input.onchange = read;
   } else {
-    input = el('input', {
+    // An input would take the line breaks out of the text.
+    input = el(lineBreak ? 'textarea' : 'input', {
       id,
-      type: 'text',
+      ...(lineBreak ? { rows: 3 } : { type: 'text' }),
       value: mixed ? '' : values[0],
       placeholder: mixed ? tr('props.several') : tr('props.empty'),
       autocomplete: 'off',

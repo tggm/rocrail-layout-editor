@@ -1,13 +1,14 @@
 // Copyright (C) 2026 Tiago Matias and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the table shows: its columns, its rows in their order, and the rows that are selected. Nothing here touches the page.
-import { tableColumns, tableRows, sortRows, filterRows, signalChoices } from '../../core/tables.js';
+import { tableColumns, tableRows, sortRows, filterRows, differentColumns, signalChoices } from '../../core/tables.js';
 import { state } from '../../state.js';
 
 // tag: the elements of the table, 'bk', 'fb' or 'st'. columns: from tableColumns(). cells: the cells of each element, by its number.
 // For routes the number is the place in plan.routes.
 // order: the numbers of the elements that are shown, from top to bottom. signals: the IDs that a block can have as signal.
-export const shown = { tag: null, columns: [], cells: new Map(), order: [], signals: [] };
+// left: the names of the columns that are left out, see chooseColumns().
+export const shown = { tag: null, columns: [], left: new Set(), cells: new Map(), order: [], signals: [] };
 
 // What each table keeps until the plan is closed, by tag.
 let kept = {};
@@ -17,13 +18,16 @@ export const settings = () =>
     tab: 'main',
     sort: { name: 'id', descending: false },
     filter: '',
+    // Only the columns where the rows differ, and in the tab with all fields only the names with this text.
+    onlyDifferent: false,
+    field: '',
     selected: new Set(),
     anchor: null,
     scroll: { left: 0, top: 0 },
   });
 export function forgetAll() {
   kept = {};
-  Object.assign(shown, { tag: null, columns: [], cells: new Map(), order: [], signals: [] });
+  Object.assign(shown, { tag: null, columns: [], left: new Set(), cells: new Map(), order: [], signals: [] });
 }
 
 // The column that the rows are sorted by, and the direction. A tab without that column is sorted by ID,
@@ -44,9 +48,21 @@ function arranged(rows, keep) {
   ).map((r) => r.i);
 }
 
+// Decides which columns are shown. Only for another tab or another choice: a column must not go away during the work.
+// The ID and the description always stay.
+export function chooseColumns() {
+  const { tab, onlyDifferent, field } = settings(),
+    all = tableColumns(shown.tag, tab, state.plan).slice(2),
+    q = tab === 'all' ? field.trim().toLowerCase() : '',
+    keep = new Set(
+      onlyDifferent ? differentColumns(tableRows(state.plan, shown.tag, tab), all) : all.map((c) => c.name),
+    );
+  shown.left = new Set(all.map((c) => c.name).filter((name) => !keep.has(name) || !name.toLowerCase().includes(q)));
+}
+
 // Reads the columns and the values. The order of the rows stays as it is.
 function read() {
-  shown.columns = tableColumns(shown.tag, settings().tab);
+  shown.columns = tableColumns(shown.tag, settings().tab, state.plan).filter((c) => !shown.left.has(c.name));
   shown.signals = signalChoices(state.plan);
   const rows = tableRows(state.plan, shown.tag, settings().tab);
   shown.cells = new Map(rows.map((r) => [r.i, r.cells]));

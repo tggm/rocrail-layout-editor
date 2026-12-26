@@ -30,6 +30,8 @@ const TABLES = {
         columns: ['speed', 'speedpercent', 'exitspeed', 'exitspeedpercent', 'stopspeed', 'stopspeedpercent', 'maxkmh'],
       },
       signals: { label: 'tables.signals', columns: ['signal', 'wsignal', 'signalR', 'wsignalR'] },
+      // Everything else that the file has, see otherFields().
+      all: { label: 'tables.all', columns: [] },
     },
   },
   fb: {
@@ -90,9 +92,19 @@ export function tableList(plan) {
   }));
 }
 
+// The attributes of these elements in the file that no other tab has, by name.
+function otherFields(plan, tag) {
+  const known = new Set(['id', 'desc', ...Object.values(TABLES[tag].tabs).flatMap((t) => t.columns)]),
+    found = new Set();
+  for (const e of plan.live())
+    if (e.tag === tag) for (const name of e.attrs.keys()) if (!known.has(name)) found.add(name);
+  return [...found].sort(naturalOrder());
+}
+
 // [{ name, label, head, help, type, readOnly, bold, options, min, max }]. options: { value: text }, only for a choice.
 // head: the label, or a shorter one for the head of the table. bold: whether a value that differs from the default is marked.
-export function tableColumns(tag, tab = 'main') {
+// plan: only for the tab with all fields.
+export function tableColumns(tag, tab = 'main', plan = null) {
   // type: what cells.js shows in the cell.
   const onlyRead = (name, { label, help }, type) => ({
     name,
@@ -105,7 +117,10 @@ export function tableColumns(tag, tab = 'main') {
     options: null,
   });
   if (tag === 'st') return Object.entries(ROUTE_COLUMNS).map(([name, texts]) => onlyRead(name, texts, `route-${name}`));
-  return ['id', 'desc', ...TABLES[tag].tabs[tab].columns].map((name) => {
+  const others = tab === 'all' && plan ? otherFields(plan, tag) : [];
+  return ['id', 'desc', ...TABLES[tag].tabs[tab].columns, ...others].map((name, n) => {
+    // The names are those of the file, in every language.
+    if (tab === 'all' && n > 1) return { ...onlyRead(name, { label: 'id' }, 'raw'), label: name, head: name };
     if (name in READ_ONLY) return onlyRead(name, READ_ONLY[name], name);
     const f = fieldOf(tag, name),
       short = `field.${tag}.${name}.head`;
@@ -120,6 +135,8 @@ export function tableColumns(tag, tab = 'main') {
       options: f.options || null,
       min: f.type === 'int' ? (f.min ?? 0) : undefined,
       max: f.max,
+      // Whether several rows can get numbers that count up.
+      count: !!f.count,
     };
   });
 }
@@ -183,7 +200,7 @@ export const blockSensors = (plan, i) => sensorsByBlock(plan)(i);
 // In the table of routes, i is the place of the route in plan.routes.
 export function tableRows(plan, tag, tab = 'main') {
   if (tag === 'st') return routeRows(plan);
-  const columns = tableColumns(tag, tab),
+  const columns = tableColumns(tag, tab, plan),
     names = new Set(columns.map((c) => c.name)),
     levels = new Map(levelList(plan).map((l) => [l.z, l.title])),
     repeated = new Set(names.has('addr') ? repeatedAddresses(plan) : []),
@@ -228,6 +245,10 @@ export function tableRows(plan, tag, tab = 'main') {
       i,
       cells: Object.fromEntries(
         columns.map((c) => {
+          if (c.type === 'raw') {
+            const value = plan.get(i, c.name) ?? '';
+            return [c.name, { value, text: value, isSet: true, differs: false, unused: '', ...FINE }];
+          }
           if (c.readOnly) return [c.name, { isSet: true, differs: false, unused: '', ...FINE, ...readOnly(i, c.name) }];
           const value = shownValue(plan, i, c.name);
           return [
@@ -255,7 +276,7 @@ export function tableRows(plan, tag, tab = 'main') {
 // Returns a new list. Numbers go before other texts, and empty cells are always last. Equal rows keep their order.
 export function sortRows(rows, column, descending = false) {
   const natural = naturalOrder(),
-    byNumber = ['int', 'level'].includes(column.type),
+    byNumber = ['int', 'level', 'raw'].includes(column.type),
     key = (row) => {
       const { value, text } = row.cells[column.name];
       if (!text) return { rank: 2 };
@@ -271,6 +292,14 @@ export function sortRows(rows, column, descending = false) {
       return descending ? -order : order;
     })
     .map(({ row }) => row);
+}
+
+// The names of the columns where the rows are not all the same. With a single row that is every column.
+export function differentColumns(rows, columns) {
+  const seen = ({ text, items }) => JSON.stringify([text, items]);
+  return columns
+    .filter(({ name }) => rows.length < 2 || rows.some((r) => seen(r.cells[name]) !== seen(rows[0].cells[name])))
+    .map((c) => c.name);
 }
 
 // The rows that have the text in one of their cells, as it is shown. Yes/no columns do not count: On is in most rows.

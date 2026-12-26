@@ -239,6 +239,22 @@
 #table #cell-input[aria-invalid='true'] {
   border: 2px solid var(--danger);
 }
+/* To the note of the cell it is the next one. */
+#cell-number {
+  position: absolute;
+  z-index: 3;
+  left: 4px;
+  top: 100%;
+  width: max-content;
+  min-height: 44px;
+  border: 2px solid var(--accent);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+#table-body .cell-note:not([hidden]) ~ #cell-number {
+  top: calc(100% + 64px);
+}
 /* Wider than the column, for long IDs. */
 #table-view .choices {
   z-index: 5;

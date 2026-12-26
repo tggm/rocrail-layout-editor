@@ -3,6 +3,7 @@
 // Changing values in the table: the cell that is open for typing, and the change to one or more rows.
 import { I18n } from '../../lang/i18n.js';
 import { tableChanges } from '../../core/tables.js';
+import { numberChanges } from '../../core/table-tools.js';
 import { state, refresh } from '../../state.js';
 import { $, el } from '../../dom.js';
 import { say } from '../../components/toast.js';
@@ -82,6 +83,38 @@ export function setValue(i, column, value, td) {
   updateCell(td, column, shown.cells.get(i)[column.name]);
 }
 
+// Closes the cell without its typing.
+export const closeEdit = () => {
+  if (open) close();
+};
+// Gives the selected rows numbers that count up, from the top of the table to the bottom, starting with what was typed.
+function numberRows() {
+  const { i, column, input, td } = open,
+    { changes, error } = numberChanges(state.plan, rowsFor(i), column.name, input.value);
+  if (error) {
+    showNote(error, true);
+    input.focus({ preventScroll: true });
+    return;
+  }
+  close();
+  const n = state.plan.apply(changes);
+  if (n) refresh();
+  say(tr('props.changed', { n }));
+  controlOf(td)?.focus({ preventScroll: true });
+}
+// Below the cell, when several rows are selected.
+function numberButton() {
+  const b = el('button', {
+    type: 'button',
+    id: 'cell-number',
+    textContent: tr('tables.number', { n: rowsFor(open.i).length }),
+  });
+  // The cell keeps the focus, so that it is not closed before the click arrives.
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', numberRows);
+  return b;
+}
+
 // Writes what was typed and closes the cell. With a wrong value the cell stays open and says what is wrong.
 function keep() {
   if (!changed()) {
@@ -112,7 +145,10 @@ function onKey(e) {
   if (e.defaultPrevented || e.isComposing) return;
   const { td } = open;
   if (e.key === 'Enter' && e.shiftKey && open.input.tagName === 'TEXTAREA') return;
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('cell-number')) {
+    e.preventDefault();
+    numberRows();
+  } else if (e.key === 'Enter') {
     e.preventDefault();
     if (keep()) controlOf(td).focus();
   } else if (e.key === 'Escape') {
@@ -153,6 +189,7 @@ export function openCell(i, column, td, before) {
         if (keep()) controlOf(td).focus();
       }),
     );
+  if (column.count && rowsFor(i).length > 1) td.append(numberButton());
   input.addEventListener('keydown', onKey);
   input.addEventListener('input', () => {
     if (input.getAttribute('aria-invalid') === 'true') recheck();

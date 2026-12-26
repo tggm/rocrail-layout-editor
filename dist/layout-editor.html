@@ -969,6 +969,7 @@ th {
   font-weight: 600;
 }
 .field input[type=text],
+.field textarea,
 .field select {
   width: 100%;
   min-height: 44px;
@@ -977,6 +978,11 @@ th {
   border-radius: 6px;
   background: #fff;
   font-size: 18px;
+}
+.field textarea {
+  padding: 8px 12px;
+  font-family: inherit;
+  resize: vertical;
 }
 .field [aria-invalid=true] {
   border: 2px solid var(--danger);
@@ -1312,11 +1318,11 @@ dd {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0 20px;
-  min-height: 54px;
   padding: 6px 16px 0;
   border-bottom: 1px solid #6b7671;
 }
 #block-tabs {
+  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
 }
@@ -1338,10 +1344,42 @@ dd {
   box-shadow: inset 0 4px 0 var(--accent);
   font-weight: 600;
 }
+#table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 6px 16px;
+  margin: 0 0 6px auto;
+}
+#table-tools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#table-tools label[hidden] {
+  display: none;
+}
+#only-different {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+#field-search {
+  width: 170px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #6b7671;
+  border-radius: 6px;
+  background: #fff;
+}
 #table-hint {
   flex: 1 1 300px;
   align-self: center;
-  margin: 4px 0 0;
+  min-height: 2.5em;
+  align-content: center;
+  margin: 0 0 6px;
   line-height: 1.25;
 }
 
@@ -1573,6 +1611,21 @@ dd {
 #table #cell-input[aria-invalid=true] {
   border: 2px solid var(--danger);
 }
+#cell-number {
+  position: absolute;
+  z-index: 3;
+  left: 4px;
+  top: 100%;
+  width: max-content;
+  min-height: 44px;
+  border: 2px solid var(--accent);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+#table-body .cell-note:not([hidden]) ~ #cell-number {
+  top: calc(100% + 64px);
+}
 #table-view .choices {
   z-index: 5;
   min-width: 340px;
@@ -1710,7 +1763,7 @@ textarea#cell-input {
     <div id="menu" role="menu" hidden></div>
     <div id="welcome"><div><h2 data-t="welcome.title">Open your Rocrail plan</h2><p data-t="welcome.text">It is usually called plan.xml or layout.xml. You can also drop it here. The file stays on your computer: nothing is uploaded.</p><div class="row"><button type="button" id="open-first" class="primary" data-t="top.open">Open file</button><button type="button" id="new-plan" data-t="welcome.new">New plan</button><button type="button" id="example" data-t="welcome.example">Try the example</button></div><p id="unofficial" data-t="welcome.unofficial">RocTiles is a free, unofficial layout editor for Rocrail plans. It is not made or endorsed by Rocrail.</p><p><button type="button" class="link" id="about-first" data-t="welcome.about">About this editor</button></p></div></div>
   </main>
-  <div id="block-bar"><div id="block-tabs" role="tablist" data-t-aria-label="tables.columns" aria-label="Groups of columns"></div><p id="table-hint"></p></div>
+  <div id="block-bar"><p id="table-hint"></p><div id="table-tools"><label id="field-label" hidden><span data-t="tables.field">Field name</span><input id="field-search" type="search" autocomplete="off" spellcheck="false"></label><label><input id="only-different" type="checkbox"><span data-t="tables.onlyDifferent">Only differences</span></label><button type="button" id="table-csv" data-t="tables.csv">Save as CSV</button></div><div id="block-tabs" role="tablist" data-t-aria-label="tables.columns" aria-label="Groups of columns"></div></div>
   <section id="table-view" data-t-aria-label="view.tables" aria-label="Tables"><table id="table"><colgroup id="table-cols"></colgroup><thead id="table-head"></thead><tbody id="table-body"></tbody></table><p id="table-empty" hidden></p></section>
   </div>
   <aside data-t-aria-label="area.side" aria-label="Find and checks">
@@ -1755,6 +1808,12 @@ textarea#cell-input {
     <h3>0.5.1</h3>
     <ul>
       <li>New: Routes, a new table: every route with its two blocks, what it switches, whether Rocrail made it, and what is missing on the plan. Click a block or a turnout to see it there. You cannot change routes here.</li>
+      <li>New: paste cells from a spreadsheet into a table with Ctrl + V. If one value is wrong, nothing is pasted, and a message says which one.</li>
+      <li>New: number addresses in the table of sensors: select several rows, click the address of the first one, type a number and choose Number the rows.</li>
+      <li>New: Save as CSV writes the rows that are shown, with all columns, to a file for a spreadsheet.</li>
+      <li>New: Only differences hides the columns that have the same value in every row.</li>
+      <li>New: All fields, a new tab for blocks: everything else that your file has for them, with a search by field name. It is only for reading.</li>
+      <li>Fixed: changing a description with several lines in Properties keeps the line breaks. Before, they were lost.</li>
     </ul>
     <h3>0.5.0</h3>
     <ul>
@@ -1870,6 +1929,13 @@ textarea#cell-input {
     n.append(...kids);
     return n;
   };
+  function saveFile(name, content, type) {
+    const a = el("a", { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+  }
   var focusPlan = () => $("canvas").focus({ preventScroll: true });
 
   // src/core/shapes.js
@@ -2273,6 +2339,8 @@ textarea#cell-input {
     "legend.cells.does": "move between cells",
     "legend.range": "Shift + click",
     "legend.range.does": "select several rows",
+    "legend.paste": "Ctrl + V",
+    "legend.paste.does": "paste cells from a spreadsheet",
     "legend.show": "Click a link",
     "legend.show.does": "show it on the plan",
     "legend.filter": "Ctrl + F",
@@ -2635,6 +2703,7 @@ textarea#cell-input {
     "tables.wait": "Wait",
     "tables.speed": "Speed",
     "tables.signals": "Signals",
+    "tables.all": "All fields",
     "tables.level": "Level",
     "tables.events": "Events",
     "tables.sensorsEvents": "Sensors and events",
@@ -2660,6 +2729,18 @@ textarea#cell-input {
     "tables.hint.unused": "Grey values are not used now. Click one to see why.",
     "tables.lines": "This text has several lines. Shift + Enter starts a new one.",
     "tables.hint.signals": "This plan has no signals. Place one on the plan first, then choose it here.",
+    "tables.hint.all": "Read only. Everything else that the file has for the blocks, with the names of the file. Rocrail writes some of these values while it runs.",
+    "tables.hint.number": "To number addresses, select several rows and click the first address.",
+    "tables.allSame": "The values here are the same in every row.",
+    "tables.field": "Field name",
+    "tables.onlyDifferent": "Only differences",
+    "tables.csv": "Save as CSV",
+    "tables.csv.done": "{name} saved, with the rows that are shown.",
+    "tables.paste.error": "Nothing was pasted. {id}, {column}: {reason}",
+    "tables.paste.otherId": "The IDs you paste are not those of these rows. Sort the table as in the spreadsheet.",
+    "tables.paste.readOnly": "These columns are only for reading, so nothing was pasted.",
+    "tables.paste.left": { one: "{n} pasted row had no place in the table", other: "{n} pasted rows had no place in the table" },
+    "tables.number": "Number the {n} rows, counting up (Ctrl + Enter)",
     "tables.noSignalSet": "No signal",
     "tables.unused.percent": "Not used now: {name} is not Percent.",
     "tables.unused.wait": "Not used now: Wait is off.",
@@ -2870,6 +2951,8 @@ textarea#cell-input {
     "legend.cells.does": "Zelle wechseln",
     "legend.range": "Umschalt + Klick",
     "legend.range.does": "mehrere Zeilen auswählen",
+    "legend.paste": "Strg + V",
+    "legend.paste.does": "Zellen aus einer Tabelle einfügen",
     "legend.show": "Klick auf einen Link",
     "legend.show.does": "auf dem Plan zeigen",
     "legend.filter": "Strg + F",
@@ -3232,6 +3315,7 @@ textarea#cell-input {
     "tables.wait": "Warten",
     "tables.speed": "Geschwindigkeit",
     "tables.signals": "Signale",
+    "tables.all": "Alle Felder",
     "tables.level": "Ebene",
     "tables.events": "Ereignisse",
     "tables.sensorsEvents": "Rückmelder und Ereignisse",
@@ -3257,6 +3341,18 @@ textarea#cell-input {
     "tables.hint.unused": "Graue Werte gelten zurzeit nicht. Ein Klick darauf zeigt den Grund.",
     "tables.lines": "Dieser Text hat mehrere Zeilen. Umschalt + Eingabe beginnt eine neue.",
     "tables.hint.signals": "Dieser Plan hat keine Signale. Zuerst eins auf dem Plan platzieren, dann hier auswählen.",
+    "tables.hint.all": "Nur zum Lesen. Alles Weitere, was die Datei zu den Blöcken enthält, mit den Namen der Datei. Manche Werte schreibt Rocrail im Betrieb.",
+    "tables.hint.number": "Adressen nummerieren: mehrere Zeilen auswählen und auf die erste Adresse klicken.",
+    "tables.allSame": "Die Werte hier sind in jeder Zeile gleich.",
+    "tables.field": "Feldname",
+    "tables.onlyDifferent": "Nur Unterschiede",
+    "tables.csv": "Als CSV speichern",
+    "tables.csv.done": "{name} gespeichert, mit den angezeigten Zeilen.",
+    "tables.paste.error": "Es wurde nichts eingefügt. {id}, {column}: {reason}",
+    "tables.paste.otherId": "Die eingefügten Kennungen gehören nicht zu diesen Zeilen. Sortiere die Tabelle wie in der Tabellenkalkulation.",
+    "tables.paste.readOnly": "Diese Spalten sind nur zum Lesen, es wurde nichts eingefügt.",
+    "tables.paste.left": { one: "{n} eingefügte Zeile hatte keinen Platz in der Tabelle", other: "{n} eingefügte Zeilen hatten keinen Platz in der Tabelle" },
+    "tables.number": "Die {n} Zeilen fortlaufend nummerieren (Strg + Eingabe)",
     "tables.noSignalSet": "Kein Signal",
     "tables.unused.percent": "Gilt zurzeit nicht: {name} steht nicht auf Prozent.",
     "tables.unused.wait": "Gilt zurzeit nicht: Warten ist aus.",
@@ -5497,9 +5593,12 @@ ${tr13("plan.hidden")}` : ""}`
     const f = FIELDS[attr], values = [...new Set(els.map((i) => state.plan.get(i, attr) ?? ""))], mixed = values.length > 1, id = `f-${attr}`, n = els.length;
     const wrap = el("div", { className: "field" }), label = el("label", { htmlFor: id, textContent: f.label });
     let input;
-    const counting = f.count && n > 1, read2 = () => {
-      form[attr] = { value: input.value, count: counting && $(`${id}-count`).checked };
-      if (!mixed && input.value === values[0] && !form[attr].count) delete form[attr];
+    const lineBreak = f.type === "text" && !mixed ? values[0].match(/\r\n|\r|\n/)?.[0] : void 0, counting = f.count && n > 1, read2 = () => {
+      form[attr] = {
+        value: lineBreak ? input.value.replace(/\n/g, lineBreak) : input.value,
+        count: counting && $(`${id}-count`).checked
+      };
+      if (!mixed && form[attr].value === values[0] && !form[attr].count) delete form[attr];
       if (f.type === "bool" && !input.value) delete form[attr];
       updatePlanned();
     };
@@ -5541,9 +5640,9 @@ ${tr13("plan.hidden")}` : ""}`
       input.value = mixed ? "" : v === "true" || v === "false" ? v : "";
       input.onchange = read2;
     } else {
-      input = el("input", {
+      input = el(lineBreak ? "textarea" : "input", {
         id,
-        type: "text",
+        ...lineBreak ? { rows: 3 } : { type: "text" },
         value: mixed ? "" : values[0],
         placeholder: mixed ? tr19("props.several") : tr19("props.empty"),
         autocomplete: "off",
@@ -5798,7 +5897,7 @@ ${tr13("plan.hidden")}` : ""}`
   var { tr: tr21 } = I18n;
   var LEGENDS = {
     select: ["drag", "move", "add", "rotate", "view", "zoom", "menu", "ids", "find"],
-    tables: ["edit", "old", "next", "cells", "range", "filter", "bold"],
+    tables: ["edit", "old", "next", "cells", "range", "paste", "filter", "bold"],
     // A table that is only read.
     reading: ["show", "cells", "filter"],
     build: ["place", "rotate", "view", "zoom", "back"]
@@ -6283,7 +6382,9 @@ ${tr13("plan.hidden")}` : ""}`
           label: "tables.speed",
           columns: ["speed", "speedpercent", "exitspeed", "exitspeedpercent", "stopspeed", "stopspeedpercent", "maxkmh"]
         },
-        signals: { label: "tables.signals", columns: ["signal", "wsignal", "signalR", "wsignalR"] }
+        signals: { label: "tables.signals", columns: ["signal", "wsignal", "signalR", "wsignalR"] },
+        // Everything else that the file has, see otherFields().
+        all: { label: "tables.all", columns: [] }
       }
     },
     fb: {
@@ -6328,7 +6429,15 @@ ${tr13("plan.hidden")}` : ""}`
       tabs: Object.entries(t.tabs).map(([name, { label }]) => ({ name, label: tr25(label) }))
     }));
   }
-  function tableColumns(tag, tab2 = "main") {
+  function otherFields(plan, tag) {
+    const known = /* @__PURE__ */ new Set(["id", "desc", ...Object.values(TABLES[tag].tabs).flatMap((t) => t.columns)]), found = /* @__PURE__ */ new Set();
+    for (const e of plan.live())
+      if (e.tag === tag) {
+        for (const name of e.attrs.keys()) if (!known.has(name)) found.add(name);
+      }
+    return [...found].sort(naturalOrder());
+  }
+  function tableColumns(tag, tab2 = "main", plan = null) {
     const onlyRead = (name, { label, help }, type) => ({
       name,
       label: tr25(label),
@@ -6340,7 +6449,9 @@ ${tr13("plan.hidden")}` : ""}`
       options: null
     });
     if (tag === "st") return Object.entries(ROUTE_COLUMNS).map(([name, texts]) => onlyRead(name, texts, `route-${name}`));
-    return ["id", "desc", ...TABLES[tag].tabs[tab2].columns].map((name) => {
+    const others = tab2 === "all" && plan ? otherFields(plan, tag) : [];
+    return ["id", "desc", ...TABLES[tag].tabs[tab2].columns, ...others].map((name, n) => {
+      if (tab2 === "all" && n > 1) return { ...onlyRead(name, { label: "id" }, "raw"), label: name, head: name };
       if (name in READ_ONLY) return onlyRead(name, READ_ONLY[name], name);
       const f = fieldOf(tag, name), short = `field.${tag}.${name}.head`;
       return {
@@ -6353,7 +6464,9 @@ ${tr13("plan.hidden")}` : ""}`
         bold: f.default !== void 0 && !f.place && ["int", "bool", "choice"].includes(f.type),
         options: f.options || null,
         min: f.type === "int" ? f.min ?? 0 : void 0,
-        max: f.max
+        max: f.max,
+        // Whether several rows can get numbers that count up.
+        count: !!f.count
       };
     });
   }
@@ -6388,7 +6501,7 @@ ${tr13("plan.hidden")}` : ""}`
   var eventText = ({ action, from }) => [action, from && `(${from})`].filter(Boolean).join(" ");
   function tableRows(plan, tag, tab2 = "main") {
     if (tag === "st") return routeRows(plan);
-    const columns = tableColumns(tag, tab2), names = new Set(columns.map((c) => c.name)), levels = new Map(levelList(plan).map((l) => [l.z, l.title])), repeated = new Set(names.has("addr") ? repeatedAddresses(plan) : []), refs = new Set(references(plan).map((r) => r.id)), signals = signalIds(plan), sensorsOf = names.has("sensors") ? sensorsByBlock(plan) : null;
+    const columns = tableColumns(tag, tab2, plan), names = new Set(columns.map((c) => c.name)), levels = new Map(levelList(plan).map((l) => [l.z, l.title])), repeated = new Set(names.has("addr") ? repeatedAddresses(plan) : []), refs = new Set(references(plan).map((r) => r.id)), signals = signalIds(plan), sensorsOf = names.has("sensors") ? sensorsByBlock(plan) : null;
     const readOnly2 = (i, name) => {
       if (name === "id") return { value: plan.id(i), text: plan.id(i) };
       if (name === "level") return { value: String(plan.level(i)), text: levels.get(plan.level(i)) };
@@ -6409,6 +6522,10 @@ ${tr13("plan.hidden")}` : ""}`
       i,
       cells: Object.fromEntries(
         columns.map((c) => {
+          if (c.type === "raw") {
+            const value2 = plan.get(i, c.name) ?? "";
+            return [c.name, { value: value2, text: value2, isSet: true, differs: false, unused: "", ...FINE }];
+          }
           if (c.readOnly) return [c.name, { isSet: true, differs: false, unused: "", ...FINE, ...readOnly2(i, c.name) }];
           const value = shownValue(plan, i, c.name);
           return [
@@ -6430,7 +6547,7 @@ ${tr13("plan.hidden")}` : ""}`
     }));
   }
   function sortRows(rows, column, descending = false) {
-    const natural = naturalOrder(), byNumber = ["int", "level"].includes(column.type), key = (row) => {
+    const natural = naturalOrder(), byNumber = ["int", "level", "raw"].includes(column.type), key = (row) => {
       const { value, text } = row.cells[column.name];
       if (!text) return { rank: 2 };
       if (byNumber && isNumber(value)) return { rank: 0, n: int(value) };
@@ -6441,6 +6558,10 @@ ${tr13("plan.hidden")}` : ""}`
       const order = a.rank - b.rank || (a.rank === 0 ? a.n - b.n : natural(a.text, b.text));
       return descending ? -order : order;
     }).map(({ row }) => row);
+  }
+  function differentColumns(rows, columns) {
+    const seen = ({ text, items: items2 }) => JSON.stringify([text, items2]);
+    return columns.filter(({ name }) => rows.length < 2 || rows.some((r) => seen(r.cells[name]) !== seen(rows[0].cells[name]))).map((c) => c.name);
   }
   function filterRows(rows, columns, text) {
     const q = text.trim().toLowerCase(), names = columns.filter((c) => c.type !== "bool").map((c) => c.name);
@@ -6462,19 +6583,22 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/shown.js
-  var shown = { tag: null, columns: [], cells: /* @__PURE__ */ new Map(), order: [], signals: [] };
+  var shown = { tag: null, columns: [], left: /* @__PURE__ */ new Set(), cells: /* @__PURE__ */ new Map(), order: [], signals: [] };
   var kept = {};
   var settings = () => kept[shown.tag] ??= {
     tab: "main",
     sort: { name: "id", descending: false },
     filter: "",
+    // Only the columns where the rows differ, and in the tab with all fields only the names with this text.
+    onlyDifferent: false,
+    field: "",
     selected: /* @__PURE__ */ new Set(),
     anchor: null,
     scroll: { left: 0, top: 0 }
   };
   function forgetAll() {
     kept = {};
-    Object.assign(shown, { tag: null, columns: [], cells: /* @__PURE__ */ new Map(), order: [], signals: [] });
+    Object.assign(shown, { tag: null, columns: [], left: /* @__PURE__ */ new Set(), cells: /* @__PURE__ */ new Map(), order: [], signals: [] });
   }
   function sorting() {
     const { name, descending } = settings().sort, column = shown.columns.find((c) => c.name === name);
@@ -6489,8 +6613,14 @@ ${tr13("plan.hidden")}` : ""}`
       descending
     ).map((r) => r.i);
   }
+  function chooseColumns() {
+    const { tab: tab2, onlyDifferent, field: field2 } = settings(), all2 = tableColumns(shown.tag, tab2, state.plan).slice(2), q = tab2 === "all" ? field2.trim().toLowerCase() : "", keep2 = new Set(
+      onlyDifferent ? differentColumns(tableRows(state.plan, shown.tag, tab2), all2) : all2.map((c) => c.name)
+    );
+    shown.left = new Set(all2.map((c) => c.name).filter((name) => !keep2.has(name) || !name.toLowerCase().includes(q)));
+  }
   function read() {
-    shown.columns = tableColumns(shown.tag, settings().tab);
+    shown.columns = tableColumns(shown.tag, settings().tab, state.plan).filter((c) => !shown.left.has(c.name));
     shown.signals = signalChoices(state.plan);
     const rows = tableRows(state.plan, shown.tag, settings().tab);
     shown.cells = new Map(rows.map((r) => [r.i, r.cells]));
@@ -6654,15 +6784,91 @@ ${tr13("plan.hidden")}` : ""}`
     return all2[all2.indexOf(control) + (back ? -1 : 1)] ?? null;
   }
 
-  // src/views/tables/edit.js
+  // src/core/table-tools.js
   var { tr: tr27 } = I18n;
+  function parseCells(text) {
+    const rows = [[]];
+    let rest = text.replace(/(\r\n|\r|\n)$/, "");
+    for (; ; ) {
+      const [all2, quoted, plain, end] = rest.match(/^(?:"((?:[^"]|"")*)"(?=[\t\r\n]|$)|([^\t\r\n]*))(\t|\r\n|\r|\n|$)/);
+      rows.at(-1).push(quoted === void 0 ? plain : quoted.replaceAll('""', '"'));
+      if (!end) return rows;
+      if (end !== "	") rows.push([]);
+      rest = rest.slice(all2.length);
+    }
+  }
+  function valueFrom({ type, options }, text) {
+    if (type === "text") return text;
+    const v = text.trim(), same = (other) => other.toLowerCase() === v.toLowerCase();
+    if (type === "signal") return same(tr27("tables.noSignalSet")) ? "" : v;
+    if (type === "ref") return v;
+    if (!v) return void 0;
+    if (type === "bool") {
+      if ([tr27("props.on"), "true", "1"].some(same)) return "true";
+      if ([tr27("props.off"), "false", "0"].some(same)) return "false";
+    }
+    if (type === "choice" && !Object.hasOwn(options, v)) return Object.keys(options).find((k) => same(options[k])) ?? v;
+    return v;
+  }
+  function pasteChanges(plan, els, columns, cells) {
+    const groups3 = /* @__PURE__ */ new Map(), left = Math.max(0, cells.length - els.length), fail = (i, column, reason) => ({
+      changes: [],
+      error: tr27("tables.paste.error", { id: plan.id(i) || tr27("noId"), column: column.label, reason }),
+      left: 0
+    });
+    for (const [n, i] of els.slice(0, cells.length).entries())
+      for (const [k, column] of columns.slice(0, cells[n].length).entries()) {
+        const text = cells[n][k];
+        if (column.type === "id" && text.trim() !== plan.id(i)) return fail(i, column, tr27("tables.paste.otherId"));
+        if (column.readOnly) continue;
+        const value = valueFrom(column, text);
+        if (value === void 0) continue;
+        const key = `${k} ${value}`;
+        if (groups3.has(key)) groups3.get(key).els.push(i);
+        else groups3.set(key, { column, value, els: [i] });
+      }
+    const changes = [];
+    for (const g of groups3.values()) {
+      const planned = tableChanges(plan, g.els, g.column.name, g.value);
+      if (planned.error) return fail(g.els[0], g.column, planned.error);
+      if (planned.skipped.length) return fail(planned.skipped[0], g.column, tr27("error.ownBlockId"));
+      changes.push(...planned.changes);
+    }
+    return { changes, error: "", left };
+  }
+  function numberChanges(plan, els, attr, start) {
+    const changes = [];
+    for (const [n, i] of els.entries()) {
+      const planned = tableChanges(plan, [i], attr, n ? String(int(start.trim()) + n) : start);
+      if (planned.error) return { changes: [], error: planned.error };
+      changes.push(...planned.changes);
+    }
+    return { changes, error: "" };
+  }
+  function csvText(plan, tag, els, separator) {
+    const columns = /* @__PURE__ */ new Map(), cells = new Map(els.map((i) => [i, {}]));
+    for (const { name: tab2 } of tableList(plan).find((t) => t.tag === tag).tabs) {
+      if (tab2 === "all") continue;
+      for (const c of tableColumns(tag, tab2)) columns.set(c.name, c.label);
+      for (const r of tableRows(plan, tag, tab2)) if (cells.has(r.i)) Object.assign(cells.get(r.i), r.cells);
+    }
+    const safe = (s) => /^[=+\-@\t\r]/.test(s) && !/^-?\d+$/.test(s) ? `'${s}` : s, quoted = (s) => /["\r\n\t;,]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s, line = (texts) => texts.map((s) => quoted(safe(s))).join(separator);
+    return [
+      line([...columns.values()]),
+      ...els.map((i) => line([...columns.keys()].map((name) => cells.get(i)[name].text))),
+      ""
+    ].join("\r\n");
+  }
+
+  // src/views/tables/edit.js
+  var { tr: tr28 } = I18n;
   var open = null;
   var cellNow = () => shown.cells.get(open.i)[open.column.name];
   var changed = () => open.chosen || open.input.value !== open.start;
   var isOpen = (td) => open?.td === td;
   var openRow = () => open?.i;
   var unfinished = () => !!open && changed();
-  var hint = () => cellNow().unused || (open.input.tagName === "TEXTAREA" ? tr27("tables.lines") : "");
+  var hint = () => cellNow().unused || (open.input.tagName === "TEXTAREA" ? tr28("tables.lines") : "");
   var typed2 = () => open.input.tagName === "TEXTAREA" ? open.input.value.replace(/\n/g, cellNow().value.match(/\r\n|\r|\n/)[0]) : open.input.value;
   function showNote(text, wrong) {
     open.input.setAttribute("aria-invalid", String(wrong));
@@ -6697,12 +6903,38 @@ ${tr13("plan.hidden")}` : ""}`
     refresh();
     if (els.length > 1)
       say(
-        [tr27("props.changed", { n }), ...skipped.length ? [tr27("props.skipped", { id: value.trim() })] : []].join(". ")
+        [tr28("props.changed", { n }), ...skipped.length ? [tr28("props.skipped", { id: value.trim() })] : []].join(". ")
       );
   }
   function setValue(i, column, value, td) {
     if (finishEdit()) apply(plannedFor(i, column, value), value);
     updateCell(td, column, shown.cells.get(i)[column.name]);
+  }
+  var closeEdit = () => {
+    if (open) close();
+  };
+  function numberRows() {
+    const { i, column, input, td } = open, { changes, error } = numberChanges(state.plan, rowsFor(i), column.name, input.value);
+    if (error) {
+      showNote(error, true);
+      input.focus({ preventScroll: true });
+      return;
+    }
+    close();
+    const n = state.plan.apply(changes);
+    if (n) refresh();
+    say(tr28("props.changed", { n }));
+    controlOf(td)?.focus({ preventScroll: true });
+  }
+  function numberButton() {
+    const b = el("button", {
+      type: "button",
+      id: "cell-number",
+      textContent: tr28("tables.number", { n: rowsFor(open.i).length })
+    });
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", numberRows);
+    return b;
   }
   function keep() {
     if (!changed()) {
@@ -6722,14 +6954,17 @@ ${tr13("plan.hidden")}` : ""}`
   function finishEdit() {
     if (!open || keep()) return true;
     open.input.focus({ preventScroll: true });
-    say(tr27("tables.fixFirst"), true);
+    say(tr28("tables.fixFirst"), true);
     return false;
   }
   function onKey(e) {
     if (e.defaultPrevented || e.isComposing) return;
     const { td } = open;
     if (e.key === "Enter" && e.shiftKey && open.input.tagName === "TEXTAREA") return;
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && $("cell-number")) {
+      e.preventDefault();
+      numberRows();
+    } else if (e.key === "Enter") {
       e.preventDefault();
       if (keep()) controlOf(td).focus();
     } else if (e.key === "Escape") {
@@ -6764,6 +6999,7 @@ ${tr13("plan.hidden")}` : ""}`
           if (keep()) controlOf(td).focus();
         })
       );
+    if (column.count && rowsFor(i).length > 1) td.append(numberButton());
     input.addEventListener("keydown", onKey);
     input.addEventListener("input", () => {
       if (input.getAttribute("aria-invalid") === "true") recheck();
@@ -6794,7 +7030,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/rows.js
-  var { tr: tr28 } = I18n;
+  var { tr: tr29 } = I18n;
   var pickBox = (label) => {
     const box = el("input", { type: "checkbox" });
     box.setAttribute("aria-label", label);
@@ -6825,14 +7061,14 @@ ${tr13("plan.hidden")}` : ""}`
       all2.disabled = !shown.order.length;
     }
     $("table-note").textContent = [
-      ...filter.trim() ? [`${tr28("tables.shown", { n: shown.order.length, all: shown.cells.size })}.`] : [],
-      ...n ? [tr28("tables.selected", { n })] : [],
-      ...hidden ? [tr28("tables.hidden", { n: hidden })] : []
+      ...filter.trim() ? [`${tr29("tables.shown", { n: shown.order.length, all: shown.cells.size })}.`] : [],
+      ...n ? [tr29("tables.selected", { n })] : [],
+      ...hidden ? [tr29("tables.hidden", { n: hidden })] : []
     ].join(" ");
   }
 
   // src/views/tables/head.js
-  var { tr: tr29 } = I18n;
+  var { tr: tr30 } = I18n;
   var WIDTH = {
     ...{ pick: 52, id: 160, desc: 145, blockid: 170, iid: 215, addr: 150, activelow: 125, level: 130 },
     ...{ len: 90, terminalstation: 140, allowchgdir: 172, type: 148, commuter: 118, platform: 106 },
@@ -6849,12 +7085,12 @@ ${tr13("plan.hidden")}` : ""}`
     },
     ...{ int: 85, bool: 130, choice: 140 }
   };
-  var widthOf = (c) => c.type === "signal" ? WIDTH.signal : WIDTH[c.type.startsWith("route-") ? c.type : c.name] ?? WIDTH[c.type] ?? 130;
+  var widthOf = (c) => c.type === "raw" ? Math.max(110, 40 + 10 * c.name.length) : c.type === "signal" ? WIDTH.signal : WIDTH[c.type.startsWith("route-") ? c.type : c.name] ?? WIDTH[c.type] ?? 130;
   var pickWidth = (tag) => isReadOnly(tag) ? 0 : WIDTH.pick;
   var ELASTIC = ["events", "route-commands"];
   var fullest = () => Math.max(
     ...tableList(state.plan).flatMap(
-      ({ tag, tabs }) => tabs.map(
+      ({ tag, tabs }) => tabs.filter(({ name }) => name !== "all").map(
         ({ name }) => tableColumns(tag, name).reduce((sum, c) => sum + (c.name === "desc" ? 0 : widthOf(c)), pickWidth(tag))
       )
     )
@@ -6873,7 +7109,7 @@ ${tr13("plan.hidden")}` : ""}`
     for (const [name, x] of Object.entries(at)) $("table-view").style.setProperty(`--${name}-left`, `${x}px`);
     $("table").classList.toggle("read-only", !pick2);
     const box = el("td", { className: "pick" });
-    if (pick2) box.append(pickBox(tr29("tables.selectAll")));
+    if (pick2) box.append(pickBox(tr30("tables.selectAll")));
     $("table-head").replaceChildren(
       el(
         "tr",
@@ -6904,14 +7140,17 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/views/tables/tabs.js
-  var { tr: tr30 } = I18n;
+  var { tr: tr31 } = I18n;
   function hint2() {
     const { tab: tab2 } = settings();
-    if (shown.tag === "st") return tr30("tables.hint.routes");
+    if (settings().onlyDifferent && shown.columns.length < 3 && !settings().field.trim()) return tr31("tables.allSame");
+    if (shown.tag === "st") return tr31("tables.hint.routes");
+    if (tab2 === "all") return tr31("tables.hint.all");
+    if (shown.tag === "fb") return tr31("tables.hint.number");
     if (shown.tag !== "bk") return "";
-    if (tab2 === "sensors") return tr30("tables.hint.sensors");
-    if (tab2 === "signals") return shown.signals.length ? "" : tr30("tables.hint.signals");
-    return ["wait", "speed"].includes(tab2) ? tr30("tables.hint.unused") : "";
+    if (tab2 === "sensors") return tr31("tables.hint.sensors");
+    if (tab2 === "signals") return shown.signals.length ? "" : tr31("tables.hint.signals");
+    return ["wait", "speed"].includes(tab2) ? tr31("tables.hint.unused") : "";
   }
   function drawHint() {
     $("table-hint").textContent = hint2();
@@ -6926,7 +7165,6 @@ ${tr13("plan.hidden")}` : ""}`
         return b;
       })
     );
-    $("block-bar").hidden = !several && !hint2();
     $("block-tabs").hidden = !several;
     $("block-tabs").replaceChildren(
       ...(several ? table.tabs : []).map(({ name, label }) => {
@@ -6943,6 +7181,7 @@ ${tr13("plan.hidden")}` : ""}`
         return b;
       })
     );
+    $("field-label").hidden = tab2 !== "all";
     drawHint();
     const view2 = $("table-view");
     if (several) {
@@ -6975,14 +7214,60 @@ ${tr13("plan.hidden")}` : ""}`
     });
   }
 
+  // src/views/tables/tools.js
+  var { tr: tr32 } = I18n;
+  function paste(i, column, text) {
+    let cells = parseCells(text), els = shown.order.slice(shown.order.indexOf(i));
+    if (cells.length === 1 && cells[0].length === 1) {
+      els = rowsFor(i);
+      cells = els.map(() => cells[0]);
+    }
+    const columns = shown.columns.slice(shown.columns.indexOf(column));
+    if (columns.slice(0, Math.max(...cells.map((r) => r.length))).every((c) => c.readOnly)) {
+      say(tr32("tables.paste.readOnly"), true);
+      return;
+    }
+    const { changes, error, left } = pasteChanges(state.plan, els, columns, cells);
+    if (error) {
+      say(error, true);
+      return;
+    }
+    const n = state.plan.apply(changes);
+    if (n) refresh();
+    say([tr32("props.changed", { n }), ...left ? [tr32("tables.paste.left", { n: left })] : []].join(". "));
+  }
+  function onPaste(e) {
+    if (!state.plan || state.view !== "tables" || document.querySelector("dialog[open]")) return;
+    const td = e.target.closest?.("#table-body th, #table-body td"), column = shown.columns[td?.cellIndex - 1], text = e.clipboardData?.getData("text/plain");
+    if (!column || !text) return;
+    if (isOpen(td)) {
+      const cells = parseCells(text);
+      if (cells.length === 1 && cells[0].length === 1) return;
+      if (e.target.matches("textarea") && !text.includes("	")) return;
+      closeEdit();
+    } else if (!finishEdit()) return;
+    e.preventDefault();
+    paste(Number(td.parentNode.dataset.i), column, text);
+  }
+  function saveCsv() {
+    if (!finishEdit()) return;
+    const separator = 1.5.toLocaleString(navigator.language).includes(",") ? ";" : ",", { label } = tableList(state.plan).find((t) => t.tag === shown.tag), name = `${state.plan.name.replace(/\.xml$/i, "")}-${label.toLowerCase()}.csv`;
+    saveFile(name, `\uFEFF${csvText(state.plan, shown.tag, shown.order, separator)}`, "text/csv");
+    say(tr32("tables.csv.done", { name }));
+  }
+  function startTools() {
+    document.addEventListener("paste", onPaste);
+    $("table-csv").onclick = saveCsv;
+  }
+
   // src/views/tables/table.js
-  var { tr: tr31 } = I18n;
+  var { tr: tr33 } = I18n;
   var trs = /* @__PURE__ */ new Map();
   var cellOf = (i, name) => trs.get(i)?.cells[1 + shown.columns.findIndex((c) => c.name === name)];
   var scroller = $("table-view");
   function drawRow(i) {
     const cells = shown.cells.get(i), pick2 = el("td", { className: "pick" }), row = el("tr", {}, pick2);
-    if (!isReadOnly(shown.tag)) pick2.append(pickBox(tr31("tables.selectRow", { id: cells.id.text || tr31("noId") })));
+    if (!isReadOnly(shown.tag)) pick2.append(pickBox(tr33("tables.selectRow", { id: cells.id.text || tr33("noId") })));
     row.dataset.i = i;
     for (const c of shown.columns) {
       const td = el(c.name === "id" ? "th" : "td");
@@ -6996,7 +7281,7 @@ ${tr13("plan.hidden")}` : ""}`
     for (const i of shown.order) if (!trs.has(i)) trs.set(i, drawRow(i));
     $("table-body").replaceChildren(...shown.order.map((i) => trs.get(i)));
     $("table-empty").hidden = shown.order.length > 0;
-    $("table-empty").textContent = tr31(shown.cells.size ? "tables.noMatch" : "tables.empty");
+    $("table-empty").textContent = tr33(shown.cells.size ? "tables.noMatch" : "tables.empty");
     paintPicked();
   }
   function drawTable() {
@@ -7004,12 +7289,15 @@ ${tr13("plan.hidden")}` : ""}`
     drawTabs();
     drawHead();
     $("table-filter").value = settings().filter;
+    $("only-different").checked = settings().onlyDifferent;
+    if (document.activeElement !== $("field-search")) $("field-search").value = settings().field;
     placeRows();
   }
   function showTable(tag) {
     shown.tag = tag;
     state.readOnlyTable = isReadOnly(tag);
     showLegend(null);
+    chooseColumns();
     arrange();
     drawTable();
     scroller.scrollTo(settings().scroll);
@@ -7018,9 +7306,19 @@ ${tr13("plan.hidden")}` : ""}`
     if (!finishEdit()) return;
     const { scrollTop: top } = scroller;
     settings().tab = name;
+    chooseColumns();
     arrange();
     drawTable();
     scroller.scrollTo({ left: 0, top });
+  }
+  function changeColumns(choice2) {
+    if (!finishEdit()) return false;
+    Object.assign(settings(), choice2);
+    chooseColumns();
+    arrange();
+    drawTable();
+    scroller.scrollLeft = 0;
+    return true;
   }
   var keepScroll = () => {
     settings().scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
@@ -7149,6 +7447,13 @@ ${tr13("plan.hidden")}` : ""}`
       if (e.target.matches("select, .yes-no input")) stopExplaining(e.target.closest("td"));
     });
     $("table-filter").addEventListener("input", (e) => filterBy(e.target.value));
+    $("only-different").addEventListener("change", (e) => {
+      if (!changeColumns({ onlyDifferent: e.target.checked })) e.target.checked = settings().onlyDifferent;
+    });
+    $("field-search").addEventListener("input", (e) => {
+      if (!changeColumns({ field: e.target.value })) e.target.value = settings().field;
+    });
+    startTools();
   }
   var clearFilter = () => {
     $("table-filter").value = "";
@@ -7289,7 +7594,7 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/changes.js
-  var { tr: tr32 } = I18n;
+  var { tr: tr34 } = I18n;
   function changeList() {
     const out = [], seen = /* @__PURE__ */ new Map(), hex = (v) => v.some((n) => parseInt(n, 10)) ? `#${v.map((n) => (parseInt(n, 10) || 0).toString(16).padStart(2, "0")).join("")}` : "";
     for (const c of state.plan.diff()) {
@@ -7308,14 +7613,14 @@ ${tr13("plan.hidden")}` : ""}`
     }
     return [...state.plan.levelDiff(), ...out];
   }
-  var shown2 = (field2, value) => field2?.type === "choice" && Object.hasOwn(field2.options, value) ? field2.options[value] : value || tr32("empty");
+  var shown2 = (field2, value) => field2?.type === "choice" && Object.hasOwn(field2.options, value) ? field2.options[value] : value || tr34("empty");
   function openChanges() {
     const d = changeList(), label = {
-      x: tr32("changes.column"),
-      y: tr32("changes.row"),
-      ori: tr32("field.ori"),
-      id: tr32("id"),
-      prev_id: tr32("changes.previousId")
+      x: tr34("changes.column"),
+      y: tr34("changes.row"),
+      ori: tr34("field.ori"),
+      id: tr34("id"),
+      prev_id: tr34("changes.previousId")
     };
     $("c-empty").hidden = d.length > 0;
     $("c-table").hidden = !d.length;
@@ -7329,11 +7634,11 @@ ${tr13("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr32(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
+              textContent: tr34(c.whole === "added" ? "changes.levelAdded" : "changes.levelRemoved")
             })
           ] : [
-            el("td", { textContent: tr32("changes.levelName") }),
-            el("td", { textContent: c.before || tr32("empty") }),
+            el("td", { textContent: tr34("changes.levelName") }),
+            el("td", { textContent: c.before || tr34("empty") }),
             el("td", { textContent: c.after })
           ]
         ) : el(
@@ -7343,7 +7648,7 @@ ${tr13("plan.hidden")}` : ""}`
           ...c.whole ? [
             el("td", {
               colSpan: 3,
-              textContent: tr32(c.whole === "added" ? "changes.added" : "changes.removed", {
+              textContent: tr34(c.whole === "added" ? "changes.added" : "changes.removed", {
                 what: cap(kindName(state.plan.kind(c.i), 1))
               })
             })
@@ -7359,23 +7664,23 @@ ${tr13("plan.hidden")}` : ""}`
   }
 
   // src/dialogs/unknown.js
-  var { tr: tr33 } = I18n;
+  var { tr: tr35 } = I18n;
   function openUnknown(list, name) {
     const what = (u) => `<${u.tag}${u.type ? ` type="${u.type}"` : ""}>`, shown3 = list.slice(0, 200);
-    $("u-text").textContent = tr33("unknown.text", { name });
+    $("u-text").textContent = tr35("unknown.text", { name });
     $("u-body").replaceChildren(
       ...shown3.map(
         (u) => el(
           "tr",
           {},
           el("td", { textContent: what(u) }),
-          el("td", { textContent: u.id || tr33("unknown.noId") }),
-          el("td", { textContent: tr33("unknown.position", { x: u.x, y: u.y }) })
+          el("td", { textContent: u.id || tr35("unknown.noId") }),
+          el("td", { textContent: tr35("unknown.position", { x: u.x, y: u.y }) })
         )
       )
     );
     $("u-more").hidden = list.length <= shown3.length;
-    $("u-more").textContent = tr33("unknown.more", { n: list.length - shown3.length });
+    $("u-more").textContent = tr35("unknown.more", { n: list.length - shown3.length });
     $("unknown").showModal();
   }
 
@@ -7383,15 +7688,15 @@ ${tr13("plan.hidden")}` : ""}`
   var example_station_default = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="Example station">\n  <zlevel title="Level 0"/>\n  <tklist>\n    <tk id="tk1" type="straight" x="16" y="1" z="0" blockid=""/>\n    <tk id="tk2" type="straight" x="17" y="1" z="0" blockid=""/>\n    <tk id="tk3" type="straight" x="18" y="1" z="0" blockid=""/>\n    <tk id="tk4" type="straight" x="19" y="1" z="0" blockid=""/>\n    <tk id="tk5" type="straight" x="24" y="1" z="0" blockid=""/>\n    <tk id="tk6" type="straight" x="25" y="1" z="0" blockid=""/>\n    <tk id="tk7" type="straight" x="17" y="2" z="0" blockid=""/>\n    <tk id="tk8" type="straight" x="18" y="2" z="0" blockid=""/>\n    <tk id="tk9" type="straight" x="19" y="2" z="0" blockid=""/>\n    <tk id="tk10" type="straight" x="24" y="2" z="0" blockid=""/>\n    <tk id="tk11" type="straight" x="25" y="2" z="0" blockid=""/>\n    <tk id="tk12" type="straight" x="17" y="3" z="0" blockid=""/>\n    <tk id="tk13" type="straight" x="18" y="3" z="0" blockid=""/>\n    <tk id="tk14" type="straight" x="19" y="3" z="0" blockid=""/>\n    <tk id="tk15" type="straight" x="24" y="3" z="0" blockid=""/>\n    <tk id="tk16" type="straight" x="25" y="3" z="0" blockid=""/>\n    <tk id="tk17" type="straight" x="16" y="4" z="0" blockid=""/>\n    <tk id="tk18" type="straight" x="17" y="4" z="0" blockid=""/>\n    <tk id="tk19" type="straight" x="18" y="4" z="0" blockid=""/>\n    <tk id="tk20" type="straight" x="19" y="4" z="0" blockid=""/>\n    <tk id="tk21" type="straight" x="24" y="4" z="0" blockid=""/>\n    <tk id="tk22" type="straight" x="25" y="4" z="0" blockid=""/>\n    <tk id="tk23" type="straight" x="2" y="3" z="0" blockid=""/>\n    <tk id="tk24" type="straight" x="3" y="3" z="0" blockid=""/>\n    <tk id="tk25" type="straight" x="8" y="3" z="0" blockid=""/>\n    <tk id="tk26" type="straight" x="9" y="3" z="0" blockid=""/>\n    <tk id="tk27" type="straight" x="10" y="3" z="0" blockid=""/>\n    <tk id="tk28" type="straight" x="11" y="3" z="0" blockid=""/>\n    <tk id="tk29" type="straight" x="2" y="4" z="0" blockid=""/>\n    <tk id="tk30" type="straight" x="3" y="4" z="0" blockid=""/>\n    <tk id="tk31" type="straight" x="8" y="4" z="0" blockid=""/>\n    <tk id="tk32" type="straight" x="9" y="4" z="0" blockid=""/>\n    <tk id="tk33" type="straight" x="10" y="4" z="0" blockid=""/>\n    <tk id="tk34" type="straight" x="11" y="4" z="0" blockid=""/>\n    <tk id="tk35" type="straight" x="13" y="3" z="0" blockid=""/>\n    <tk id="tk36" type="straight" x="14" y="4" z="0" blockid=""/>\n    <tk id="tk37" type="curve" x="14" y="2" z="0" ori="north" blockid=""/>\n    <tk id="tk38" type="curve" x="15" y="2" z="0" ori="south" blockid=""/>\n    <tk id="tk39" type="curve" x="15" y="1" z="0" ori="north" blockid=""/>\n    <tk id="tk40" type="curve" x="16" y="2" z="0" ori="north" blockid=""/>\n  </tklist>\n  <swlist>\n    <sw id="sw1" type="left" x="12" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw2" type="left" x="14" y="3" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw3" type="left" x="12" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="sw4" type="left" x="15" y="4" z="0" ori="east" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n    <sw id="x1" type="crossing" x="15" y="3" z="0" desc="" dir="false" swtype="default" rectcrossing="false" iid="" bus="0" addr1="0" port1="0" inv="false" blockid="" show="true"/>\n  </swlist>\n  <fblist>\n    <fb id="fbWest1" x="26" y="1" z="0" desc="" iid="" bus="0" addr="3" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest2" x="26" y="2" z="0" desc="" iid="" bus="0" addr="4" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest3" x="26" y="3" z="0" desc="" iid="" bus="0" addr="5" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbWest4" x="26" y="4" z="0" desc="" iid="" bus="0" addr="6" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast1" x="1" y="3" z="0" desc="" iid="" bus="0" addr="1" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbEast2" x="1" y="4" z="0" desc="" iid="" bus="0" addr="2" blockid="" curve="false" activelow="false" show="true"/>\n    <fb id="fbSwitches" x="13" y="4" z="0" desc="" iid="" bus="0" addr="7" blockid="" curve="false" activelow="false" show="true"/>\n  </fblist>\n  <bklist>\n    <bk id="bkStationWest1" x="20" y="1" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest2" x="20" y="2" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest3" x="20" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationWest4" x="20" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast1" x="4" y="3" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n    <bk id="bkStationEast2" x="4" y="4" z="0" desc="" len="0" terminalstation="false" allowchgdir="true" electrified="false" smallsymbol="false" show="true"/>\n  </bklist>\n  <txlist>\n    <tx id="tx1" text="East Station" x="4" y="6" z="0" cx="4" cy="1"/>\n    <tx id="tx2" text="West Station" x="20" y="6" z="0" cx="4" cy="1"/>\n  </txlist>\n</plan>\n';
 
   // src/files.js
-  var { tr: tr34 } = I18n;
+  var { tr: tr36 } = I18n;
   var BLANK = '<?xml version="1.0" encoding="UTF-8"?>\n<plan title="New plan">\n  <zlevel title="Level 0"/>\n  <tklist>\n  </tklist>\n</plan>\n';
   function renderFile() {
     const dirty = !!state.plan?.dirty;
-    $("show-changes").textContent = tr34("file.changes", { n: state.plan ? changeList().length : 0 });
+    $("show-changes").textContent = tr36("file.changes", { n: state.plan ? changeList().length : 0 });
     $("file-name").textContent = state.plan ? state.plan.name : "";
     $("file-name").title = state.plan ? state.plan.name : "";
-    $("file-state").textContent = dirty ? tr34("file.dirty") : "";
-    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr34("app.name")}` : tr34("app.title");
+    $("file-state").textContent = dirty ? tr36("file.dirty") : "";
+    document.title = state.plan ? `${dirty ? "• " : ""}${state.plan.name} - ${tr36("app.name")}` : tr36("app.title");
   }
   function load(bytes, name) {
     let next;
@@ -7403,7 +7708,7 @@ ${tr13("plan.hidden")}` : ""}`
         openUnknown(e.unknown, name);
         return;
       }
-      say(tr34("file.notOpened", { name, reason: e.message }), true);
+      say(tr36("file.notOpened", { name, reason: e.message }), true);
       return;
     }
     resetView();
@@ -7422,7 +7727,7 @@ ${tr13("plan.hidden")}` : ""}`
     fit();
     focusPlan();
   }
-  var mayReplace = (closing) => finishEdit() && (!state.plan?.dirty || confirm(tr34(closing ? "file.loseClose" : "file.loseOpen")));
+  var mayReplace = (closing) => finishEdit() && (!state.plan?.dirty || confirm(tr36(closing ? "file.loseClose" : "file.loseOpen")));
   async function openFile(file) {
     if (file && mayReplace()) load(new Uint8Array(await file.arrayBuffer()), file.name);
   }
@@ -7444,17 +7749,10 @@ ${tr13("plan.hidden")}` : ""}`
   }
   function download() {
     if (!finishEdit()) return;
-    const a = el("a", {
-      href: URL.createObjectURL(new Blob([state.plan.serialize()], { type: "application/xml" })),
-      download: state.plan.name
-    });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+    saveFile(state.plan.name, state.plan.serialize(), "application/xml");
     state.plan.markSaved();
     refresh();
-    say(tr34("file.downloaded", { name: state.plan.name }));
+    say(tr36("file.downloaded", { name: state.plan.name }));
   }
   var pick = () => {
     if (finishEdit()) $("picker").click();

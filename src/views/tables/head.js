@@ -30,7 +30,11 @@ const WIDTH = {
     ...{ int: 85, bool: 130, choice: 140 },
   },
   widthOf = (c) =>
-    c.type === 'signal' ? WIDTH.signal : (WIDTH[c.type.startsWith('route-') ? c.type : c.name] ?? WIDTH[c.type] ?? 130),
+    c.type === 'raw'
+      ? Math.max(110, 40 + 10 * c.name.length)
+      : c.type === 'signal'
+        ? WIDTH.signal
+        : (WIDTH[c.type.startsWith('route-') ? c.type : c.name] ?? WIDTH[c.type] ?? 130),
   // The boxes to select rows. A table that is only read has none.
   pickWidth = (tag) => (isReadOnly(tag) ? 0 : WIDTH.pick),
   // The columns that take the room that is left, if the table has one of them.
@@ -40,9 +44,11 @@ const WIDTH = {
 const fullest = () =>
   Math.max(
     ...tableList(state.plan).flatMap(({ tag, tabs }) =>
-      tabs.map(({ name }) =>
-        tableColumns(tag, name).reduce((sum, c) => sum + (c.name === 'desc' ? 0 : widthOf(c)), pickWidth(tag)),
-      ),
+      tabs
+        .filter(({ name }) => name !== 'all')
+        .map(({ name }) =>
+          tableColumns(tag, name).reduce((sum, c) => sum + (c.name === 'desc' ? 0 : widthOf(c)), pickWidth(tag)),
+        ),
     ),
   );
 
