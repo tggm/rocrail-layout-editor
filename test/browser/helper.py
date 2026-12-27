@@ -254,6 +254,12 @@ def focused_cell(page):
     }''')
 
 
+# For tests that measure texts: the fonts of Linux are much wider than those of Windows.
+SET_FONT = '''font => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`* { font-family: ${font}, 'Liberation Sans' !important }`);
+  document.adoptedStyleSheets = [sheet];
+}'''
 # The words in the head of the table that start and end on different lines.
 BROKEN_HEADS = r'''() => [...document.querySelectorAll('#table-head th button span:first-child')].flatMap((span) => {
   const range = document.createRange();

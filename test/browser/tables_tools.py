@@ -1,6 +1,6 @@
 # The table and spreadsheets: pasting, numbering, CSV, only differences, and the tab with all fields.
 from helper import (
-    BROKEN_HEADS, cell, cell_text, count_changes, focused_cell, german_is_complete, open_cell, open_plan, pick_row, rows,
+    BROKEN_HEADS, SET_FONT, cell, cell_text, count_changes, focused_cell, german_is_complete, open_cell, open_plan, pick_row, rows,
     save, shot, show_blocks, show_sensors, situation,
 )
 
@@ -164,6 +164,7 @@ def it_fits_in_german(page):
     open_plan(page, 'tools.xml', PLAN)
     if german_is_complete():
         page.click('#language [data-lang=de]')
+    page.evaluate(SET_FONT, 'Arial')
     show_blocks(page)
     tops = set()
     for tab in ('main', 'sensors', 'wait', 'speed', 'signals', 'options'):

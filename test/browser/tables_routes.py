@@ -1,6 +1,6 @@
 # The table of routes: it is only for reading, and it leads to the blocks and turnouts on the plan.
 from helper import (
-    BROKEN_HEADS, answering, cell_text, german_is_complete, open_plan, rows, save, shot, show_blocks, situation, sort_by,
+    BROKEN_HEADS, SET_FONT, answering, cell_text, german_is_complete, open_plan, rows, save, shot, show_blocks, situation, sort_by,
     sorting,
 )
 
@@ -68,6 +68,7 @@ def it_fits_in_german(page):
     open_plan(page, 'routes.xml', ROUTES)
     if german_is_complete():
         page.click('#language [data-lang=de]')
+    page.evaluate(SET_FONT, 'Arial')
     show_routes(page)
     broken = page.evaluate(BROKEN_HEADS)
     assert broken == [], broken

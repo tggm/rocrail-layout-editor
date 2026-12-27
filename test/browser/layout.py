@@ -2,14 +2,9 @@
 import os
 import re
 
-from helper import german_is_complete, mid, open_example, open_plan, shot, situation, tile_box
+from helper import SET_FONT, german_is_complete, mid, open_example, open_plan, shot, situation, tile_box
 
 GERMAN_BROWSER = {'width': 1280, 'height': 800, 'locale': 'de-DE'}
-SET_FONT = '''font => {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(`* { font-family: ${font}, 'Liberation Sans' !important }`);
-  document.adoptedStyleSheets = [sheet];
-}'''
 # Opens the whole palette and returns each text with a word that starts and ends on different lines.
 BROKEN_WORDS = r'''() => {
   const out = [];
