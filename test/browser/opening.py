@@ -2,7 +2,8 @@
 import re
 
 from helper import (
-    DEMO, EXAMPLE, ROOT, SAMPLES, answering, choose_tool, count_changes, element, mid, open_example, open_plan, save, shot, situation,
+    DEMO, EXAMPLE, ROOT, SAMPLES, answering, cell_text, choose_tool, count_changes, element, mid, open_cell, open_example,
+    open_plan, save, shot, show_sensors, situation,
 )
 
 ACCESSORY = b'<plan><swlist><sw id="sw1" type="accessory" accnr="54" x="2" y="2"/></swlist></plan>'
@@ -29,7 +30,7 @@ def about(page):
     page.click('#about-first')
     assert 'Version 0' in page.inner_text('#about')
     assert page.inner_text('#eth') == '0x0165C7afd359B85a6F7f1D22d6EC7FB183f3b446'
-    # The only test that uses the clipboard. Files run at the same time and there is one clipboard: keep it that way.
+    # Only this file uses the clipboard. Files run at the same time and there is one clipboard: keep it that way.
     page.click('#copy-eth')
     page.wait_for_selector('#copy-eth:not(:text-is("Copy"))')
     page.evaluate('getSelection().removeAllRanges()')
@@ -67,6 +68,18 @@ def plans_save_the_same_bytes(page):
     page.set_input_files('#picker', EXAMPLE)
     page.wait_for_selector('#file-name:text-is("example-station.xml")')
     assert save(page) == EXAMPLE.read_bytes()
+
+
+@situation()
+def pasting_from_the_real_clipboard(page):
+    # Here and not with the tables, see the note about the clipboard above.
+    open_plan(page, 'sensors.xml', b'<plan><fblist><fb id="f1" x="1" y="1"/><fb id="f2" x="1" y="3"/></fblist></plan>')
+    show_sensors(page)
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    page.evaluate("navigator.clipboard.writeText('21\\n22')")
+    open_cell(page, 'f1', 'addr')
+    page.keyboard.press('Control+v')
+    assert [cell_text(page, f, 'addr') for f in ('f1', 'f2')] == ['21', '22']
 
 
 @situation()

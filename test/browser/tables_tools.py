@@ -53,14 +53,32 @@ def pasting(page):
 
 
 @situation()
-def with_the_real_clipboard(page):
+def pasting_with_the_column_names(page):
     open_plan(page, 'tools.xml', PLAN)
-    show_sensors(page)
-    page.context.grant_permissions(['clipboard-read', 'clipboard-write'])
-    page.evaluate("navigator.clipboard.writeText('21\\n22')")
-    open_cell(page, 'f1', 'addr')
-    page.keyboard.press('Control+v')
-    assert [cell_text(page, f, 'addr') for f in ('f1', 'f2')] == ['21', '22']
+    show_blocks(page)
+    page.check('#only-different')
+    cell(page, 'b1', 'desc').locator('.cell').focus()
+    # Length is hidden now, so its place says nothing.
+    page.evaluate(PASTE, 'west\t1\nmid\t2')
+    assert 'Only differences' in toast(page) and count_changes(page) == 0
+    # With the names, neither the hidden columns nor the order of the rows matters, nor where the paste starts.
+    page.evaluate(PASTE, 'ID\tMainline\tLength\nb3\tOn\t30\nb1\tOff\t10\n')
+    assert '2 elements changed' in toast(page)
+    page.uncheck('#only-different')
+    assert [cell_text(page, b, 'len') for b in ('b1', 'b2', 'b3')] == ['10', '5', '30']
+    page.click('#undo')
+    # More columns than there is place for, and an ID that the table does not have.
+    page.evaluate("document.querySelector('#table-body [data-i] .cell').focus()")
+    page.evaluate(PASTE, '\t'.join('123456789'))
+    assert 'more columns' in toast(page)
+    page.evaluate(PASTE, 'ID\tLength\nb9\t3')
+    assert 'b9' in toast(page)
+    assert count_changes(page) == 0 and save(page) == PLAN
+    # What was typed stays when nothing can be pasted.
+    open_cell(page, 'b1', 'len')
+    page.fill('#cell-input', '77')
+    page.evaluate(PASTE, '4\nlong')
+    assert page.input_value('#cell-input') == '77'
 
 
 @situation()

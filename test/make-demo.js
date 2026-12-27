@@ -25,8 +25,7 @@ let turnout = 0,
 const sw = (x, y, type, ori, attrs = {}, z = 0) =>
   add('sw', x, y, { type, ...(ori && { ori }), addr1: ++turnout, ...attrs }, z);
 const fb = (x, y, desc, z = 0, attrs = {}) => add('fb', x, y, { desc, addr: ++sensor, ...attrs }, z);
-const sg = (x, y, attrs = {}, z = 0) =>
-  add('sg', x, y, { type: 'light', signal: 'main', addr1: ++signal, ...attrs }, z);
+const sg = (x, y, attrs = {}, z = 0) => add('sg', x, y, { type: 'light', signal: 'main', addr: ++signal, ...attrs }, z);
 const tx = (x, y, text, cx, z = 0, attrs = {}) => add('tx', x, y, { text, cx, cy: 1, ...attrs }, z);
 
 // A block with a sensor at each end, and signals where a train can leave. The + side of a block is its west end.

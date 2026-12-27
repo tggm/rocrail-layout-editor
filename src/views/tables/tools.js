@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The table and spreadsheets: pasting cells, and the CSV file.
 import { I18n } from '../../lang/i18n.js';
-import { csvText, parseCells, pasteChanges } from '../../core/table-tools.js';
+import { csvText, parseCells, pasteByName, pasteChanges } from '../../core/table-tools.js';
 import { tableList } from '../../core/tables.js';
 import { state, refresh } from '../../state.js';
 import { $, saveFile } from '../../dom.js';
@@ -12,6 +12,19 @@ import { finishEdit, closeEdit, isOpen } from './edit.js';
 
 const { tr } = I18n;
 
+// Without the names of the columns, only the place says where a value goes. It must be clear.
+function pasteByPlace(els, column, cells) {
+  const first = shown.columns.indexOf(column),
+    columns = shown.columns.slice(first),
+    // Empty cells at the end do not count.
+    width = Math.max(...cells.map((r) => r.findLastIndex((s) => s !== '') + 1), 1),
+    refuse = (key) => ({ changes: [], error: tr(key), left: 0 });
+  if (columns.slice(0, width).every((c) => c.readOnly)) return refuse('tables.paste.readOnly');
+  // The ID and the description are never left out.
+  if (shown.left.size && width > 1 && first + width > 2) return refuse('tables.paste.hidden');
+  if (width > columns.length) return refuse('tables.paste.wide');
+  return pasteChanges(state.plan, els, columns, cells);
+}
 function paste(i, column, text) {
   let cells = parseCells(text),
     els = shown.order.slice(shown.order.indexOf(i));
@@ -20,16 +33,14 @@ function paste(i, column, text) {
     els = rowsFor(i);
     cells = els.map(() => cells[0]);
   }
-  const columns = shown.columns.slice(shown.columns.indexOf(column));
-  if (columns.slice(0, Math.max(...cells.map((r) => r.length))).every((c) => c.readOnly)) {
-    say(tr('tables.paste.readOnly'), true);
-    return;
-  }
-  const { changes, error, left } = pasteChanges(state.plan, els, columns, cells);
+  const { changes, error, left } =
+    pasteByName(state.plan, shown.tag, shown.order, i, cells) ?? pasteByPlace(els, column, cells);
+  // What was typed in an open cell stays there.
   if (error) {
     say(error, true);
     return;
   }
+  closeEdit();
   const n = state.plan.apply(changes);
   if (n) refresh();
   say([tr('props.changed', { n }), ...(left ? [tr('tables.paste.left', { n: left })] : [])].join('. '));
@@ -45,7 +56,6 @@ function onPaste(e) {
     const cells = parseCells(text);
     if (cells.length === 1 && cells[0].length === 1) return;
     if (e.target.matches('textarea') && !text.includes('\t')) return;
-    closeEdit();
   } else if (!finishEdit()) return;
   e.preventDefault();
   paste(Number(td.parentNode.dataset.i), column, text);

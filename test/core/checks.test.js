@@ -38,6 +38,7 @@ test('the demo plan is complete', () => {
     [],
   );
   assert.equal(new Set(ids).size, ids.length, 'every route has its own ID');
+  assert.ok(p.els.filter((e) => e.tag === 'sg').every((e) => Number(p.get(e.i, 'addr')) > 100));
   assert.ok(ids.length > 50);
   // Only the roads end without a neighbour, and the track at the turntable.
   const loose = [...cellMap(p)].filter(([k, c]) => {

@@ -192,6 +192,17 @@ export const eventText = ({ action, from }) => [action, from && `(${from})`].fil
 // { sensors: [{ i, id }], events: [{ id, action, from, i }] }. i is undefined for a sensor that is not in the plan.
 export const blockSensors = (plan, i) => sensorsByBlock(plan)(i);
 
+// A value as the table shows it.
+const asText = ({ type, options }, value) =>
+  type === 'choice' && Object.hasOwn(options, value)
+    ? options[value]
+    : type === 'bool' && value === 'true'
+      ? tr('props.on')
+      : type === 'bool' && value === 'false'
+        ? tr('props.off')
+        : value;
+export const shownText = (plan, i, column) => asText(column, shownValue(plan, i, column.name));
+
 // The live elements of a table: [{ i, cells: { NAME: cell } }], in the order of the plan. A cell has
 //   value    the value to edit: the one in the file, or the default
 //   text     what to show for it
@@ -233,15 +244,6 @@ export function tableRows(plan, tag, tab = 'main') {
           : type !== 'int' || isNumber(value);
     return known ? FINE : { problem: tr('tables.unknown'), mark: tr('tables.unknown.mark') };
   };
-  const text = ({ type, options }, value) =>
-    type === 'choice' && Object.hasOwn(options, value)
-      ? options[value]
-      : type === 'bool' && value === 'true'
-        ? tr('props.on')
-        : type === 'bool' && value === 'false'
-          ? tr('props.off')
-          : value;
-
   return plan
     .live()
     .filter((e) => e.tag === tag)
@@ -259,7 +261,7 @@ export function tableRows(plan, tag, tab = 'main') {
             c.name,
             {
               value,
-              text: text(c, value),
+              text: asText(c, value),
               isSet: plan.get(i, c.name) !== undefined,
               differs: c.bold && differsFromDefault(plan, i, c.name),
               unused:

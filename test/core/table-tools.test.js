@@ -1,7 +1,7 @@
 // Tables and spreadsheets: pasting, numbering, CSV, and which columns differ.
 import test from 'node:test';
 import assert from 'node:assert';
-import { csvText, numberChanges, parseCells, pasteChanges } from '../../src/core/table-tools.js';
+import { csvText, numberChanges, parseCells, pasteByName, pasteChanges } from '../../src/core/table-tools.js';
 import { differentColumns, tableColumns, tableRows } from '../../src/core/tables.js';
 import { files, open, str, xml } from './helpers.js';
 
@@ -65,6 +65,51 @@ test('paste: one wrong value and nothing is pasted', () => {
     same.changes.map((c) => c.value),
     ['west', 'east'],
     'the IDs are those of the rows',
+  );
+});
+
+test('paste with the names of the columns: each value finds its row and column', () => {
+  const p = xml(BLOCKS),
+    [b1, b2] = of(p, 'bk'),
+    paste = (text) => pasteByName(p, 'bk', [b1, b2], b2, parseCells(text));
+  assert.equal(paste('b1\t5'), null, 'no names');
+  const r = paste('Mainline\tid\tLength\nOn\tb2\t5\n\tb1\t9');
+  assert.deepEqual(
+    r.changes.map((c) => [c.i, c.attr, c.value]),
+    [
+      [b2, 'mainline', 'true'],
+      [b1, 'len', '9'],
+    ],
+  );
+  for (const wrong of ['ID\tLength\nb7\t1', 'ID\tLength\nb1\t1\nb1\t2', 'ID\tLength\nb1\t1\nb2\tx']) {
+    assert.ok(paste(wrong).error);
+    assert.deepEqual(paste(wrong).changes, []);
+  }
+  assert.deepEqual(
+    paste('Description\tLength\nnew\t7').changes.map((c) => c.i),
+    [b2, b2],
+    'without IDs from the clicked row on',
+  );
+});
+
+test('a CSV file that is pasted back changes nothing, and no two columns have the same name', () => {
+  const odd = BLOCKS.replace('len="5" locid', `desc="- siding" len=" 05" mainline="1" locid`)
+    .replace('id="b2"', 'id="-b2" desc="&apos;=x&#13;&#10;+5 V"')
+    .replace('id="f2"', 'id=" f2 "');
+  for (const p of [xml(odd), ...files.map(open)])
+    for (const tag of ['bk', 'fb']) {
+      const els = of(p, tag),
+        cells = parseCells(csvText(p, tag, els, '\t'));
+      assert.equal(new Set(cells[0]).size, cells[0].length, 'names');
+      if (!els.length || new Set(els.map((i) => p.id(i))).size < els.length) continue;
+      const r = pasteByName(p, tag, els, els[0], cells);
+      assert.deepEqual([r.error, r.changes], ['', []], tag);
+    }
+  const p = xml(BLOCKS),
+    r = pasteChanges(p, of(p, 'bk'), from('bk', 'desc'), parseCells("'=1+1\n'plain"));
+  assert.deepEqual(
+    r.changes.map((c) => c.value),
+    ['=1+1', "'plain"],
   );
 });
 
