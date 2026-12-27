@@ -370,6 +370,21 @@ for (const el of els) {
   if (through.length) el.attrs.routeids = through.join(',');
 }
 
+// ---- Colours: one light colour of the editor for each area, for its name and its track. The main line and the turnouts
+// between the areas stay plain.
+const AREAS = [
+  ['#9cc4ff', 'Central Station', /^Platform/],
+  ['#ffe066', 'Goods yard', /^Goods/],
+  ['#a4dc97', 'Engine depot', /^Engine/],
+  ['#8fd8d2', 'Hidden yard', /^Hidden yard \d/],
+];
+for (const [colour, title, blocks] of AREAS) {
+  const ids = els.filter((el) => isBlock(el) && blocks.test(el.attrs.desc)).map((el) => el.id),
+    [bgred, bggreen, bgblue] = colour.match(/\w\w/g).map((n) => parseInt(n, 16));
+  for (const el of els)
+    if (ids.includes(el.attrs.blockid) || el.attrs.text === title) Object.assign(el.attrs, { bgred, bggreen, bgblue });
+}
+
 // ---- The file
 const escape = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const xml = (tag, attrs, inner = '') => {
