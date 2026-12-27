@@ -9,6 +9,7 @@
 - Number addresses in the table of sensors: select several rows, click the address of the first one, type a number and choose **Number the rows**.
 - **Save as CSV** writes the rows that are shown, with all columns, to a file for a spreadsheet.
 - **Only differences** hides the columns that have the same value in every row.
+- **A larger example plan:** a station, a main line, a goods yard, an engine depot, a small town and a hidden yard on a second level, with routes, signals and addresses.
 - **Options**, a new tab for blocks: mainline, half automatic, BBT, free the previous block on enter, center train, BiDi locomotives and ghost trains.
 - **All fields**, a new tab for blocks: everything else that your file has for them, with a search by field name. It is only for reading.
 

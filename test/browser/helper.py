@@ -8,7 +8,8 @@ import tempfile
 from contextlib import contextmanager
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / 'src' / 'example-station.xml'
+EXAMPLE = ROOT / 'test' / 'example-station.xml'
+DEMO = ROOT / 'src' / 'demo-plan.xml'
 # Real plans to try, next to this repository. The tests work without them.
 SAMPLES = ROOT.parent / 'docs' / 'samples'
 
@@ -70,7 +71,7 @@ def stand_in_german():
 
 
 def open_example(page):
-    page.click('#example')
+    page.set_input_files('#picker', EXAMPLE)
     page.wait_for_selector('#file-name:text-is("example-station.xml")')
 
 

@@ -1,7 +1,7 @@
 // The checks of a plan: overlaps, loose tracks, addresses and routes.
 import test from 'node:test';
 import assert from 'node:assert';
-import { cellMap, brokenRoutes } from '../../src/core/checks.js';
+import { cellMap, brokenRoutes, check, routeList } from '../../src/core/checks.js';
 import { place } from '../../src/core/placing.js';
 import { files, has, open, xml, str, at, find } from './helpers.js';
 
@@ -28,6 +28,39 @@ test('every track joins its neighbours in the example and the demo plan', () => 
     }
     const inner = bad.filter((b) => !/^x\d/.test(b));
     assert.equal(inner.length, loose, f + ': ' + bad.join(', '));
+  }
+});
+test('the demo plan is complete', () => {
+  const p = open('demo-plan.xml'),
+    ids = routeList(p).map((r) => r.id);
+  assert.deepEqual(
+    check(p).map((c) => c.title),
+    [],
+  );
+  assert.equal(new Set(ids).size, ids.length, 'every route has its own ID');
+  assert.ok(ids.length > 50);
+  // Only the roads end without a neighbour, and the track at the turntable.
+  const loose = [...cellMap(p)].filter(([k, c]) => {
+    const [z, x, y] = k.split(':').map(Number);
+    return (
+      p.get(c.i, 'road') !== 'true' &&
+      c.sides.some((d) => {
+        const [dx, dy] = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] }[d];
+        return !cellMap(p).has(`${z}:${x + dx}:${y + dy}`);
+      })
+    );
+  });
+  assert.deepEqual(
+    loose.map(([k]) => k),
+    ['0:5:16'],
+  );
+  // Names count from 1 for each kind, without gaps.
+  for (const [t, name] of Object.entries({ bk: 'block', tk: 'track', fb: 'sensor', sw: 'switch', sg: 'signal' })) {
+    const names = p.els.filter((e) => e.tag === t).map((e) => p.id(e.i));
+    assert.deepEqual(
+      names,
+      names.map((_, i) => `${name}${i + 1}`),
+    );
   }
 });
 test('checks on the example', () => {

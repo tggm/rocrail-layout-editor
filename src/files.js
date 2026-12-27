@@ -14,7 +14,7 @@ import { fit } from './views/plan/zoom.js';
 import { setTool, endDrag } from './views/plan/placing.js';
 import { finishEdit, unfinished } from './views/tables/edit.js';
 import { resetView } from './views/view-switch.js';
-import EXAMPLE from './example-station.xml';
+import DEMO from './demo-plan.xml';
 
 const { tr } = I18n;
 
@@ -98,7 +98,7 @@ export function startFiles() {
   $('open-first').onclick = pick;
   $('close').onclick = closePlan;
   $('new-plan').onclick = () => load(new TextEncoder().encode(BLANK), 'plan.xml');
-  $('example').onclick = () => load(new TextEncoder().encode(EXAMPLE), 'example-station.xml');
+  $('example').onclick = () => load(new TextEncoder().encode(DEMO), 'demo-plan.xml');
   $('download').onclick = download;
   $('show-changes').onclick = openChanges;
   for (const t of ['dragover', 'drop'])

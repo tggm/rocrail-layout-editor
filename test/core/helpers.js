@@ -4,11 +4,12 @@ import path from 'node:path';
 import { Plan } from '../../src/core/plan.js';
 import { check } from '../../src/core/checks.js';
 
-// Only the example is in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.
+// The example and the demo plan are in the repository. Plans in docs/samples, next to the repository, are tested too when they are there.
 const extra = path.join(import.meta.dirname, '../../../docs/samples'),
   plans = fs.existsSync(extra) ? fs.readdirSync(extra).filter((f) => f.endsWith('.xml')) : [];
-export const files = ['example-station.xml', ...plans],
-  file = (f) => (f === files[0] ? path.join(import.meta.dirname, '../../src', f) : path.join(extra, f));
+const OURS = { 'example-station.xml': '..', 'demo-plan.xml': '../../src' };
+export const files = [...Object.keys(OURS), ...plans],
+  file = (f) => path.join(OURS[f] ? path.join(import.meta.dirname, OURS[f]) : extra, f);
 export const has = (f) => files.includes(f);
 export const open = (f) => new Plan(new Uint8Array(fs.readFileSync(file(f))), f);
 export const xml = (s) => new Plan(new TextEncoder().encode(s));

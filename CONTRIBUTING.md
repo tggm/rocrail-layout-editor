@@ -44,7 +44,7 @@ If your system has no command `python`, use `python3 test/browser/run.py`.
 | `src/state.js` | The open plan, the selection and the level that is shown |
 | `src/files.js` | Opens, closes and downloads plans |
 | `src/dom.js`, `src/names.js`, `src/settings.js` | Help to make page elements, the names of elements in texts, and what the browser remembers |
-| `src/example-station.xml` | The example plan. `test/make-example.js` writes it |
+| `src/demo-plan.xml` | The example plan. `test/make-demo.js` writes it |
 | `website` | The pictures, the sitemap and the file that shows Google who owns the website. `python website/make-pictures.py` takes the pictures again |
 | `test/core` | Tests of the code, without a browser |
 | `test/browser` | Tests of the built page in Chrome |

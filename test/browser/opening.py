@@ -1,6 +1,8 @@
 # The start page, opening and closing plans, and files that cannot be opened.
+import re
+
 from helper import (
-    EXAMPLE, ROOT, SAMPLES, answering, choose_tool, count_changes, mid, open_example, open_plan, save, shot, situation,
+    DEMO, EXAMPLE, ROOT, SAMPLES, answering, choose_tool, count_changes, element, mid, open_example, open_plan, save, shot, situation,
 )
 
 ACCESSORY = b'<plan><swlist><sw id="sw1" type="accessory" accnr="54" x="2" y="2"/></swlist></plan>'
@@ -65,6 +67,18 @@ def plans_save_the_same_bytes(page):
     page.set_input_files('#picker', EXAMPLE)
     page.wait_for_selector('#file-name:text-is("example-station.xml")')
     assert save(page) == EXAMPLE.read_bytes()
+
+
+@situation()
+def the_example_of_the_welcome_screen(page):
+    page.click('#example')
+    page.wait_for_selector('#file-name:text-is("demo-plan.xml")')
+    assert element(page, re.compile(r'^Block block1\b')).count() == 1
+    shot(page, '75-demo')
+    page.get_by_role('button', name='Hidden yard', exact=True).click()
+    assert element(page, re.compile(r'^Block block11\b')).count() == 1, 'the second level'
+    shot(page, '76-demo-hidden-yard')
+    assert save(page) == DEMO.read_bytes()
 
 
 @situation()
