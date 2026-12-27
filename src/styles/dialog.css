@@ -42,7 +42,7 @@ dialog .top p {
 }
 dialog .x {
   flex: none;
-  width: 44px;
+  width: var(--control);
   padding: 0;
   border: 0;
   font-size: 26px;
@@ -51,7 +51,7 @@ dialog .x {
 }
 dialog .x {
   align-self: flex-start;
-  height: 44px;
+  height: var(--control);
   flex: none;
 }
 dialog .scroll {

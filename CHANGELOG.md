@@ -13,6 +13,10 @@
 - **Options**, a new tab for blocks: mainline, half automatic, BBT, free the previous block on enter, center train, BiDi locomotives and ghost trains.
 - **All fields**, a new tab for blocks: everything else that your file has for them, with a search by field name. It is only for reading.
 
+### Changed
+
+- The bars, buttons and panels are smaller, so that more of the plan fits in the window.
+
 ### Fixed
 
 - Changing a description with several lines in **Properties** keeps the line breaks. Before, they were lost.

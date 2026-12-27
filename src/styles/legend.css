@@ -4,8 +4,8 @@
 footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 28px;
-  padding: 12px 16px;
+  gap: 2px 24px;
+  padding: 8px 14px;
   background: #fff;
   border-top: 1px solid var(--line);
   color: var(--muted);

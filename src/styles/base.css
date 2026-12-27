@@ -9,6 +9,8 @@
   --accent: #0b57c2;
   --danger: #a32015;
   --warn: #9a3f00;
+  /* The height of buttons and fields. */
+  --control: 38px;
   color-scheme: light;
 }
 * {
@@ -26,7 +28,7 @@ body {
   display: flex;
   flex-direction: column;
   font:
-    17px/1.4 system-ui,
+    16px/1.4 system-ui,
     'Segoe UI',
     Roboto,
     Ubuntu,
@@ -37,7 +39,7 @@ body {
 h1,
 h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
 }
 button,
@@ -47,8 +49,8 @@ select {
   color: inherit;
 }
 button {
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: var(--control);
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #fff;
@@ -103,8 +105,8 @@ button.link:hover {
   color: #083f8e;
 }
 summary {
-  min-height: 44px;
+  min-height: var(--control);
   display: list-item;
-  padding: 10px 0;
+  padding: 8px 0;
   cursor: pointer;
 }

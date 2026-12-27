@@ -5,8 +5,8 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 8px 16px;
+  gap: 6px 14px;
+  padding: 6px 14px;
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
@@ -18,7 +18,7 @@ header {
   flex-direction: column;
   color: var(--muted);
   white-space: nowrap;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 #file-name {
   overflow: hidden;
@@ -46,7 +46,7 @@ header {
   color: #fff;
 }
 #show-changes {
-  min-width: 126px;
+  min-width: 118px;
 }
 header .actions {
   display: flex;

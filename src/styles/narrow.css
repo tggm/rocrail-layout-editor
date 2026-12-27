@@ -7,7 +7,7 @@
     width: 260px;
   }
   #palette {
-    width: 216px;
+    width: 206px;
   }
 }
 @media (max-width: 900px) {
@@ -19,7 +19,7 @@
     flex-wrap: nowrap;
   }
   #palette {
-    width: 216px;
+    width: 206px;
     max-height: 60vh;
   }
   #stage {

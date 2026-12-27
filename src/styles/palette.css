@@ -2,16 +2,16 @@
    SPDX-License-Identifier: GPL-3.0-or-later */
 
 #palette {
-  width: 222px;
+  width: 206px;
   flex: none;
-  padding: 12px;
+  padding: 10px;
   background: #fff;
   border-right: 1px solid var(--line);
   overflow: auto;
 }
 #palette h2 {
-  margin: 16px 0 6px;
-  font-size: 17px;
+  margin: 14px 0 6px;
+  font-size: 16px;
 }
 .tools {
   display: grid;
@@ -23,8 +23,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 4px;
-  padding: 7px 3px 6px;
+  gap: 3px;
+  padding: 5px 3px;
   font-size: 15px;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -33,14 +33,14 @@
   --plan-box: #fff;
 }
 .pic {
-  height: 34px;
+  height: 30px;
   display: grid;
   place-items: center;
 }
 .pic svg {
   display: block;
-  height: 34px;
-  max-width: 80px;
+  height: 30px;
+  max-width: 74px;
 }
 #palette button[aria-pressed='true'] {
   background: var(--accent);
@@ -55,9 +55,9 @@
 }
 #palette summary {
   min-height: 0;
-  margin: 14px 0 6px;
+  margin: 10px 0 4px;
   padding: 4px 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
