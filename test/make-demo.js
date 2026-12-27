@@ -349,7 +349,8 @@ for (const bk of els.filter(isBlock))
       const tile = at(next.z, next.x, next.y);
       if (!tile || SECTIONS.includes(tile.el) || !['tk', 'fb', 'sg', 'sw'].includes(tile.el.tag)) break;
       if (tile.el.tag === 'sw' && !['accessory', 'decoupler'].includes(tile.el.attrs.type)) break;
-      if (tile.el.tag !== 'sw') tile.el.attrs.blockid = bk.id;
+      // A decoupler or a level crossing does not divide the track.
+      tile.el.attrs.blockid = bk.id;
       const [way] = exits(tile, next.from);
       if (!way) break;
       out = way[0];

@@ -54,6 +54,21 @@ test('the demo plan is complete', () => {
     loose.map(([k]) => k),
     ['0:5:16'],
   );
+  // A tile between two tiles of the same block belongs to that block too, also a decoupler or a level crossing.
+  // The sensor that names a section has no Block ID itself.
+  const map = cellMap(p),
+    block = (i) => (p.els[i].tag === 'bk' ? p.id(i) : p.get(i, 'blockid')),
+    odd = [...map].filter(([k, c]) => {
+      if (c.sides.length !== 2 || p.get(c.i, 'road') === 'true') return false;
+      const [z, x, y] = k.split(':').map(Number),
+        step = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] },
+        [a, b] = c.sides.map((d) => map.get(`${z}:${x + step[d][0]}:${y + step[d][1]}`)).map((n) => n && block(n.i));
+      return a && a === b && block(c.i) !== a && p.id(c.i) !== a;
+    });
+  assert.deepEqual(
+    odd.map(([, c]) => p.id(c.i)),
+    [],
+  );
   // Names count from 1 for each kind, without gaps.
   for (const [t, name] of Object.entries({ bk: 'block', tk: 'track', fb: 'sensor', sw: 'switch', sg: 'signal' })) {
     const names = p.els.filter((e) => e.tag === t).map((e) => p.id(e.i));
