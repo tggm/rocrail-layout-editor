@@ -221,6 +221,9 @@ tk(6, 6, 'curve', 'east', 1);
 tx(10, 1, 'Hidden yard', 4, 1, { bold: 'true' });
 tx(1, 2, 'To the main line', 4, 1);
 
+// ---- Some free space at the left, on both levels
+for (const el of els) el.x += 2;
+
 // ---- Names: 1, 2, 3 and so on for each kind, from top to bottom and left to right.
 const NAMES = {
   ...{ bk: 'block', tk: 'track', fb: 'sensor', sw: 'switch', sg: 'signal' },

@@ -53,7 +53,7 @@ test('the demo plan is complete', () => {
   });
   assert.deepEqual(
     loose.map(([k]) => k),
-    ['0:5:16'],
+    ['0:7:16'],
   );
   // A tile between two tiles of the same block belongs to that block too, also a decoupler or a level crossing.
   // The sensor that names a section has no Block ID itself.
